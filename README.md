@@ -218,31 +218,34 @@ node node_modules/vitest/vitest.mjs run libs tests/smoke.spec.ts
 
 ---
 
-## Work in progress at the time of writing (uncommitted)
+## Remediation batch (committed 2026-11-17)
 
-The working tree contains a large **uncommitted security/remediation batch**.
-Do not discard or reset it. Verify and commit it as the first task.
+The security/remediation batch is committed as **`9dc01ee`**. It contains:
 
 - `db/migrations/0007_security_hardening.sql`
 - `db/migrations/superuser/0002_revoke_public_execute.sql`
-- `tools/ci/check-grants.ts` (fixed in the working tree: explicit ACL vs inherited membership; green, negative-tested)
+- `tools/ci/check-grants.ts` (explicit ACL vs inherited membership; green, negative-tested)
 - `tests/integration/k15-security-definer.int.spec.ts`
 - `tests/integration/k16-audit-verify-segments.int.spec.ts`
 - `libs/shared/src/public-id.ts` + `money.ts` + `shared.spec.ts` (ISSUE-013/014/015)
 - `libs/modules/sample/src/items.ts` (minor cleanup)
 - `.eslintrc.cjs` (lint override for the ESLint rule file)
-- `docs/` document move (staged as renames)
+- `docs/` document move (renames)
 - `docs/issues/phase0/issues.md` (remediation spec)
-- `.opencode/`, `AGENTS.md`, `opencode.json` (agent configuration)
 
-If `git status` is clean, this batch has been committed; check
-`git log --oneline -15` before assuming otherwise.
+Still untracked and deliberately not part of that commit:
+
+- `.opencode/`, `AGENTS.md`, `opencode.json` (agent configuration)
+- `apps/` (contains only `.gitkeep`; the API/worker are not built yet)
+
+Do not discard the untracked agent configuration. Check
+`git log --oneline -15` before assuming the tree state.
 
 ### Remediation status (from `docs/issues/phase0/issues.md`)
 
 | Issue | Status |
 |---|---|
-| ISSUE-001 PUBLIC EXECUTE | Implemented in working tree; `check:grants` green and negative-tested |
+| ISSUE-001 PUBLIC EXECUTE | Implemented and committed; `check:grants` green and negative-tested |
 | ISSUE-002 `reporting_reader` INSERT | Implemented + tested (k15) |
 | ISSUE-003 tenant-context override | **Open** — `withTenantTx` still accepts `options.tenantId` over an HTTP context |
 | ISSUE-004 RLS threat model | **Open** — needs documented trust boundary |
@@ -268,30 +271,31 @@ If `git status` is clean, this batch has been committed; check
 
 # WHAT TO DO NEXT
 
-> **Status at handoff:** the `check:grants` blocker is fixed and verified in the
-> working tree, but nothing has been committed. Step 1 is the next action.
+> **Status at handoff:** the remediation batch is committed as `9dc01ee` and all
+> available gates are green. Start with step 2.
 
 Work in this order. Each step names its files and how to verify it.
 
-### 1. Verify and commit the remediation batch (next action)
+### 1. Baseline: remediation batch (done, commit `9dc01ee`)
 
-- Re-run the full gate set and confirm the numbers in this README:
-  ```bash
-  node node_modules/typescript/bin/tsc --noEmit
-  node node_modules/eslint/bin/eslint.js . --rulesdir tools/eslint-rules
-  node node_modules/dependency-cruiser/bin/dependency-cruise.mjs \
-    --config .dependency-cruiser.cjs apps libs tools
-  node node_modules/vitest/vitest.mjs run                       # 177 tests
-  node node_modules/tsx/dist/cli.mjs tools/ci/check-rls.ts
-  node node_modules/tsx/dist/cli.mjs tools/ci/check-indexes.ts
-  node node_modules/tsx/dist/cli.mjs tools/ci/check-contracts.ts
-  node node_modules/tsx/dist/cli.mjs tools/ci/check-grants.ts
-  ```
-- Commit as one focused security/remediation commit. Do not mix in new features.
-- Do not edit already-applied migrations; add corrective migrations instead.
-- After the commit, update this README's uncommitted-batch section.
+The following gate set is green on the committed tree. Re-run it after any
+migration or privilege change:
 
-### 2. Close Phase A security properly
+```bash
+node node_modules/typescript/bin/tsc --noEmit
+node node_modules/eslint/bin/eslint.js . --rulesdir tools/eslint-rules
+node node_modules/dependency-cruiser/bin/dependency-cruise.mjs \
+  --config .dependency-cruiser.cjs apps libs tools
+node node_modules/vitest/vitest.mjs run                       # 177 tests
+node node_modules/tsx/dist/cli.mjs tools/ci/check-rls.ts
+node node_modules/tsx/dist/cli.mjs tools/ci/check-indexes.ts
+node node_modules/tsx/dist/cli.mjs tools/ci/check-contracts.ts
+node node_modules/tsx/dist/cli.mjs tools/ci/check-grants.ts
+```
+
+Do not edit already-applied migrations; add corrective migrations instead.
+
+### 2. Close Phase A security properly (next action)
 
 - **ISSUE-003**: reject an `options.tenantId` on an HTTP request that differs
   from the authenticated context tenant; workers need an explicit authorized
