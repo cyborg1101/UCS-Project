@@ -1,0 +1,7 @@
+{
+  "snapshotDate": "2026-11-17",
+  "description": "Explicitly known missing targets in the current repository snapshot. Remove an entry as soon as the target is implemented or no longer referenced.",
+  "paths": {
+    "docs/kernel-guide.md": "README mentions a future kernel guide; it is not present in this snapshot."
+  }
+}

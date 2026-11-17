@@ -1,19 +1,30 @@
 # Workflow: Feature Development
 
 ## Entry conditions
-- Feature request is explicit and within accepted MVP scope (unless owner explicitly expands scope).
-- Working tree and current branch are known; no destructive action is implied.
+
+- The requested behavior and expected outcome are understood.
+- Scope is checked against the accepted MVP plan and explicit owner decisions.
+- The working tree, branch and existing changes are known.
+- No destructive operation or unapproved scope/architecture decision is implied.
 
 ## Sequence
-1. **Context & scope** — Orchestrator loads `ucs-project-context`; Requirements Analyst maps FR/BR/AC and identifies deferred/open items.
-2. **Architecture** — Architect identifies owning module, facade/event contract, data ownership, dependencies, migration impact and ADR need. Stop on unresolved scope/architecture decisions.
-3. **Test design** — QA creates acceptance matrix and test-first plan, including negative/security/tenant/retry scenarios where applicable.
-4. **Database design** — Database Engineer reviews schema/migration/RLS/grants/index impact. Approval before migration edits.
-5. **Implementation** — Backend or Frontend Engineer implements the smallest vertical slice. Do not allow concurrent writes to overlapping files.
-6. **Verification** — Run targeted tests first; then typecheck/lint/boundary and relevant DB/security/contract checks. Real PostgreSQL for DB guarantees.
-7. **Independent review** — Security Engineer and Code Reviewer inspect diff read-only. Resolve all Critical/High findings; document accepted lower-severity risks.
-8. **Traceability/docs** — Update traceability and docs to match verified behavior only.
-9. **Final gate** — Orchestrator reports AC coverage, files, commands/results, migration/event/API impact, risks and remaining work.
+
+1. **Context and scope** — Load `ucs-project-context`; Requirements Analyst maps exact BR/FR/AC IDs, scope state, actors, flows and open questions.
+2. **Architecture** — Architect identifies owning module, public facade/event contracts, data ownership, dependencies, failure modes, migration impact and ADR need.
+3. **Test design** — QA creates `.opencode/templates/test-matrix.md` before implementation, including negative/security/tenant/retry cases where relevant.
+4. **Database and contracts** — Database Engineer reviews schema, migration, RLS, grants, indexes and API/event compatibility when affected.
+5. **Plan and ownership** — Orchestrator creates bounded tasks, explicit file ownership, stop conditions and a handoff contract. Do not schedule overlapping writes.
+6. **Implementation** — Backend/Frontend Engineer implements the smallest complete vertical slice using TDD and existing patterns.
+7. **Verification** — Run targeted tests first; then typecheck, lint, dependency boundaries and relevant DB/security/contract checks that actually exist. Real PostgreSQL is required for DB guarantees.
+8. **Independent review** — Security Engineer and Code Reviewer inspect the actual diff read-only when applicable. Resolve Critical/High findings; owner must explicitly accept residual risks.
+9. **Implementation verification** — Follow `.opencode/workflows/implementation-verification.md`; map every AC to implementation and test evidence.
+10. **Traceability and docs** — DevOps/Documentation updates only existing, approved traceability/status artifacts and only to reflect verified behavior.
+11. **Final report** — Complete task handoff and report exact files, commands/results, compatibility impact, blockers and remaining work.
 
 ## Stop conditions
-- Conflicting or unclear requirements; proposed/open architecture decisions affecting behavior; missing required environment; destructive DB operation; tests fail for unexplained reasons; reviewer finds unresolved Critical/High issue.
+
+- Conflicting/unclear requirements or unresolved owner decision affecting behavior/scope/security/data/architecture.
+- Missing required source or unsupported assumptions about planned files/tools.
+- Tests fail for unexplained reasons or mandatory environment is unavailable.
+- Destructive DB operation, production mutation, deploy or push would be required without explicit authorization.
+- Unresolved Critical/High security or correctness finding.

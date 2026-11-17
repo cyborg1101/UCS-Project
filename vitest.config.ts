@@ -10,12 +10,16 @@ const alias = {
   '@ucs/module-sample': resolve(__dirname, 'libs/modules/sample/src/index.ts'),
 };
 
+// Shared base for the `unit` and `integration` workspace projects
+// (see vitest.workspace.ts). `include` is intentionally project-specific:
+// workspace configs are merged with Vite's mergeConfig, which concatenates
+// arrays, so a shared include would leak unit globs into the integration
+// project.
 export default defineConfig({
   resolve: { alias },
   test: {
     environment: 'node',
     globals: false,
-    include: ['libs/**/*.spec.ts', 'apps/**/*.spec.ts', 'tests/**/*.spec.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
     testTimeout: 30_000,
     hookTimeout: 120_000,

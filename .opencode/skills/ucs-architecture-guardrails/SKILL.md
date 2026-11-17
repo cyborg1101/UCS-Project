@@ -1,17 +1,18 @@
 ---
 name: ucs-architecture-guardrails
-description: Enforces accepted UCS architecture, module boundaries and layering.
+description: Enforces accepted UCS architecture, module boundaries, layering and executable-policy discipline.
 compatibility: opencode
 metadata:
   project: UCS
-  version: "1.0"
+  version: "2.0"
 ---
 
 # UCS Architecture Guardrails
-- Modular monolith; do not split into microservices without an approved decision.
+
+- Preserve the Modular Monolith. Do not split into microservices or add infrastructure without an approved decision.
 - `shared` is a leaf; `kernel` must not depend on business modules; `platform` must not depend on business modules.
-- Modules may consume another module only through its `*.public.ts` facade or approved events; no internal cross-module imports.
+- Modules consume other modules only through approved public facades (`*.public.ts`) or approved versioned event contracts.
 - Kernel contains cross-cutting mechanisms, not business tables, balances, grades, eligibility or domain rules.
-- Use the existing `.dependency-cruiser.cjs` and `npm run check:boundaries` as executable policy.
-- Inspect actual repository structure before creating a new layer or package.
-- Architecture changes require impact analysis and normally an ADR; do not silently relax dependency rules.
+- Inspect `.dependency-cruiser.cjs` and run `npm run check:boundaries` when available. The current snapshot's rule permits `src/index.ts` as an exception; treat this as an enforcement gap, not as permission to add new imports through it.
+- Inspect the actual repository before creating a layer/package. Do not infer a planned module exists.
+- Architecture changes require impact analysis, failure-mode analysis, compatibility/rollout planning and normally an ADR. Never silently relax dependency rules.

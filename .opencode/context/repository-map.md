@@ -1,0 +1,89 @@
+# UCS Repository Map — Snapshot Navigation
+
+This map describes the current repository snapshot, not a permanent architecture contract. Re-check the live tree before each task.
+
+## Top-level areas
+
+| Path | Current role |
+|---|---|
+| `apps/api/` | NestJS API application: bootstrap, request-context middleware, dev-auth guard, sample controller, config, idempotency adapter. Includes `.env.example`. |
+| `apps/worker/` | Worker application: relay loop, consumer registry, audit-chain service, periodic loop and worker runtime. |
+| `libs/kernel/` | Request context, authentication context and tenant transaction boundary. |
+| `libs/platform/audit/` | Audit append and verification services. |
+| `libs/platform/messaging/` | Outbox, relay, consumer and event-envelope logic. |
+| `libs/modules/sample/` | Sample/demo business module used by Phase 0 tests; exposes `sample.public.ts`. |
+| `libs/shared/` | Shared primitives: IDs, public IDs, Money, time, errors, i18n and logging. |
+| `db/migrations/` | PostgreSQL schema, roles, grants, RLS and platform migrations. |
+| `db/schemas-contract/` | Versioned JSON event schemas currently present in the snapshot. |
+| `tests/integration/` | Real-PostgreSQL integration suites (10 files). |
+| `tests/unit/` | Unit suites for the generator, traceability/dev-auth checks and i18n. |
+| `tools/ci/` | DB/security/contract checks plus `check-pools.ts`, `pool-topology.ts`, `check-traceability.ts` (with `traceability/required-ids.ts`), `check-dev-auth.ts`, and `check-agent-config.mjs`. |
+| `tools/generators/module/` | Module generator (`generate.ts`). |
+| `tools/demo/` | Phase 0 exit demo (`phase0.ts`). |
+| `tools/db/` | Migration and test-database tooling. |
+| `tools/contracts/` | Contract conversion and compatibility helpers. |
+| `tools/eslint-rules/` | Local lint rules, including the money-number guard. |
+| `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
+| `docs/engineering/` | Agent-environment and evaluation documentation. |
+| `docs/BRD Document/` | Business requirements and supporting source material. |
+| `docs/SAD Document/HLD/` | Accepted SAD v2.1 architecture document. |
+| `docs/Implementation Plan/` | Accepted MVP and Phase 0 execution plans. |
+| `docs/issues/phase0/` | Technical remediation specification. |
+| `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |
+| `.opencode/agents/` | One primary orchestrator and specialist subagents. |
+| `.opencode/skills/` | Reusable engineering skills, loaded on demand. |
+| `.opencode/commands/` | User-invoked task entry points. |
+| `.opencode/workflows/` | Multi-step engineering procedures. |
+| `.opencode/templates/` | Structured briefs, handoffs and reports. |
+| `.opencode/context/` | Navigation and agent-operating context; not a source of product requirements. |
+
+## Important implementation facts to re-check
+
+The README snapshot dated 2026-11-17 reports Phase 0 as partially complete. In the current tree:
+
+- `apps/api` and `apps/worker` source trees exist. Verify their entry points before claiming they are runnable or production-ready.
+- `tools/ci/check-pools.ts`, `check-traceability.ts`, `check-dev-auth.ts`, the module generator and the Phase 0 demo exist. Verify each command before reporting PASS.
+- `vitest.workspace.ts` defines named `unit` and `integration` projects. `vitest.config.ts` supplies shared settings and aliases.
+- `.dependency-cruiser.cjs` still permits `libs/modules/*/src/index.ts` in its module import exception. This is weaker than the intended public-facade-only rule.
+- The only business module currently present is `sample`; planned academic and other product modules must not be treated as implemented.
+- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. The workflow definition exists; no CI run has been observed locally.
+- `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.
+- `docs/kernel-guide.md` is not present.
+- K-11 client generation is partial; K-12 timers are not implemented; K-13 files-lite is deferred to Phase 2.
+
+These are snapshot observations. If files or scripts have changed, update this map only after verifying the current tree and tests.
+
+## Key implementation entry points
+
+- API entry point: `apps/api/src/main.ts`
+- API bootstrap module: `apps/api/src/app.module.ts`
+- API config/env example: `apps/api/src/config.ts`, `apps/api/.env.example`
+- API request context: `apps/api/src/context/request-context.middleware.ts`
+- API dev auth: `apps/api/src/auth/dev-auth.ts`, `apps/api/src/auth/authn.guard.ts`
+- API idempotency adapter: `apps/api/src/idempotency/idempotency.adapter.ts`
+- Worker entry point: `apps/worker/src/main.ts`
+- Worker module/config: `apps/worker/src/worker.module.ts`, `apps/worker/src/worker-config.service.ts`
+- Worker runtime: `apps/worker/src/runtime/worker-runtime.service.ts`
+- Request context: `libs/kernel/src/context/request-context.ts`
+- Authentication context: `libs/kernel/src/context/authn.ts`
+- Tenant DB boundary: `libs/kernel/src/db/tenant-database.ts`
+- Idempotency: `libs/kernel/src/idempotency/`
+- Audit: `libs/platform/audit/src/audit-service.ts`
+- Messaging Outbox: `libs/platform/messaging/src/outbox.ts`
+- Messaging Relay: `libs/platform/messaging/src/relay.ts`
+- Messaging Consumer: `libs/platform/messaging/src/consumer.ts`
+- Shared Money: `libs/shared/src/money.ts`
+- Public IDs: `libs/shared/src/public-id.ts`
+- Migrations: `db/migrations/`
+- Integration tests: `tests/integration/`
+- Unit tests: `tests/unit/`, `libs/**/*.spec.ts`, `apps/**/*.spec.ts`
+- Migration runner: `tools/db/migrate.ts`
+- Test DB helper: `tools/db/test-db.ts`
+- Module generator: `tools/generators/module/generate.ts`
+- Phase 0 demo: `tools/demo/phase0.ts`
+- Traceability gate: `tools/ci/check-traceability.ts`, `docs/traceability.json`
+- Pool topology gate: `tools/ci/check-pools.ts`, `tools/ci/pool-topology.ts`
+- Dev-auth gate: `tools/ci/check-dev-auth.ts`
+- Agent config gate: `tools/ci/check-agent-config.mjs`
+
+Do not infer that an entry point is production-ready merely because it exists. Read its implementation and tests.

@@ -12,47 +12,53 @@ For scope and design use the authoritative documents listed under
 
 ## Current state (snapshot: 2026-11-17)
 
-Phase 0 is **partially complete**. The kernel core is working and tested; the
-application layer, remaining gates, and part of the security remediation are not.
+Phase 0 is **partially complete**. The kernel, API, worker, module generator and
+Phase 0 demo now exist, and the local gates listed below pass. Client generation,
+timers and CI wiring remain open. Do not claim READY.
 
 | Component | State | Notes |
 |---|---|---|
-| K-01 Repo & tooling (strict TS, Vitest, ESLint money rule, dependency-cruiser) | **Done** | Lint, typecheck and boundaries pass |
+| K-01 Repo & tooling (strict TS, Vitest, ESLint money rule, dependency-cruiser) | **Done** | Lint, typecheck and boundaries are existing gates |
 | K-02 DB roles, migrations, privilege model | **Done** | Roles are cluster-wide; `ucs_template` clone per test |
 | K-03 Request context (ALS, correlation, context logger) | **Done** | |
 | K-04 `withTenantTx` + P-05 transaction-boundary guard | **Done** | |
-| K-05 Tenant isolation RLS (T01–T09, T12) | **Done (DB level)** | Cross-tenant module function returns 403 + audit; no HTTP route yet |
-| K-06 `shared` (uuidv7, public ids + HMAC, Money, UTC, i18n errors) | **Done** | Includes ISSUE-013/014/015 hardening (uncommitted) |
+| K-05 Tenant isolation RLS (T01–T09, T12) | **Done (DB level)** | Cross-tenant module function returns 403 + audit; API sample controller now exists |
+| K-06 `shared` (uuidv7, public ids + HMAC, Money, UTC, i18n errors) | **Done** | Includes ISSUE-013/014/015 hardening |
 | K-07 Audit (per-tenant SHA-256 hash chain, partitions, append-only guards) | **Done** | Segment verification fixed (ISSUE-006) |
 | K-08 Outbox + Relay (gap-free `log_seq`, fencing epoch, E-01/E-02) | **Done** | |
-| K-09 Consumers (inbox, offset, DLQ, replay) | **Done** | 12 tests |
-| K-10 Idempotency (service + decorator + interceptor logic) | **Done (kernel)** | `runIdempotent()` is framework-free; no Nest adapter yet |
-| K-11 Contract registry + client generation | **Partial** | 3 event schemas + `check:contracts`; no OpenAPI/TS/Dart clients |
+| K-09 Consumers (inbox, offset, DLQ, replay) | **Done** | Covered by the integration project |
+| K-10 Idempotency (service + decorator + interceptor logic) | **Done (kernel)** | API adapter exists in `apps/api/src/idempotency/`; end-to-end HTTP path not re-verified here |
+| K-11 Contract registry + client generation | **Partial** | 3 event schemas + `check:contracts`; OpenAPI/TS/Dart client generation remains the gap |
 | K-12 Kernel timers (`job_schedule`, `job_due`) | **Not started** | |
 | K-13 Files-lite | **Deferred** | Moved to Phase 2 by the approved plan |
-| K-14 Module generator | **Not started** | `npm run g:module` points to a missing file |
-| K-15 CI architecture gates | **Partial** | `rls`/`indexes`/`contracts`/`grants` pass; `pools`/`traceability`/`dev-auth` missing; no CI workflow |
-| `apps/api`, `apps/worker` | **Not started** | `apps/` contains only `.gitkeep` |
-| `npm run demo:phase0`, `docs/kernel-guide.md` | **Not started** | Target files do not exist |
+| K-14 Module generator | **Done** | `tools/generators/module/generate.ts`; 25 generator unit tests pass |
+| K-15 CI architecture gates | **Partial** | `pools`/`traceability`/`dev-auth`/`agent-config` exist and pass locally; `.github/workflows/ci.yml` runs the gates with PostgreSQL 17, and `npm run check` includes the DB/security gates. No CI run has been observed in this environment |
+| `apps/api`, `apps/worker` | **Implemented** | Sources and `apps/api/.env.example` present; not smoke-run in this documentation pass |
+| `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, 2026-11-17 |
+| `docs/kernel-guide.md` | **Missing** | Still absent |
 
-Test count has grown from 117 to **177 passing tests in 13 files**.
+**Verification counts (2026-11-17):** unit project **111 passing tests in 11 files**
+(observed). Integration project: **123 passing tests in 10 files** (earlier
+observation, not re-run in this pass). Phase 0 demo: **9/9**.
 
 ---
 
 ## Verification (observed, not assumed)
 
-Run on 2026-11-17 against PostgreSQL 17 in this sandbox:
+Observed on 2026-11-17 in this sandbox. This documentation pass re-ran only the
+commands in this table; the remaining gates and the integration suite were not
+re-run, so no result is claimed for them.
 
 | Command | Result |
 |---|---|
-| `tsc --noEmit` | passed (0 errors) |
-| ESLint (money rule included) | passed |
-| `check:boundaries` (dependency-cruiser) | passed — 41 modules, 62 dependencies |
-| Full Vitest run | **177 tests, 13 files, all passing** |
-| `check:rls` | OK (`sample`) |
-| `check:indexes` | OK (`sample`) |
-| `check:contracts` | OK (3 contracts) |
-| `check:grants` | OK |
+| `./node_modules/.bin/vitest run --project unit --reporter=dot` | **PASS — 111 tests, 11 files** |
+| `node node_modules/tsx/dist/cli.mjs tools/demo/phase0.ts` | **PASS — 9/9**; throwaway DB created and dropped |
+| `node node_modules/tsx/dist/cli.mjs tools/ci/check-pools.ts` | OK |
+| `node node_modules/tsx/dist/cli.mjs tools/ci/check-traceability.ts` | OK — 30 required Phase 0 IDs, 6 documented exclusions; warns K-11/E-06/G2 partial |
+| `node node_modules/tsx/dist/cli.mjs tools/ci/check-dev-auth.ts` | OK — 13 config/source files scanned |
+| `node tools/ci/check-agent-config.mjs` | OK — 10 agents validated |
+| `npm run test:integration` | **NOT RE-RUN** — earlier observation: 123 tests, 10 files |
+| typecheck / lint / boundaries / DB gates (`rls`, `indexes`, `contracts`, `grants`) | **NOT RE-RUN** in this pass |
 
 ### `check:grants` modelling note
 
@@ -84,21 +90,12 @@ membership risk the second check exists to catch.
 
 ## Test suites
 
-| File | Tests | Covers |
+`vitest.workspace.ts` defines two named projects, both extending `vitest.config.ts`:
+
+| Project | Tests | Covers |
 |---|---|---|
-| `libs/shared/src/shared.spec.ts` | 34 | K-06 + ISSUE-013/014/015 (public id v2, canonical base32, Money) |
-| `libs/kernel/src/context/context.spec.ts` | 18 | K-03 request context, correlation, logger |
-| `tests/integration/k02-database.int.spec.ts` | 10 | K-02 roles, privileges, migration idempotency, template clone |
-| `tests/integration/k04-transactions.int.spec.ts` | 15 | K-04 LOCAL settings, timeouts, nesting, P-05 |
-| `tests/integration/k05-rls.int.spec.ts` | 16 | K-05 FORCE RLS, cross-tenant denial |
-| `tests/integration/k05-ac039-cross-tenant.int.spec.ts` | 7 | AC-039 403 + `SECURITY.CROSS_TENANT_ACCESS` (module level) |
-| `tests/integration/k07-audit.int.spec.ts` | 17 | K-07 hash chain, tamper detection |
-| `tests/integration/k08-relay.int.spec.ts` | 18 | K-08 crash windows, fencing, dedup, G1 |
-| `tests/integration/k09-consumer.int.spec.ts` | 12 | K-09/E-07/E-08/E-09/E-11/G4 inbox, offset, DLQ |
-| `tests/integration/k10-idempotency.int.spec.ts` | 9 | K-10 claim-in-transaction, reuse, retention, concurrency |
-| `tests/integration/k15-security-definer.int.spec.ts` | 9 | ISSUE-001/002/028 PUBLIC EXECUTE, role allowlist, `SECURITY DEFINER` |
-| `tests/integration/k16-audit-verify-segments.int.spec.ts` | 10 | ISSUE-006 bounded-segment chain verification |
-| `tests/smoke.spec.ts` | 2 | toolchain smoke |
+| `unit` | **111 / 11 files** (verified 2026-11-17) | Shared/kernel context, API config/auth/request context/idempotency adapter, module generator, dev-auth and traceability checks, i18n, toolchain smoke |
+| `integration` | **123 / 10 files** (earlier observation; not re-run in this pass) | K-02–K-10, K-15 and K-16 against real PostgreSQL |
 
 Integration tests never mock the database. Each file clones `ucs_template` and
 connects as the real application role (`app_sample`, `app_relay`,
@@ -110,7 +107,9 @@ ones PostgreSQL actually enforces.
 ## Repository layout
 
 ```
-apps/                     API and worker applications — NOT YET CREATED
+apps/
+  api/                    NestJS API: bootstrap, context, dev auth, sample route, idempotency adapter
+  worker/                 Worker: relay loop, consumer registry, audit chain, runtime
 libs/
   kernel/                 context, tenant transaction, idempotency
   platform/audit/         audit append + chain verification
@@ -121,12 +120,17 @@ db/
   migrations/             0002..0007, cluster/ roles, superuser/ guards
   schemas-contract/       <module>.<event>.v<N>.json
 tools/
-  ci/                     check-rls, check-indexes, check-contracts, check-grants
+  ci/                     checks: rls, indexes, contracts, grants, pools, traceability, dev-auth, agent-config
   contracts/              schema comparison and breaking-change helpers
   db/                     migrate.ts, test-db.ts
+  demo/                   phase0.ts
+  generators/module/      generate.ts
   eslint-rules/           no-number-money
-tests/integration/        real-PostgreSQL suites
-docs/                     authoritative product/architecture documents
+tests/
+  integration/            real-PostgreSQL suites
+  unit/                   generator, check and i18n unit suites
+docs/                     authoritative product/architecture documents + traceability.json
+vitest.workspace.ts       named `unit` and `integration` projects
 ```
 
 ---
@@ -146,10 +150,7 @@ Documents were moved under `docs/`. Use these paths:
 `SAD_v3.md` and `SSD.md` were deleted by commit `0a89d0b` as superseded. Do not
 reintroduce them as target sources.
 
-> **Known documentation conflict:** `AGENTS.md` still references the pre-move
-> paths (`BRD Document/…`, `SAD Document/…`, `Implementation Plan/…`). Reconcile
-> `AGENTS.md` with `docs/` before doing traceability work. This is a
-> documentation fix, not a reason to move the documents back.
+> **Agent-environment note:** the repository-local OpenCode kit is maintained under `.opencode/`, with repository-wide rules in `AGENTS.md`. Its source paths must remain aligned with the `docs/` layout above. Run `npm run check:agent-config` after changing agents, Skills, commands, workflows, or their referenced paths.
 
 ---
 
@@ -177,8 +178,10 @@ Environment variables (all optional; defaults target a local trust-auth cluster)
 
 ### Running in this Termux sandbox
 
-`/usr/bin/env` is absent, so `npm`/`npx` fail with `bad interpreter`. Start
-PostgreSQL if needed and call the JS entrypoints directly:
+Termux has no `/usr/bin/env`, so the packaged `npm`/`npx` launchers fail with
+`bad interpreter`. Working launchers are installed outside the repository; see
+`docs/engineering/agent-environment.md`. Start PostgreSQL if needed, then either
+use those wrappers or call the JS entrypoints directly:
 
 ```bash
 pg_ctl -D /data/data/com.termux/files/usr/var/lib/postgresql \
@@ -193,12 +196,14 @@ node node_modules/dependency-cruiser/bin/dependency-cruise.mjs \
 node node_modules/tsx/dist/cli.mjs tools/ci/check-rls.ts
 ```
 
-Unit-only run without a database (the `--project` flags are broken, see
-ISSUE-021):
+Unit-only run without a database, using the named `unit` project:
 
 ```bash
-node node_modules/vitest/vitest.mjs run libs tests/smoke.spec.ts
+node node_modules/vitest/vitest.mjs run --project unit
 ```
+
+If the wrappers are not on `PATH`, the same commands work through
+`node node_modules/tsx/dist/cli.mjs <script>`.
 
 ---
 
@@ -233,13 +238,7 @@ The security/remediation batch is committed as **`9dc01ee`**. It contains:
 - `docs/` document move (renames)
 - `docs/issues/phase0/issues.md` (remediation spec)
 
-Still untracked and deliberately not part of that commit:
-
-- `.opencode/`, `AGENTS.md`, `opencode.json` (agent configuration)
-- `apps/` (contains only `.gitkeep`; the API/worker are not built yet)
-
-Do not discard the untracked agent configuration. Check
-`git log --oneline -15` before assuming the tree state.
+The supplied snapshot also includes the repository-local OpenCode environment. Agent permissions use the OpenCode **V1** schema; see `docs/engineering/agent-environment.md` and `.opencode/README.md`. Validate with `npm run check:agent-config`. Check `git status` before committing so that existing user changes are preserved.
 
 ### Remediation status (from `docs/issues/phase0/issues.md`)
 
@@ -256,97 +255,42 @@ Do not discard the untracked agent configuration. Check
 | ISSUE-009 backoff classification | **Partial** — `backoffDelayMs()` exists but is unused |
 | ISSUE-010 consumer reconnect | **Open** |
 | ISSUE-011 dynamic schema identifiers | **Open** |
-| ISSUE-012 missing `*.public.ts` facades | **Open** |
+| ISSUE-012 missing `*.public.ts` facades | **Partial** — `libs/modules/sample/src/sample.public.ts` exists; other module facades not verified |
 | ISSUE-013/014 public-id HMAC/canonical base32 | Fixed in working tree (v2 codec) |
 | ISSUE-015 Money edge cases | Fixed in working tree |
-| ISSUE-016 idempotency HTTP adapter | **Open** |
-| ISSUE-017/018 no API/worker app | **Open** |
-| ISSUE-019 no module generator | **Open** |
-| ISSUE-020 missing check scripts | **Open** (`pools`, `traceability`, `dev-auth`) |
-| ISSUE-021 Vitest projects | **Open** |
-| ISSUE-022 CI gates | **Open** — no `.github/` workflow and `npm run check` omits the gates |
+| ISSUE-016 idempotency HTTP adapter | **Partial** — `apps/api/src/idempotency/idempotency.adapter.ts` exists; end-to-end HTTP replay not re-verified |
+| ISSUE-017/018 no API/worker app | **Implemented** — `apps/api` and `apps/worker` sources present; runtime not smoke-run in this pass |
+| ISSUE-019 no module generator | **Implemented** — `tools/generators/module/generate.ts` + 25 unit tests |
+| ISSUE-020 missing check scripts | **Implemented** — `pools`, `traceability`, `dev-auth` exist and pass locally |
+| ISSUE-021 Vitest projects | **Fixed** — `vitest.workspace.ts` defines `unit` and `integration` |
+| ISSUE-022 CI gates | **Fixed (definition)** — `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the DB/security gates. CI execution not yet observed |
 | ISSUE-023..027 docs/readiness | **Open** |
 
 ---
 
-# WHAT TO DO NEXT
+# Remaining work (verified gaps)
 
-> **Status at handoff:** the remediation batch is committed as `9dc01ee` and all
-> available gates are green. Start with step 2.
+> **Status:** Phase 0 is still **partially complete**. The local gates and the
+> Phase 0 demo pass, but the items below are not done. Do not claim READY.
 
-Work in this order. Each step names its files and how to verify it.
-
-### 1. Baseline: remediation batch (done, commit `9dc01ee`)
-
-The following gate set is green on the committed tree. Re-run it after any
-migration or privilege change:
-
-```bash
-node node_modules/typescript/bin/tsc --noEmit
-node node_modules/eslint/bin/eslint.js . --rulesdir tools/eslint-rules
-node node_modules/dependency-cruiser/bin/dependency-cruise.mjs \
-  --config .dependency-cruiser.cjs apps libs tools
-node node_modules/vitest/vitest.mjs run                       # 177 tests
-node node_modules/tsx/dist/cli.mjs tools/ci/check-rls.ts
-node node_modules/tsx/dist/cli.mjs tools/ci/check-indexes.ts
-node node_modules/tsx/dist/cli.mjs tools/ci/check-contracts.ts
-node node_modules/tsx/dist/cli.mjs tools/ci/check-grants.ts
-```
-
-Do not edit already-applied migrations; add corrective migrations instead.
-
-### 2. Close Phase A security properly (next action)
-
-- **ISSUE-003**: reject an `options.tenantId` on an HTTP request that differs
-  from the authenticated context tenant; workers need an explicit authorized
-  path. Add integration tests for allowed/denied worker and mismatched request.
-- **ISSUE-004**: write the RLS threat model (what RLS protects against, what the
-  application role can still do with arbitrary SQL) into the security docs.
-- **ISSUE-005**: implement or explicitly schedule external hash anchoring for
-  audit; document the residual superuser risk.
-- Verify with real PostgreSQL roles, never as superuser.
-
-### 3. Build `apps/api` and `apps/worker`
-
-- `apps/api`: NestJS bootstrap, request context middleware, auth context
-  interface, sample controller for `GET /api/v1/sample/items/:publicId`
-  (AC-039 → 403 + audit), and the Nest adapter over `runIdempotent()`.
-- `apps/worker`: relay loop, consumers, later timers.
-- No business module may be imported except through `*.public.ts`; create the
-  first real facades (ISSUE-012) as part of this step.
-- Add the route sweep (K05-T11) over `SAMPLE_ROUTES`.
-- Add `npm run demo:phase0` proving: write row + outbox + audit in one tenant
-  transaction → relay → consumer applies exactly once → duplicate
-  `Idempotency-Key` returns `DUPLICATE` with no second effect.
-
-### 4. Finish K-11 (contracts → generated clients)
-
-- Generate OpenAPI from the controllers added in step 3, then generate the
-  TypeScript web client and Dart Flutter client in CI.
-- Add drift detection: generated output must match committed output.
-- Keep `check:contracts` green and add a breaking-change scenario.
-
-### 5. Remaining Phase 0 components
-
-- **K-12 timers**: `kernel.job_schedule`, due-job publication through the kernel
-  outbox, exactly-once even with two workers (`SKIP LOCKED`).
-- **K-14 generator**: emit module folders, `*.public.ts`, migration with RLS +
-  outbox/inbox/offset/DLQ/idempotency tables, manifest, and tests; a generated
-  module must pass every gate without manual edits.
-- **K-15 remaining gates**: implement `check:pools`, `check:traceability`
-  (against `docs/traceability.json`), `check:dev-auth`; add a CI workflow; make
-  `npm run check` run all gates.
-- **ISSUE-021**: define real Vitest `unit`/`integration` projects.
-- **ISSUE-009/010/011**: use the backoff helper and classify errors; add
-  reconnect/error handling to the consumer; validate/allowlist dynamic schema
-  identifiers in relay/consumer.
-
-### 6. Documentation and traceability
-
-- Reconcile `AGENTS.md` with the `docs/` move.
-- Create `docs/traceability.json` linking every Phase 0 AC/BR to test IDs.
-- Refresh this README's status and test table after each milestone — never claim
-  a command passed unless it was run.
+1. **K-11 client generation.** Generate OpenAPI from the controllers, then the
+   TypeScript web client and Dart Flutter client; add drift detection and a
+   breaking-change scenario. Keep `check:contracts` green.
+2. **K-12 kernel timers.** `kernel.job_schedule`, due-job publication through the
+   kernel outbox, exactly-once even with two workers (`SKIP LOCKED`).
+3. **K-13 files-lite.** Deferred to Phase 2 by the approved plan; do not
+   implement it as part of Phase 0.
+4. **CI execution.** The workflow and the full `check` chain now exist; run them
+   on GitHub (or an equivalent Ubuntu + PostgreSQL 17 job) and record the result.
+   Do not mark CI green until a real run is observed.
+5. **Evidence gap: G2/E-06.** The full 500 ev/s soak is not present;
+   `check:traceability` reports K-11/E-06/G2 as partial.
+6. **`docs/kernel-guide.md`.** Still missing; create it only from verified
+   behavior.
+7. **Runtime smoke checks.** `npm run api` and `npm run worker` were not run in
+   this pass; verify startup and configuration before calling them runnable.
+8. **Remaining remediation issues.** Re-check `docs/issues/phase0/issues.md`
+   against current code; do not rely on the status table above.
 
 ### Phase 0 exit criteria (do not declare Phase 0 done without all of these)
 

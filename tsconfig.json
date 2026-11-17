@@ -39,7 +39,8 @@
     "libs/**/*.ts",
     "tools/**/*.ts",
     "tests/**/*.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.workspace.ts"
   ],
   "exclude": ["node_modules", "dist", "**/generated/**"]
 }

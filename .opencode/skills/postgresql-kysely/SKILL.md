@@ -1,11 +1,18 @@
 ---
 name: postgresql-kysely
-description: UCS PostgreSQL schema, Kysely query, migration and index conventions.
+description: UCS PostgreSQL schema, Kysely query, migration, RLS and index conventions.
 compatibility: opencode
 metadata:
   project: UCS
-  version: "1.0"
+  version: "2.0"
 ---
 
 # PostgreSQL and Kysely
-Inspect existing migration naming, DB type definitions and query patterns first. Keep schema ownership inside modules/platform. Use explicit constraints for invariants; tenant-leading composite indexes where required. Use timestamptz/UTC. Money storage uses numeric and decimal.js, never JS number. Use Kysely parameterized queries; no string-built SQL with untrusted values. Consider lock duration, query plans, transaction boundaries and rollback/backfill. Run relevant `check:grants`, `check:rls`, `check:indexes`, `check:pools` and integration tests. Do not run destructive migration/reset commands without approval.
+
+- Inspect the current migration runner, DB types, role model, schema ownership, RLS policies and query patterns before changing anything.
+- Keep schema ownership inside the owning module/platform component. Use explicit constraints for invariants and tenant-leading composite indexes where justified by access patterns.
+- Use `timestamptz`/UTC. Money storage and arithmetic follow the repository's numeric/decimal policy; never use JS `number` for money.
+- Use parameterized values. Dynamic identifiers cannot be parameterized; validate them against a trusted allowlist before interpolation.
+- Consider transaction boundaries, lock duration, query plans, connection/pool behavior, backfill, compatibility and rollback limitations.
+- Inspect `package.json` before running specialist checks. Run only scripts that exist (such as grants/RLS/index/contract checks when present) and relevant real-PostgreSQL integration tests.
+- Never run destructive migration/reset commands without explicit approval. Never edit an applied migration without authorization; prefer a corrective migration.

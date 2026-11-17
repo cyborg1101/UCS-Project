@@ -1,16 +1,18 @@
 ---
 name: tdd-vitest
-description: Applies the repository TDD workflow with Vitest.
+description: Applies the repository's test-first workflow with Vitest and real-PostgreSQL integration tests where required.
 compatibility: opencode
 metadata:
   project: UCS
-  version: "1.0"
+  version: "2.0"
 ---
 
 # TDD with Vitest
-1. Translate AC into observable assertions.
-2. Add the smallest failing test first; run it and confirm it fails for the expected reason.
+
+1. Translate each acceptance criterion into observable assertions.
+2. Add the smallest meaningful failing test first and run it; confirm it fails for the intended reason.
 3. Implement the minimum production change.
-4. Run targeted tests, then relevant regression suites.
-5. Refactor only while tests remain green.
-Use existing Vitest projects and naming conventions. Unit tests are for pure logic; database guarantees require real PostgreSQL integration tests. Do not mock away RLS, grants, transaction semantics, Outbox persistence or Relay behavior. Never delete/skip/weaken a failing test to achieve green.
+4. Run targeted tests, then relevant regression suites and checks.
+5. Refactor only while the behavior remains covered and tests stay green.
+
+Use the live `vitest.config.ts` and package scripts. The supplied snapshot has a single Vitest configuration and does not define named `unit`/`integration` projects, even though split scripts are referenced in `package.json`; verify before using them. Unit tests suit pure logic. RLS, grants, transaction semantics, Outbox persistence and Relay behavior require real PostgreSQL and real app roles, not mocks. Never delete, skip or weaken a failing test to obtain green.

@@ -1,0 +1,16 @@
+# Workflow: Architecture Review
+
+Trigger for a new module, cross-module interaction, Kernel/Platform change, database ownership change, auth/tenant model change, event/API contract change, infrastructure proposal or significant dependency.
+
+1. Collect the exact proposal, business driver and requested decision.
+2. Read `AGENTS.md`, accepted SAD v2.1, accepted MVP plan and relevant BRD requirements.
+3. Inspect current code, module tree, public facades, migrations, tests and `.dependency-cruiser.cjs`.
+4. Map module ownership, dependency direction, data ownership, trust boundaries and transaction boundaries.
+5. Analyze security, consistency, retries/failure windows, observability, deployment, migration and backward-compatibility implications.
+6. Compare at least one viable alternative for consequential decisions; include complexity and operational cost.
+7. Classify each statement as accepted, proposed, open, implemented or verified. Identify the decision owner.
+8. Create/update an ADR only after the owner approves the decision. Use `.opencode/templates/adr-template.md`.
+9. Identify enforceable rules and propose tests/checks rather than relying only on prompt instructions.
+10. Return a read-only report with exact source references and unresolved questions.
+
+No implementation starts while a material owner decision is unresolved. Do not relax existing dependency/security checks to make a proposal convenient.

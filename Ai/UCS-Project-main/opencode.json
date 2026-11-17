@@ -1,0 +1,148 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "ucs-orchestrator",
+  "experimental": {
+    "todo": true,
+    "subagent_depth": 1
+  },
+  "watcher": {
+    "ignore": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/coverage/**",
+      ".git/**"
+    ]
+  },
+  "permissions": [
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "subagent",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "skill",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "webfetch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git push*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git reset --hard*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -fd*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "npm run db:reset*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "npm run db:template*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "dropdb *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "docker compose down -v*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/.env*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/.env*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.pem",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/*.pem",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.key",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "**/*.key",
+      "effect": "ask"
+    },
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -fdx*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -rf *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "psql *DROP*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "psql *TRUNCATE*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "npm publish*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "docker volume rm*",
+      "effect": "ask"
+    }
+  ]
+}

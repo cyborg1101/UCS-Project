@@ -1,8 +1,8 @@
 ---
-description: Validate a UCS change against release quality gates.
+description: Validate a UCS change or release candidate against the checks that actually exist.
 agent: ucs-orchestrator
 ---
 
 Validate this change/release candidate: $ARGUMENTS
 
-Follow `.opencode/workflows/release-validation.md`. Inspect scripts and execute relevant checks. Include the aggregate `npm run check` and specialist scripts where relevant. Distinguish PASS, FAIL, NOT RUN and BLOCKED. Do not deploy or perform destructive actions.
+Follow `.opencode/workflows/release-validation.md`. Inspect package scripts and their target files before execution. Run the aggregate `npm run check` and applicable existing specialist checks. Include independent security/code review where required. Mark each result PASS, FAIL, BLOCKED or NOT RUN with evidence. Do not deploy, push or perform destructive actions.

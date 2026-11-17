@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Phase 0 gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          # CI-only local auth. The repository roles are created without
+          # passwords; trust lets the real application roles connect over
+          # 127.0.0.1 exactly as they do on a local development machine.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      CI: true
+      NODE_ENV: test
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Module boundaries
+        run: npm run check:boundaries
+
+      - name: Agent configuration
+        run: npm run check:agent-config
+
+      - name: Bootstrap database roles
+        run: npm run db:roles
+
+      - name: Apply database migrations
+        run: npm run db:migrate
+
+      - name: Build integration-test template
+        run: npm run db:template
+
+      - name: Grants
+        run: npm run check:grants
+
+      - name: RLS
+        run: npm run check:rls
+
+      - name: Indexes
+        run: npm run check:indexes
+
+      - name: Contracts
+        run: npm run check:contracts
+
+      - name: Money safety
+        run: npm run check:money
+
+      - name: Pool topology
+        run: npm run check:pools
+
+      - name: Traceability
+        run: npm run check:traceability
+
+      - name: Dev auth
+        run: npm run check:dev-auth
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Phase 0 demo
+        run: npm run demo:phase0

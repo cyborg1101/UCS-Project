@@ -1,159 +1,240 @@
-# UCS — Repository Instructions for OpenCode Agents
+# UCS — Repository Instructions for AI Agents and Contributors
 
-These instructions apply to the entire repository unless a more specific `AGENTS.md` exists in a subdirectory. They are operating rules for AI agents and contributors; they are not a replacement for the product, requirements, architecture, or implementation documents.
+These rules apply repository-wide unless a deeper `AGENTS.md` overrides them. They govern engineering work; they do not replace the product requirements or approved architecture.
 
-## 1. Mission and working principles
+## 1. Mission and non-negotiable principles
 
-Work on the existing University Management System (UCS) codebase. Make changes that are traceable to an approved requirement or an explicitly authorized engineering task.
+Work on the existing University Management System (UCS) repository. Every non-trivial change must be traceable to an approved requirement or an explicit engineering task from the product owner.
 
-- Inspect the repository and relevant documents before proposing or changing implementation.
-- Preserve established behavior, security guarantees, architectural boundaries, and existing conventions.
-- Prefer the smallest complete change over broad refactoring or speculative scaffolding.
-- Do not invent product behavior, requirements, APIs, database objects, events, permissions, state transitions, dependencies, or architecture decisions.
-- Separate verified facts from assumptions. Label assumptions and unresolved questions explicitly.
-- Do not treat a plan, draft, proposal, generated summary, or agent memory as proof that something is approved or implemented.
+- Inspect the live repository and the relevant authoritative documents before planning or changing code.
+- Preserve accepted product scope. Do not shrink the approved MVP, silently defer features, or invent additional scope.
+- Prefer the smallest complete vertical slice over speculative scaffolding or broad refactoring.
+- Do not invent product behavior, fields, APIs, events, permissions, state transitions, infrastructure, or architecture decisions.
+- Distinguish **accepted**, **proposed**, **open**, **implemented**, and **verified**. These are different states.
+- A document describing a feature does not prove that the feature is implemented. A file existing does not prove that it works.
+- A passing build does not prove correctness, security, tenant isolation, or requirement completeness.
+- If evidence is missing, say so. Do not fill gaps with confident guesses.
 
-## 2. Source-of-truth and document use
+## 2. Source of truth and document precedence
 
-Use the document that is authoritative for the question being answered. The current, explicit decision of the product owner takes precedence over older repository material.
+All paths below are repository-root-relative. Start with the concern-specific source; do not read every document indiscriminately.
 
-| Concern | Primary source | How to use it |
+| Concern | Authoritative source | Rules |
 |---|---|---|
-| Accepted product scope and delivery decisions | `Implementation Plan/MVP_Implementation_Plan.md` | Use it to determine what is in the accepted delivery scope and the approved sequencing decisions. Do not copy its scope into Skills or agent prompts. |
-| Functional and business requirements | `BRD Document/BRD.md` | Trace behavior to the relevant requirement and acceptance criteria. Consult linked resource documents only where the BRD or task directs you. |
-| Target system architecture | `SAD Document/HLD/SAD_v2-1.md` | This is the approved SAD identified by the implementation plan. Follow its accepted architectural decisions. |
-| Supporting schema/state-machine reference | `SAD Document/HLD/SSD.md` | Secondary reference only. Where names or decisions differ, follow the approved SAD and record the discrepancy. |
-| Phase 0 execution detail | `Implementation Plan/Phase0_Kernel_TDD_Plan.md` | Use as the detailed implementation plan for Phase 0; verify status against the current code and tests. |
-| Current implementation and executable rules | Source code, migrations, tests, `package.json`, CI/configuration | These establish what is actually present and enforced, not necessarily what is approved as the target. |
+| Accepted MVP scope, decisions, and delivery sequence | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
+| Functional/business requirements and acceptance criteria | `docs/BRD Document/BRD.md` | Trace behavior to exact FR/BR/AC identifiers and sections. Follow references to supporting material only when the BRD or task requires them. |
+| Target system architecture | `docs/SAD Document/HLD/SAD_v2-1.md` | This is the accepted SAD. Follow accepted decisions and record unresolved conflicts. |
+| Phase 0 execution details | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | Use for Phase 0 task sequencing and its test-first acceptance criteria. Verify status in code and tests. |
+| Technical remediation findings and requested remediation | `docs/issues/phase0/issues.md` | Treat as a diagnostic/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
+| Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
+| Executable engineering policy | Source, migrations, tests, `package.json`, `opencode.json`, `.dependency-cruiser.cjs`, and CI configuration | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. |
 
-### Document-version rules
+### Document conflicts and missing references
 
-- `SAD Document/HLD/SAD_v2-1.md` is the approved architecture reference.
-- `SAD Document/HLD/SAD_v3.md` is marked old/non-authoritative by the accepted implementation plan. Do not use it as the target architecture or silently import its technology choices.
-- The SSD is secondary and may contain older module names or details. Do not let it override the approved SAD.
-- If authoritative sources conflict, identify the exact documents/sections and the impact. Do not silently reconcile them. Ask for an owner decision when the conflict affects behavior, scope, security, data, or architecture.
-- Re-open the relevant source files when beginning substantial work. Do not rely only on a previous chat summary or an agent's cached context.
+- The accepted architecture source is `docs/SAD Document/HLD/SAD_v2-1.md`.
+- The repository README records that the old SAD v3 and the separate SSD file were removed. The MVP plan still contains historical references to SSD. **Do not assume those deleted files exist, do not recreate their content from memory, and do not silently substitute another resource file.** If a task depends on missing SSD material, report the exact gap and request an owner decision or a supplied source.
+- The BRD's MVP wording and the accepted MVP plan have a documented history of scope decisions. Use the accepted MVP plan and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP.
+- If two current authoritative sources conflict on behavior, scope, security, data ownership, or architecture, quote the exact paths/sections and stop for an owner decision.
+- Re-open source documents when starting substantial work. Do not rely on a prior chat, generated summary, agent handoff, or cached context as the sole authority.
 
-## 3. Project context and repository reality
+For a fast starting point, load `.opencode/skills/ucs-project-context/SKILL.md` and consult `.opencode/context/source-map.md` and `.opencode/context/repository-map.md`.
 
-The repository is a TypeScript/NestJS modular-monolith project with PostgreSQL and Kysely. Verify exact versions, scripts, folder names, and current implementation directly from `package.json`, configuration, and source code before relying on them; these can change.
+## 3. Repository and implementation reality
 
-The existing codebase includes foundational platform and kernel concerns such as request context, tenant transactions, database roles and migrations, row-level security, audit, and messaging. Their presence does not mean every planned capability is complete. Confirm implementation and test coverage before reporting status.
+The supplied snapshot is a TypeScript/NestJS modular-monolith codebase using PostgreSQL and Kysely. Verify exact versions and current structure directly before relying on this statement.
 
-Use the existing package scripts and repository conventions. Do not replace an established library or tool merely because another option is familiar.
+Important known snapshot caveats (re-check before acting):
+
+- The README's 2026-11-17 status describes Phase 0 as partially complete; it is a dated snapshot, not a live status service.
+- `apps/api/` and `apps/worker/` source trees now exist. Verify their entry points and tests before claiming they are runnable or production-ready.
+- `tools/ci/check-pools.ts`, `tools/ci/check-traceability.ts`, `tools/ci/check-dev-auth.ts`, `tools/generators/module/generate.ts`, and `tools/demo/phase0.ts` now exist. Inspect the target and run it before reporting PASS.
+- `vitest.workspace.ts` defines named `unit` and `integration` projects; both extend `vitest.config.ts`. Verify the live config before using the split scripts.
+- The dependency-cruiser rule currently permits `src/index.ts` as an exception in addition to the intended public facade pattern. Do not claim the `*.public.ts`-only rule is fully enforced until the executable rule is corrected and verified.
+- Existing module structure and tests are the implementation evidence. Do not assume planned modules, routes, schemas, generated clients, or tools exist because they appear in a plan.
+
+Use the package scripts only after checking that their target files and prerequisites exist. If a command is missing or blocked by the environment, report **NOT RUN** or **BLOCKED**, not PASS.
 
 ## 4. Architectural invariants
 
-Treat the approved SAD and executable repository checks as the authority for detailed architecture. At minimum, preserve these invariants unless an approved decision explicitly changes them:
+Follow the accepted SAD and executable repository rules. Unless an approved ADR explicitly changes them, preserve these invariants:
 
-1. **Modular monolith:** keep module responsibilities and dependency direction explicit. Do not introduce direct dependencies between module internals.
-2. **Public module interfaces:** consume another module only through its approved public facade (for example, its `*.public.ts` entry point) or an explicitly approved event contract.
-3. **Kernel independence:** the kernel must not depend on business modules or contain business-specific behavior/tables.
-4. **Shared as a leaf:** shared primitives must not depend on platform or business modules.
-5. **Platform boundaries:** platform components must not depend on business modules.
-6. **Database-enforced tenant isolation:** preserve the repository's PostgreSQL RLS, role, grant, and transaction-local tenant-context model. Application filtering alone is not tenant isolation.
-7. **Transaction boundary:** tenant-scoped database work must use the established `withTenantTx` boundary and request/tenant context mechanism. Never introduce session-scoped tenant settings or bypass the established transaction-local mechanism.
-8. **Auditable and reliable writes:** preserve applicable audit, idempotency, Outbox/Inbox, deduplication, and event-delivery guarantees.
+1. **Modular monolith:** keep module ownership and dependency direction explicit. Do not introduce microservices or new infrastructure without an approved decision.
+2. **Public module contracts:** a module must not consume another module's private implementation. Use the accepted public facade (`*.public.ts`) or a versioned event contract. If the current checker still permits `index.ts`, report that as an enforcement gap; do not copy the exception into new code.
+3. **Kernel independence:** Kernel contains cross-cutting mechanisms, not university business rules, tables, or domain state machines.
+4. **Shared as a leaf:** shared primitives must not depend on Kernel, Platform, or business modules.
+5. **Platform boundaries:** Platform services must not depend on business modules.
+6. **Database-enforced tenant isolation:** preserve PostgreSQL RLS, FORCE RLS, least-privilege roles/grants, and transaction-local tenant context. Application filters alone are not tenant isolation.
+7. **Tenant transaction boundary:** tenant-scoped work must use the established tenant transaction helper and context model. Never introduce session-scoped tenant settings or bypass the approved boundary.
+8. **Auditable and reliable writes:** preserve the approved Audit, idempotency, Outbox/Inbox, deduplication, retry, and event-delivery guarantees.
 9. **Stable contracts:** treat API schemas, event contracts, public facades, database constraints, and state machines as compatibility boundaries.
-10. **No unapproved infrastructure:** do not add infrastructure or dependencies (including caches, queues, brokers, orchestration frameworks, or new database tooling) without confirming that the accepted documents and current task justify them and obtaining owner approval where scope/cost changes.
+10. **No speculative infrastructure:** do not add brokers, caches, queues, frameworks, cloud services, or dependencies unless the accepted documents and task justify them and the owner approves material scope/cost changes.
 
-The `.dependency-cruiser.cjs` configuration and CI checks are executable architecture policy. Do not weaken them to make a change pass.
+The `.dependency-cruiser.cjs` configuration and CI checks are executable policy. Do not weaken them merely to make a change pass.
 
-## 5. Security and data-safety rules
+## 5. Security, privacy, and data safety
 
-- Treat tenant isolation, authentication, authorization, database roles, RLS policies, grants, and secret handling as security-critical.
-- Do not use superuser, table-owner, or `BYPASSRLS` connections to claim application-level tenant isolation has been tested.
-- Keep database integration tests representative of the real application roles and PostgreSQL enforcement.
-- Do not trust client-supplied tenant identifiers, user identifiers, roles, permissions, ownership, or workflow state without server-side authorization and validation.
-- Validate all external input at system boundaries using the project's established validation and contract mechanisms.
-- Do not log secrets, credentials, access tokens, private student data, or unnecessary personal information.
-- Preserve immutable/auditable financial records and the repository's decimal/money rules. Never use JavaScript `number` for money storage or arithmetic paths where precision matters; follow the established Money/decimal abstraction.
+- Treat tenant isolation, authentication, authorization, DB roles, RLS, grants, public IDs, file access, event consumers, and secret handling as security-critical.
+- Never use superuser, table-owner, or `BYPASSRLS` connections to claim application-level tenant isolation has been tested.
+- Never trust client-supplied tenant IDs, user IDs, roles, permissions, ownership, or workflow state without server-side validation and authorization.
+- Validate untrusted input at system boundaries using the project's established contract/validation approach.
+- Do not log secrets, credentials, access tokens, or unnecessary student/payment personal data.
+- Preserve financial integrity and the repository's Money/decimal rules. Never use JavaScript `number` on money arithmetic or precision-sensitive paths.
 - Preserve UUID/public-ID, UTC/timestamptz, idempotency, and audit conventions where applicable.
-- Do not run destructive database commands, reset shared databases, alter production data, rotate secrets, push, deploy, or perform other irreversible operations without explicit user authorization.
+- Do not run destructive database commands, reset/drop shared databases, alter production data, rotate secrets, push, deploy, or perform irreversible operations without explicit user authorization.
 
-## 6. Engineering workflow
+## 6. Required engineering workflow
 
-For every non-trivial task, follow this sequence:
+For every non-trivial task:
 
 1. **Understand:** restate the requested outcome and identify unknowns.
-2. **Trace:** locate the relevant requirement, acceptance criteria, architecture sections, and related implementation.
-3. **Inspect:** examine affected modules, public interfaces, migrations, tests, scripts, and git changes.
-4. **Plan:** describe a narrow implementation plan, affected files/contracts, risks, and dependencies. Ask before proceeding if a material decision is unresolved.
-5. **Test first:** define or add a test that demonstrates the expected behavior and fails for the intended reason.
-6. **Implement:** make the smallest change that satisfies the approved requirement.
-7. **Verify:** run targeted tests and checks, then relevant broader checks. Include security and tenant-isolation tests when applicable.
-8. **Review:** request an independent review for non-trivial changes, especially cross-module, database, security, financial, or contract changes.
-9. **Trace and document:** update relevant traceability, API/event documentation, ADRs, and developer documentation when the change requires it.
-10. **Report:** state exactly what changed, what was tested, what was not tested, and what remains unresolved.
+2. **Trace:** locate the exact requirement/AC and relevant architecture decision. Identify whether the work is in accepted scope.
+3. **Inspect:** read affected code, migrations, public interfaces, tests, scripts, and current Git diff/status.
+4. **Plan:** identify files, contracts, data, migration, security, test, and rollout impacts. Stop if a material owner decision is unresolved.
+5. **Test first:** define acceptance scenarios and add a test that demonstrates the expected behavior failing for the intended reason.
+6. **Implement:** make the smallest complete change within the owning module and approved boundaries.
+7. **Verify:** run targeted tests, then relevant typecheck/lint/boundary/DB/contract/security checks that actually exist and can run in the environment.
+8. **Review:** obtain independent review for non-trivial changes, especially cross-module, database, security, financial, or contract changes.
+9. **Trace and document:** update requirement-to-test traceability, contracts, ADRs, and developer documentation when required.
+10. **Report:** list exact changes, commands and observed results, blockers, risks, and remaining gaps.
 
-### Test-Driven Development
+### TDD rules
 
 Use Red → Green → Refactor:
 
-- Add or update a test before production code.
-- Confirm the test fails for the intended reason.
-- Implement the minimal behavior needed to pass.
-- Refactor without changing externally observable behavior.
-- Run relevant regression tests.
+- Add/update the smallest relevant test before production code.
+- Run it and confirm it fails for the intended reason.
+- Implement the minimum behavior needed to pass.
+- Run targeted tests and relevant regressions.
+- Refactor only while behavior remains covered and tests stay green.
 
-Never delete, skip, weaken, mock away, or rewrite a failing test merely to obtain a green run. If a test is invalid or obsolete, explain why and obtain approval before changing its guarantee.
+Never delete, skip, weaken, or mock away a failing test to obtain a green run. If a test is invalid or obsolete, explain why and obtain approval before changing its guarantee.
 
-### Database changes
+### Database change rules
 
-- Review migration conventions and existing schema before changing the database.
-- Make migrations safe, ordered, reviewable, and consistent with the project's migration tool.
-- Include constraints, indexes, grants, RLS policies, and rollback/operational implications as applicable.
-- Test migrations against the supported PostgreSQL setup and the real application roles.
-- Do not edit an already-applied migration unless the project convention and owner explicitly authorize it; prefer a new corrective migration.
+- Inspect the migration runner, all relevant migrations, roles, grants, RLS policies, indexes, and existing schema first.
+- Do not edit an already-applied migration; prefer a corrective migration unless the owner explicitly authorizes otherwise.
+- Consider expand/contract, backfill, lock duration, index creation strategy, data compatibility, rollback limits, and deployment order.
+- Include constraints, indexes, grants, and RLS policies as applicable.
+- Test with real PostgreSQL and real application roles for database guarantees.
+- Never reset/drop a database without explicit authorization and confirmation of the target environment.
 
-### Cross-module changes
+### Cross-module change rules
 
-- Identify producer/consumer ownership and the public contract before editing.
-- Avoid importing private implementation from another module.
-- For event changes, check schema/versioning, producer behavior, consumer behavior, retries, deduplication, and compatibility.
-- For shared or kernel changes, assess all dependent modules and tests before implementation.
+- Identify the owning module and public contract before editing.
+- Do not import private internals from another module.
+- For events, inspect schema/version, producer, consumer, tenant context, retries, deduplication, and compatibility.
+- For Kernel/Shared/Platform changes, identify all dependent modules and regression tests.
 
-## 7. OpenCode agent and Skill responsibilities
+## 7. OpenCode environment responsibilities
 
-This file defines repository-wide operating constraints. Keep the responsibilities of the AI configuration separated:
+Keep these responsibilities separate:
 
-- **AGENTS.md:** repository-wide instructions, invariants, source navigation, and working rules.
-- **Skills:** reusable engineering knowledge and procedures (the *how*). Skills must not become a duplicate of product requirements or a catalogue of MVP features.
-- **Project context skill:** concise technical orientation and pointers to authoritative repository documents; it must not redefine product scope.
-- **Subagents:** role-specific responsibilities, tools, boundaries, and expected outputs.
-- **Workflows/commands:** repeatable task sequences and invocation entry points.
-- **Product and architecture documents:** the authoritative definition of what the system must do and how it is designed.
+- **`AGENTS.md`:** repository-wide constraints, source navigation, architecture/security invariants, and engineering workflow.
+- **Skills:** reusable engineering procedures and technical knowledge (the *how*). Do not duplicate MVP scope or BRD feature lists in Skills.
+- **Project-context Skill:** concise orientation and links to authoritative sources; it must not redefine product scope or claim implementation status.
+- **Subagents:** focused roles, permission boundaries, and structured outputs.
+- **Commands/workflows:** repeatable task entry points and orchestration sequences.
+- **Templates:** consistent task briefs, handoffs, test matrices, ADRs, and verification reports.
+- **Product/architecture documents:** authoritative statements of what the system must do and how it is designed.
+- **Executable checks:** enforce rules that can be checked mechanically. Do not rely on prompt instructions for rules that can be automated.
 
-When a task needs product behavior or scope, read the relevant source document. Do not embed a copied subset of the MVP in a Skill, Subagent prompt, or generic workflow. If a reusable Skill needs domain context, it should instruct the agent where to look rather than reproduce the requirements.
+Use native OpenCode project paths and the V2 Markdown formats already used in this repository. Do not introduce Claude Code-only configuration or assume that an OpenCode feature exists without checking the installed version/documentation.
 
-OpenCode configuration and agent/skill definitions must follow the current repository configuration and the installed OpenCode version. Do not assume Claude Code-specific paths, frontmatter, commands, or behavior.
+After changing `opencode.json`, `.opencode/`, or these agent instructions, run `npm run check:agent-config`. This static gate validates configuration structure, permissions, agent/command/Skill references, local paths, and package-script targets; it does not evaluate model behavior or prove application correctness.
 
-## 8. Definition of done
+## 8. Agent coordination and handoffs
 
-A task is not complete merely because code was written or the application builds. Before reporting completion, verify the applicable items:
+- The Orchestrator owns decomposition, sequencing, integration, and evidence-based completion.
+- Specialists must return a structured handoff using `.opencode/templates/task-handoff.md` or the relevant report template.
+- A handoff must include source references, decisions/assumptions, files inspected/changed, contracts and risks, tests run/results, blockers, and a concrete next action.
+- The next agent must independently inspect relevant source and code; a handoff is an index, not proof.
+- Parallelize independent read-only analysis. Serialize writes to overlapping files, migrations, contracts, generated outputs, or shared configuration.
+- Reviewers are read-only. Do not ask a reviewer to silently fix the implementation it is reviewing.
+- If delegation is unavailable, continue sequentially and disclose the fallback. Never invent an agent result.
 
-- The change maps to an approved requirement or explicit task.
-- Relevant acceptance criteria are addressed and traceable.
+### Context maintenance policy
+
+The Orchestrator owns repository context maintenance. Specialists may identify
+context changes in their handoffs, but they must not independently edit shared
+context files unless the Orchestrator explicitly assigns that work.
+
+After every non-trivial task reaches implementation verification, the
+Orchestrator MUST perform a Context Impact Assessment. Review the following
+files:
+
+- `.opencode/context/source-map.md`
+- `.opencode/context/repository-map.md`
+- `.opencode/context/known-missing-paths.json`
+- `.opencode/context/handoff-protocol.md`
+
+Update only the files affected by verified repository changes. A context review
+is required after each non-trivial task; a context edit is not required after
+every task.
+
+Rules:
+
+1. Never update context based on assumptions, plans, intended changes, or
+   unverified agent claims. Use the live repository, current documents, and
+   observed command output as evidence.
+2. Verify the current repository tree before changing `repository-map.md`.
+   Describe only files, applications, modules, tools, and relationships that
+   actually exist.
+3. Remove an entry from `known-missing-paths.json` only after verifying that
+   the target exists and its intended command or behavior works. If it exists
+   but is incomplete or unverified, update its status accurately rather than
+   marking it complete.
+4. Update `source-map.md` when authoritative document paths, locations,
+   ownership, or source relationships change. Do not change document
+   precedence without an explicit owner decision.
+5. Update `handoff-protocol.md` only when the approved coordination or handoff
+   rules change. Ordinary implementation tasks do not normally require edits
+   to this file.
+6. Context files are navigation and orientation aids. They MUST NOT replace
+   the BRD, accepted SAD, MVP implementation plan, source code, migrations,
+   tests, or other authoritative artifacts.
+7. Do not duplicate detailed product requirements, MVP scope, architecture
+   specifications, or implementation status in context files. Link to the
+   authoritative source instead.
+8. Keep context concise, factual, and actionable. Include an "as of" date or
+   verification note when a status snapshot could become stale.
+9. Do not overwrite unrelated user changes. Inspect Git status and the diff
+   before editing shared context files.
+10. The Orchestrator must coordinate context edits centrally and avoid
+    concurrent writes to the same context files.
+11. Include any context files changed in the task's completion report, with a
+    brief reason. If no update is needed, explicitly report:
+    `Context Impact Assessment: No update required.`
+
+A Context Impact Assessment is part of task completion, not a reason to expand
+the task scope. If the repository evidence is insufficient, report the
+uncertainty and leave the context unchanged.\n\n## 9. Definition of done
+
+A task is not complete merely because code was written or the app builds. Verify all applicable items:
+
+- The change maps to an approved requirement or explicit owner task.
+- Relevant acceptance criteria are implemented and traceable to meaningful tests.
 - Architecture boundaries and public contracts are preserved.
 - Validation, authorization, and tenant isolation are covered where relevant.
 - Tests cover normal, boundary, failure, and relevant concurrency/retry cases.
 - Migrations and generated artifacts are correct and reproducible.
-- Relevant lint, typecheck, architecture, unit, and integration checks pass.
-- Documentation and traceability are updated where needed.
-- No unrelated changes or weakened checks were introduced.
+- Relevant lint, typecheck, architecture, unit, integration, DB, and contract checks pass where they exist and are runnable.
+- Documentation and traceability reflect verified behavior, not intended behavior.
+- No unrelated changes, secrets, weakened tests, or weakened gates were introduced.
+- Independent review findings are resolved or explicitly accepted by the owner.
 
-If any item cannot be verified, report it as a gap; do not imply completion.
+If an item cannot be verified, report it as a gap; do not imply completion.
 
-## 9. Completion report format
+## 10. Required completion report
 
-For a substantial task, report:
+For substantial work, report:
 
 1. **Outcome:** what was implemented or investigated.
-2. **Traceability:** requirement and acceptance-criteria identifiers, or the explicit task reference.
-3. **Files changed:** concise list with purpose.
-4. **Verification:** exact commands run and their observed results. Distinguish `passed`, `failed`, `blocked`, and `not run`.
-5. **Security/data impact:** tenant isolation, permissions, PII, money, audit, idempotency, and database implications as applicable.
+2. **Traceability:** requirement/AC IDs or explicit task reference.
+3. **Files changed:** concise list and purpose.
+4. **Verification:** exact commands and observed results; distinguish PASS, FAIL, BLOCKED, and NOT RUN.
+5. **Security/data impact:** tenant isolation, permissions, PII, money, audit, idempotency, and DB implications.
 6. **Contracts/migrations:** API, event, facade, schema, and migration impact.
-7. **Remaining gaps:** unresolved decisions, untested behavior, risks, and follow-up work.
+7. **Review:** reviewer(s), scope, findings, and disposition.
+8. **Remaining gaps:** unresolved decisions, untested behavior, risks, and next action.
 
-Never claim that a command, test, audit, or review succeeded unless it was actually run and its result observed.
+Never claim a command, test, audit, or review succeeded unless it was actually run and its result observed.

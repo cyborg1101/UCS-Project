@@ -1,0 +1,618 @@
+{
+  "snapshotDate": "2026-11-17",
+  "description": "Phase 0 requirement-to-implementation-to-test traceability. K-12 timers and K-13 files are excluded with documented reasons in tools/ci/traceability/required-ids.ts.",
+  "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+  "entries": [
+    {
+      "id": "K-01",
+      "requirement": "Repository structure and toolchain smoke",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "package.json",
+        ".dependency-cruiser.cjs",
+        "tools/eslint-rules"
+      ],
+      "tests": [
+        {
+          "file": "tests/smoke.spec.ts",
+          "name": "runs vitest and can assert"
+        }
+      ]
+    },
+    {
+      "id": "K-02",
+      "requirement": "Database roles, migration and privilege checks",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "tools/db/migrate.ts",
+        "db/migrations/cluster/0001_roles.sql",
+        "tools/ci/check-grants.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k02-database.int.spec.ts",
+          "name": "creates every required role"
+        },
+        {
+          "file": "tests/integration/k02-database.int.spec.ts",
+          "name": "enforces the SAD §10.4 pool sizes"
+        },
+        {
+          "file": "tests/integration/k02-database.int.spec.ts",
+          "name": "records each migration exactly once"
+        }
+      ]
+    },
+    {
+      "id": "K-03",
+      "requirement": "Request context and authn contract",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/kernel/src/context/request-context.ts",
+        "libs/kernel/src/context/authn.ts",
+        "libs/kernel/src/context/logger.ts"
+      ],
+      "tests": [
+        {
+          "file": "libs/kernel/src/context/context.spec.ts",
+          "name": "carries every required field"
+        },
+        {
+          "file": "libs/kernel/src/context/context.spec.ts",
+          "name": "does not leak between 100 concurrent requests with different tenants"
+        },
+        {
+          "file": "libs/kernel/src/context/context.spec.ts",
+          "name": "emits both fields automatically without the caller passing them"
+        }
+      ]
+    },
+    {
+      "id": "K-04",
+      "requirement": "Tenant transaction helper and P-05 guard",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/kernel/src/db/tenant-database.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k04-transactions.int.spec.ts",
+          "name": "exposes the tenant inside the transaction"
+        },
+        {
+          "file": "tests/integration/k04-transactions.int.spec.ts",
+          "name": "throws TxBoundaryViolation in test/development mode"
+        },
+        {
+          "file": "tests/integration/k04-transactions.int.spec.ts",
+          "name": "rolls back the whole transaction"
+        }
+      ]
+    },
+    {
+      "id": "K-05",
+      "requirement": "Database-enforced tenant isolation (RLS) and AC-039 route coverage",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0004_sample_schema.sql",
+        "tools/ci/check-rls.ts",
+        "tools/ci/check-indexes.ts",
+        "libs/modules/sample/src/items.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k05-rls.int.spec.ts",
+          "name": "returns zero rows, not all rows and not an error"
+        },
+        {
+          "file": "tests/integration/k05-rls.int.spec.ts",
+          "name": "passes on the migrated schema"
+        },
+        {
+          "file": "tests/integration/k05-ac039-cross-tenant.int.spec.ts",
+          "name": "refuses a foreign public id with 403 and records the attempt"
+        }
+      ]
+    },
+    {
+      "id": "K-06",
+      "requirement": "Shared primitives: ids, public ids, money, time, errors, i18n",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/shared/src/ids.ts",
+        "libs/shared/src/public-id.ts",
+        "libs/shared/src/money.ts",
+        "libs/shared/src/time.ts",
+        "libs/shared/src/errors.ts",
+        "libs/shared/src/i18n.ts"
+      ],
+      "tests": [
+        {
+          "file": "libs/shared/src/shared.spec.ts",
+          "name": "round-trips tenant code and uuid"
+        },
+        {
+          "file": "libs/shared/src/shared.spec.ts",
+          "name": "0.1 + 0.2 is exactly 0.3"
+        },
+        {
+          "file": "libs/shared/src/shared.spec.ts",
+          "name": "rejects a timestamp with no timezone"
+        },
+        {
+          "file": "libs/shared/src/shared.spec.ts",
+          "name": "carries code, message_key, details, correlation_id"
+        }
+      ]
+    },
+    {
+      "id": "K-07",
+      "requirement": "Append-only audit with hash chain",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0005_audit.sql",
+        "libs/platform/audit/src/audit-service.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rolls the audit entry back with the business transaction"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects UPDATE for the app role"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "fills chain_pos, prev_hash and entry_hash (K07-T06)"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "verify_chain returns OK for a healthy chain (K07-T09)"
+        }
+      ]
+    },
+    {
+      "id": "K-08",
+      "requirement": "Transactional Outbox and single relay",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0006_messaging.sql",
+        "libs/platform/messaging/src/outbox.ts",
+        "libs/platform/messaging/src/relay.ts",
+        "libs/platform/messaging/src/envelope.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "commits the event together with the business change"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "two concurrent appends on one aggregate get distinct consecutive seqs"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "rejects an unregistered event type"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "stays dense across many rollbacks"
+        }
+      ]
+    },
+    {
+      "id": "K-09",
+      "requirement": "Consumers: inbox, offset, backoff and DLQ",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "serialises replicas so the batch is handled exactly once"
+        },
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "parks a forward gap, then applies 4 before 5 once the hole is filled"
+        },
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "dead-letters after max attempts, parks only that aggregate, and replay releases it"
+        }
+      ]
+    },
+    {
+      "id": "K-10",
+      "requirement": "Idempotency inside the work transaction",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/kernel/src/idempotency/idempotency-service.ts",
+        "libs/kernel/src/idempotency/idempotent.ts",
+        "libs/kernel/src/idempotency/hash.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k10-idempotency.int.spec.ts",
+          "name": "executes once and replays the stored response with a DUPLICATE marker"
+        },
+        {
+          "file": "tests/integration/k10-idempotency.int.spec.ts",
+          "name": "lets exactly one concurrent request execute and the other replay"
+        },
+        {
+          "file": "tests/integration/k10-idempotency.int.spec.ts",
+          "name": "collapses five identical offline uploads into one effect"
+        }
+      ]
+    },
+    {
+      "id": "K-11",
+      "requirement": "Event contract registry and contract checks (client generation remains partial)",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "tools/contracts/breaking-changes.ts",
+        "tools/contracts/zod-to-json-schema.ts",
+        "tools/ci/check-contracts.ts",
+        "db/schemas-contract/sample.item_created.v1.json"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "rejects an unregistered event type"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "rejects a payload that violates the contract"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "accepts a payload that matches a custom registry"
+        }
+      ]
+    },
+    {
+      "id": "K-14",
+      "requirement": "Module generator with project invariants",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "tools/generators/module/generate.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/unit/module-generator.spec.ts",
+          "name": "generates a complete module with the project invariants"
+        },
+        {
+          "file": "tests/unit/module-generator.spec.ts",
+          "name": "refuses to overwrite an existing module unless --force is given"
+        },
+        {
+          "file": "tests/unit/module-generator.spec.ts",
+          "name": "--dry-run prints the planned files and writes nothing"
+        }
+      ]
+    },
+    {
+      "id": "K-15",
+      "requirement": "Executable architecture and security gates",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "tools/ci/check-rls.ts",
+        "tools/ci/check-grants.ts",
+        "tools/ci/check-indexes.ts",
+        "tools/ci/check-contracts.ts",
+        "tools/ci/check-pools.ts",
+        "tools/ci/check-traceability.ts",
+        "tools/ci/check-agent-config.mjs"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k15-security-definer.int.spec.ts",
+          "name": "leaves no function executable by PUBLIC in any project schema"
+        },
+        {
+          "file": "tests/integration/k15-security-definer.int.spec.ts",
+          "name": "grants exactly the four application roles named by the migration"
+        },
+        {
+          "file": "tests/integration/k15-security-definer.int.spec.ts",
+          "name": "has no write privilege on any sample/audit/platform table"
+        },
+        {
+          "file": "tests/integration/k15-security-definer.int.spec.ts",
+          "name": "is owned by a non-superuser, non-BYPASSRLS role with a pinned search_path"
+        },
+        {
+          "file": "tests/integration/k02-database.int.spec.ts",
+          "name": "enforces the SAD §10.4 pool sizes"
+        }
+      ]
+    },
+    {
+      "id": "AC-039",
+      "requirement": "No cross-tenant access by any route; foreign public id returns 403 with audit",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/shared/src/public-id.ts",
+        "libs/modules/sample/src/items.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k05-ac039-cross-tenant.int.spec.ts",
+          "name": "refuses a foreign public id with 403 and records the attempt"
+        },
+        {
+          "file": "libs/shared/src/shared.spec.ts",
+          "name": "raises CrossTenantAccess for a foreign tenant code"
+        }
+      ]
+    },
+    {
+      "id": "AC-052",
+      "requirement": "Arabic/RTL-ready message keys, not prose",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/shared/src/i18n.ts",
+        "libs/shared/src/errors.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/unit/i18n.spec.ts",
+          "name": "gives every message key an Arabic string and a stable key name"
+        },
+        {
+          "file": "tests/unit/i18n.spec.ts",
+          "name": "defaults to Arabic and supports English where provided"
+        }
+      ]
+    },
+    {
+      "id": "AC-054",
+      "requirement": "Audit log is append-only and tamper-evident",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0005_audit.sql",
+        "db/migrations/superuser/0001_audit_guards.sql"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects UPDATE for the app role"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects DELETE for the app role"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects UPDATE even for the table owner"
+        }
+      ]
+    },
+    {
+      "id": "BR-007",
+      "requirement": "Audit records are immutable for every runtime role",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0005_audit.sql",
+        "db/migrations/superuser/0001_audit_guards.sql"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects UPDATE for the app role"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects DELETE for the app role"
+        },
+        {
+          "file": "tests/integration/k07-audit.int.spec.ts",
+          "name": "rejects UPDATE even for the table owner"
+        }
+      ]
+    },
+    {
+      "id": "E-01",
+      "requirement": "Crash window: rolled-back fetch leaves rows unpublished",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/outbox.ts",
+        "libs/platform/messaging/src/relay.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "E-01: a rolled-back fetch leaves rows unpublished and the next cycle claims them"
+        }
+      ]
+    },
+    {
+      "id": "E-02",
+      "requirement": "Crash window: append then rollback publishes exactly once",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/outbox.ts",
+        "libs/platform/messaging/src/relay.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "E-02: append then rollback publishes exactly once afterwards (no duplicate)"
+        }
+      ]
+    },
+    {
+      "id": "E-03",
+      "requirement": "Stale relay epoch is rejected and the batch rolls back",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/relay.ts",
+        "db/migrations/0007_security_hardening.sql"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "rejects an epoch that is not current"
+        }
+      ]
+    },
+    {
+      "id": "E-04",
+      "requirement": "Frozen/old relay owner cannot publish",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/relay.ts",
+        "db/migrations/0006_messaging.sql"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "rejects an epoch that is not current"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "a second live owner cannot acquire, and each acquire bumps the epoch"
+        }
+      ]
+    },
+    {
+      "id": "E-06",
+      "requirement": "No event loss or duplication under concurrent producers (load-soak variant not present)",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/outbox.ts",
+        "libs/platform/messaging/src/relay.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "two concurrent appends on one aggregate get distinct consecutive seqs"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "stays dense across many rollbacks"
+        }
+      ]
+    },
+    {
+      "id": "E-07",
+      "requirement": "Crash after effect commit does not double-apply",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "replays after a rolled-back effect without duplicating it"
+        }
+      ]
+    },
+    {
+      "id": "E-08",
+      "requirement": "Two replicas on the same subscription process once",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "serialises replicas so the batch is handled exactly once"
+        }
+      ]
+    },
+    {
+      "id": "E-09",
+      "requirement": "Aggregate gap parks the stream and resumes in order",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "parks a forward gap, then applies 4 before 5 once the hole is filled"
+        }
+      ]
+    },
+    {
+      "id": "E-11",
+      "requirement": "Poison event is dead-lettered and replay releases it",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "dead-letters after max attempts, parks only that aggregate, and replay releases it"
+        }
+      ]
+    },
+    {
+      "id": "G1",
+      "requirement": "Dense log_seq with no gaps across rollbacks",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/outbox.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "stays dense across many rollbacks"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "requirement": "No loss under concurrent delivery (full 500 ev/s soak not present)",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/outbox.ts",
+        "libs/platform/messaging/src/relay.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "two concurrent appends on one aggregate get distinct consecutive seqs"
+        },
+        {
+          "file": "tests/integration/k08-relay.int.spec.ts",
+          "name": "repeated delivery of the same batch appends nothing twice"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "requirement": "Ordered consumer completion across a gap",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "parks a forward gap, then applies 4 before 5 once the hole is filled"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "requirement": "Effect, inbox and offset commit atomically",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "libs/platform/messaging/src/consumer.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k09-consumer.int.spec.ts",
+          "name": "a failing handler leaves the effect, the inbox row and the cursor untouched"
+        }
+      ]
+    }
+  ]
+}
