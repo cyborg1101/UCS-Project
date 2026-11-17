@@ -16,6 +16,11 @@ module.exports = {
   },
   overrides: [
     {
+      files: ['tools/eslint-rules/**/*.js'],
+      parserOptions: { project: null },
+      rules: { 'no-number-money': 'off' },
+    },
+    {
       files: ['tools/**/*.ts', 'tests/**/*.ts', 'tools/demo/**/*.ts'],
       rules: { 'no-console': 'off', 'no-number-money': 'off' },
     },

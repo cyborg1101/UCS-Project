@@ -94,12 +94,7 @@ export async function getSampleItem(
   ctx: SampleRequestContext,
   publicId: string,
 ): Promise<SampleItemView> {
-  let tenantCode: string;
-  try {
-    tenantCode = await deps.withTx(ctx.tenantId, (tx) => tenantCodeOf(tx, ctx.tenantId));
-  } catch (err) {
-    throw err;
-  }
+  const tenantCode = await deps.withTx(ctx.tenantId, (tx) => tenantCodeOf(tx, ctx.tenantId));
 
   let itemId: string;
   try {
