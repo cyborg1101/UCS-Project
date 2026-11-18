@@ -33,10 +33,10 @@ The repository README says the old SAD v3 and the separate SSD file were removed
 
 ## Current implementation gaps (navigation only)
 
-- K-11 contract registry/client generation is partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does not.
-- K-12 kernel timers are not implemented.
+- K-11 contract registry/client generation is partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does not. Verified 2026-11-18: `K11-T01`, `K11-T02`, `K11-T06` are satisfied; `K11-T03`, `K11-T04`, `K11-T05` are genuinely absent (no `json-schema-to-typescript`, no openapi dependency, no `db/openapi*`).
+- K-12 kernel timers **are implemented** (`db/migrations/0008_kernel_timers.sql` → `kernel.schedule_job` / `kernel.publish_due_jobs`, `libs/kernel/src/timers/scheduler.ts`, `apps/worker/src/runtime/timer-loop.ts`). Verified by `tests/integration/k12-timers.int.spec.ts` (11 passing, incl. `K12-T06`–`T08`) and `apps/worker/src/runtime/startup-order.spec.ts` (5 passing). Recurrence semantics are **replay-all** and pinned by those tests; the semantics decision remains open per `docs/engineering/adr-0001-timer-recurrence-semantics.md`.
 - K-13 files-lite is deferred to Phase 2 by the approved plan.
-- `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the database/security gates. CI execution has not been observed locally.
+- `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the database/security gates. `npm run check` was executed and passed in this environment on 2026-11-18 (379 tests / 31 files). CI execution itself has **not** been observed.
 - `docs/kernel-guide.md` is absent.
 - `libs/modules/` contains only the `sample` module.
 

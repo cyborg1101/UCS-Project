@@ -1,11 +1,13 @@
-# UCS AI Engineering Environment V2 — OpenCode
+# UCS AI Engineering Environment — OpenCode
 
 This is the project-local OpenCode environment for UCS. It is designed to make agent work traceable, bounded, reviewable and verifiable. It does not replace the BRD, accepted MVP plan, SAD, code, tests or product-owner decisions.
+
+> **V1 vs V2 naming.** "V2" in the historical documents (`agent-environment-v2-changelog.md`, and the `V2` suffix on this environment) refers to **the second generation of the agent environment**, not to the OpenCode permission schema. The installed OpenCode is **1.19.3**, which implements the **V1** permission schema. The canonical operating guide is `docs/engineering/agent-environment.md`, and every agent therefore uses a singular `permission:` map — never the V2 `permissions` array. Anything that reads as a claim that this repository uses V2 permissions is stale wording; §4.3 of the Phase 0 hardening task resolved it here.
 
 ## Start here
 
 1. Open OpenCode from the repository root.
-2. Confirm the installed OpenCode version supports the repository's current V2 agent/permission format.
+2. Use an OpenCode version that supports the **V1** agent/permission format (verified with 1.19.3; V2 `permissions` arrays are rejected).
 3. Read `AGENTS.md` and `.opencode/skills/ucs-project-context/SKILL.md`.
 4. Run `npm run check:agent-config` after installing dependencies (the checker itself uses Node built-ins).
 5. Use the command matching the task:

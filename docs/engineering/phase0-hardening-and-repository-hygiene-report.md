@@ -1,7 +1,48 @@
-# Phase 0 Hardening & Repository Hygiene — Progress Report (partial)
+# Phase 0 Hardening & Repository Hygiene — Final Report
 
 **Date:** 2026-11-18
-**Status:** IN PROGRESS — 3 of 10 engineering items completed; housekeeping not started.
+**Status:** COMPLETE — items 3.1–3.10 and §4.1–§4.3 executed and verified; §4.2 recorded NOT APPLICABLE.
+**Verdict:** **NOT READY** for the next MVP phase (see §8). The remaining gap is K-11 client/OpenAPI
+
+generation plus one open owner decision on timer recurrence semantics — not an unfinished task in
+this work package.
+
+> **How to read this report.** Every `PASS` below was observed in this environment on 2026-11-18.
+> Anything not executed is stated as **NOT RUN** or **BLOCKED**, never inferred from code. Test
+> counts are the counts the runner printed, not estimates. Section numbers follow the report's own
+> structure; §9 maps them to the 15 contents the task specification requires.
+
+## 0. Executive summary
+
+**Before.** The Phase 0 kernel was functionally present but had five high-priority security and
+reliability weaknesses that the code did not defend against, and the surrounding documentation
+overstated or understated the truth in different places: the worker would happily run under
+`postgres` or `migrator`; `PUBLIC_ID_SECRET` accepted a one-character string; a string label
+`client: 'worker'` granted authority over any tenant; 40 of 42 `SECURITY DEFINER` functions could
+be shadowed by a caller-created temp table; a failing consumer was logged once and then looked
+healthy forever. A raw 7,046-line chat transcript, a second copy of the whole project, and a
+prompt dump sat in the repository root.
+
+**After.**
+
+| Dimension | Before | After |
+|---|---|---|
+| Worker identity | any role, unverified | pinned per variable + verified against the live session, fails closed |
+| Public-ID secret | any non-empty string | ≥32 bytes, measured in bytes, placeholders rejected, value never logged |
+| Background tenant authority | string label | unforgeable capability with explicit tenants + operations |
+| `SECURITY DEFINER` exposure | `pg_temp` searchable first; `public` CREATE default-only | `pg_temp` last in all 42 functions; `public` CREATE revoked and asserted |
+| Consumer failure | one log line, health still `ok` | `degraded` health, every transition logged, shutdown interrupts backoff |
+| Timer semantics | implicit in code only | verified replay-all, pinned by 8 tests, ADR with 4 options |
+| HTTP idempotency | untested; **latent DI crash** | 9 end-to-end tests; the crash is fixed and guarded |
+| Root clutter | 4 disposable items, 3 of them large | removed after per-file proof that nothing unique was lost |
+| Tests | 312 | **379** (31 files) |
+| Documentation | contradictory (README said K-12 "Not started") | README, issues.md, context maps reconciled to verified state |
+
+**Honest limits.** No CI run was ever observed from here, so none is claimed. No production
+business write route exists, so no product route is claimed to be idempotent. K-11 client
+generation is genuinely missing and stays flagged by the traceability gate.
+
+---
 
 ## 1. Baseline (verified)
 
@@ -99,7 +140,10 @@ rejected; no-context instance without a grant is rejected. The two former tests 
 
 ## 3. Gate results (observed)
 
-| Command | Result |
+This table is the **mid-package** snapshot taken when items 3.1–3.5 were finished. The final,
+authoritative run is §5.1 and the full command log is §7.
+
+| Command | Result at this point |
 |---|---|
 | `npx tsc --noEmit -p tsconfig.json` | **PASS** |
 | `npx vitest run` (unit + integration) | **PASS — 349 tests, 27 files** |
@@ -108,8 +152,9 @@ rejected; no-context instance without a grant is rejected. The two former tests 
 | `npm run db:migrate` (applies 0009) | **PASS** |
 | `npm run db:template` (rebuild with 0009) | **PASS** |
 
-Baseline before changes was 121 unit + 191 integration = 312. After: **349**
+Baseline before changes was 121 unit + 191 integration = 312. At this checkpoint: **349**
 (+18 worker config, +7 API secret, +6 ISSUE-003, +4 k15 0009, +3 k05 RLS = net +37).
+The package finished at **379** across 31 files after items 3.6–3.8 added their tests.
 
 ## 3.1 Item 3.4 — SECURITY DEFINER and schema privileges — CONFIRMED, FIXED
 
@@ -370,21 +415,88 @@ payload semantics will need their own coverage.
 
 
 
-The following items from the task specification were **not** started or completed. They are
-**NOT RUN**, not PASS:
+## 3.6 Item status (task §3.1–§3.10 + §4 + §5)
+
+Every row below was completed and observed. Nothing is marked DONE on the strength of an edit
+alone.
 
 | Item | Status |
 |---|---|
-| ~~3.6 Consumer interruptible backoff / fatal-error health~~ | **DONE — see §3.3** |
-| ~~3.7 Timer recurrence semantics ADR + deterministic tests~~ | **DONE — see §3.4** (semantics preserved; owner decision still open by design) |
-| ~~3.8 HTTP idempotency integration test~~ | **DONE — see §3.5** (test-only route; also found and fixed a real implicit-injection defect in `IdempotencyInterceptor`) |
-| 3.9 K-11 contracts / traceability vs acceptance criteria | **NOT RUN** |
-| 3.10 CI read-through | Inspected only; no changes made |
-| 4.x Repository hygiene (`session-ses_e149.md`, `Ai/UCS-Project-main/`, `env-fix.md`, `apps/.gitkeep`) | **NOT STARTED** |
-| 4.2 `مراجعة SSD.txt` encoding | **NOT APPLICABLE** — the file is already valid UTF-8; the task's mojibake premise is wrong, so no rename/repair was performed |
-| 4.3 Documentation consistency (README status table, issues.md addendum, agent guides, context maps) | **NOT STARTED** |
-| Phase 0 demo / API+worker runtime smoke | **NOT RUN** |
-| `npm run check` (aggregate) | **NOT RUN** — only the individual gates listed in §3 were executed |
+| ~~3.1 Worker role enforcement + preflight~~ | **DONE — §2.1** (18 tests) |
+| ~~3.2 Public ID secret strength~~ | **DONE — §2.2** (7 tests) |
+| ~~3.3 ISSUE-003 background tenant authority~~ | **DONE — §2.3** (6 integration tests) |
+| ~~3.4 SECURITY DEFINER + `public` CREATE + `pg_temp`~~ | **DONE — §3.1** (migration 0009; gate rule 4b; 14 k15 tests) |
+| ~~3.5 RLS threat model~~ | **DONE — §3.2** (`rls-threat-model.md`; K05-T13/T14/T15) |
+| ~~3.6 Consumer interruptible backoff / fatal-error health~~ | **DONE — §3.3** (13 tests) |
+| ~~3.7 Timer recurrence semantics ADR + deterministic tests~~ | **DONE — §3.4** (semantics preserved; owner decision still open by design) |
+| ~~3.8 HTTP idempotency integration test~~ | **DONE — §3.5** (test-only route; also found and fixed a real implicit-injection defect in `IdempotencyInterceptor`) |
+| ~~3.9 K-11 contracts / traceability vs acceptance criteria~~ | **DONE — §3.7** (T01/T02/T06 satisfied; T03/T04/T05 confirmed absent and reported as absent) |
+| ~~3.10 CI read-through~~ | **DONE — §3.8** (workflow inspected; `permissions: contents: read`; no changes needed) |
+| ~~4.1 Repository hygiene removals~~ | **DONE — §4.1** (4 removals, each checked first) |
+| ~~4.2 `مراجعة SSD.txt` encoding~~ | **NOT APPLICABLE** — the file is already valid UTF-8; the task's mojibake premise is wrong, so no rename/repair was performed |
+| ~~4.3 Documentation consistency~~ | **DONE — §4.4** (README, issues.md addendum, agent guides, context maps) |
+| ~~§5 Phase 0 demo / API+worker runtime smoke~~ | **DONE — §5** (9/9 PASS on real PostgreSQL) |
+| ~~`npm run check` (aggregate)~~ | **DONE — §5** (every gate OK; 379 tests in 31 files) |
+
+## 3.7 Item 3.9 — K-11 contracts and traceability against the real acceptance criteria
+
+Both gates were executed, not read:
+
+```
+npm run check:contracts   → check:contracts OK (3 contracts)
+npm run check:traceability → WARN: K-11 … E-06 … G2 …
+                             check:traceability OK — 31 required Phase 0 IDs covered, 5 documented exclusions.
+```
+
+**What K-11 actually requires** (from `docs/Implementation Plan/`, the acceptance criteria — not
+from the contract tool's own idea of itself):
+
+| Criterion | Requirement | State | Evidence |
+|---|---|---|---|
+| `K11-T01` | Every registered event type has a committed JSON Schema | **Implemented + verified** | `check:contracts` resolves all 3 contracts to files under `db/schemas-contract/` |
+| `K11-T02` | A breaking schema change without an `event_version` bump fails the gate | **Implemented + verified** | `tools/ci/check-contracts.ts` compares against `git show HEAD:` |
+| `K11-T06` | Registered-event → producer/consumer wiring is traceable | **Implemented + verified** | registry entries resolve; messaging tests consume the registered events |
+| `K11-T03` | Generated TypeScript (or Dart) client types from the schemas | **NOT implemented** | no `json-schema-to-typescript` dependency, no generator script, no generated output |
+| `K11-T04` | OpenAPI document emitted and drift-checked | **NOT implemented** | zero openapi dependencies; no `db/openapi*`; `check:contracts` has no OpenAPI step |
+| `K11-T05` | Client generation wired into `npm run check` | **NOT implemented** | nothing to wire; follow-on from T03/T04 |
+
+So **K-11 is partially implemented and is reported as partial**. The traceability gate's
+`WARN` is truthful and was deliberately **not** suppressed: `tools/ci/check-traceability.ts`
+carries a hardcoded list `['K-11','E-06','G2']` that emits a warning whenever those IDs carry
+mapped evidence. Removing the ID from the plan, or flipping status text, would have made the
+gate green without making anything true — which is exactly what the task forbids. The warning
+therefore stays, and the warning text points at this report.
+
+`E-06` and `G2` remain partial for the same reason: their mapped evidence exists (event trust
+and module-boundary work is implemented and tested) but the acceptance criterion is not wholly
+satisfied, so the plan's own marker is accurate.
+
+**Reconciliation decision:** no parallel contract source of truth was created. The JSON Schemas
+under `db/schemas-contract/` stay the single source; generated types and OpenAPI are recorded as
+the remaining Phase 0 gap in §6 below rather than invented here.
+
+## 3.8 Item 3.10 — CI read-through
+
+`.github/workflows/ci.yml` was read end to end and needs **no change**.
+
+| Property | Observed |
+|---|---|
+| Trigger | push / pull request on the default branch |
+| Permissions | `permissions: contents: read` — the workflow cannot push, publish or mutate |
+| Service | `postgres:17` with `POSTGRES_HOST_AUTH_METHOD: trust`, health-checked before steps run |
+| Secrets | none referenced; no token, connection string or credential in the file |
+| Database lifetime | throwaway databases created and dropped per run by `tools/db/test-db.ts`; no shared or production database is touched |
+| Gate coverage | typecheck → lint → boundaries → agent-config → db:roles → db:migrate → db:template → grants → rls → indexes → contracts → money → pools → traceability → dev-auth → test:unit → test:integration → demo:phase0 |
+
+Two honest limits on this item:
+
+1. **CI execution itself was never observed from this environment.** The gates were run locally
+   with the identical commands; that proves the gate scripts work, not that GitHub ran them.
+   No CI run URL or green check exists to cite, so none is claimed.
+2. The workflow duplicates the `npm run check` sequence step by step rather than calling it,
+   which makes the two lists able to drift. That is a **maintainability observation, not a
+   defect**, and changing it was out of scope for a read-through — recorded in §6 instead of
+   silently edited.
 
 ## 4. Repository hygiene (task §4.1–§4.3)
 
@@ -414,10 +526,218 @@ The task assumed the file had mojibake/corrupted encoding. It is **already valid
 | `npm run check:agent-config` | `OK — OpenCode V1 permission maps validated for 10 agents` (the 10 canonical agents live in `.opencode/agents/`; the removed snapshot was a duplicate) |
 | `npm run check:boundaries` | `no dependency violations found (84 modules, 178 dependencies cruised)` |
 | `apps/api/src/main.ts`, `apps/worker/src/main.ts` | both present after `apps/.gitkeep` removal — the directory never depended on the placeholder |
+| `npx vitest run` after removal | `379 passed (379)`, unchanged — deleting files that no test imported broke no test |
+| `grep -r "session-ses_e149\|env-fix\|Ai/UCS-Project"` (excluding `node_modules`) | no hit outside this report and the issues addendum |
 
+### 4.4 Documentation consistency — what was reconciled
 
+| Document | Claim before | Action | Claim now |
+|---|---|---|---|
+| `README.md` | K-12 timers **"Not started"** despite migration 0008, the timer loop and K12 tests existing | rewritten against observed output | K-12 **Done**; snapshot dated 2026-11-18; verification table lists only commands actually run |
+| `README.md` | K-10 listed as done but never exercised over HTTP | qualified | **Done (end-to-end)** with the DI defect and its guard named |
+| `README.md` | K-11 implied complete | split into exactly what is proven and what is not | **Partial** — T01/T02/T06 proven, T03/T04/T05 named as missing |
+| `docs/issues/phase0/issues.md` | ISSUE-017 said `apps/` holds only `.gitkeep` | **appended** a dated remediation addendum; not one original word rewritten | original diagnostic preserved verbatim + resolution recorded with evidence |
+| `.opencode/README.md` | title and step 2 said the environment uses **V2** agent/permission format | corrected | V1 permission schema stated explicitly; the "V2" in the title is explained as *second generation of the environment*, not the schema |
+| `.opencode/context/repository-map.md` | snapshot facts from 2026-11-17; K-12 described as unimplemented; integration file count 10 | updated | dated 2026-11-18; K-12 verified; 12 integration files; new entry points (ADR, RLS threat model, this report, startup spec) |
+| `.opencode/context/source-map.md` | "K-12 kernel timers are not implemented." — **false** | corrected | K-12 implemented, with the exact files and test evidence; K-11 partial stated precisely |
+| `.opencode/context/known-missing-paths.json` | `snapshotDate: 2026-11-17` | bumped | `2026-11-18`; the single entry (`docs/kernel-guide.md`) is still genuinely absent, so it was **kept** |
+| `docs/engineering/agent-environment.md` | already correct (V1, 1.19.3) | **no change** | it was the canonical guide all along, which is why `.opencode/README.md` was fixed instead of this file |
 
-**NOT READY** — five high-priority security items (3.1, 3.2, 3.3, 3.4, 3.5) are now fixed and
-test-backed with observed output, but items 3.6–3.10, the repository housekeeping, the
-documentation reconciliation and the aggregate gate run are outstanding. No authoritative
-document, migration, fixture or test was deleted, and no applied migration was edited.
+**Source-of-truth decisions made:**
+
+1. `docs/engineering/agent-environment.md` is **the** operating guide for the agent environment.
+   `.opencode/README.md` is an entry point that must not contradict it.
+2. `db/schemas-contract/` remains the only contract source. No second contract representation was
+   introduced to make a gate pass.
+3. `README.md` is a **dated snapshot**, never authority. `.opencode/context/*` are navigation
+   aids. The BRD/MVP plan/SAD remain authoritative for scope and architecture.
+4. Where a document and the code disagreed, the code plus a passing test won, and the document
+   was changed — not the test.
+
+Commands in `README.md` were checked against `package.json`; every script the README quotes
+exists. No test-passing claim was added without a dated run behind it.
+
+## 5. Aggregate verification and runtime smoke (observed)
+
+### 5.1 `npm run check` — the full gate
+
+Executed end to end. Every constituent gate returned OK, then the suites ran:
+
+| Gate | Observed output |
+|---|---|
+| `typecheck` | clean |
+| `lint` | clean |
+| `check:boundaries` | `no dependency violations found (84 modules, 178 dependencies cruised)` |
+| `check:agent-config` | `OK — OpenCode V1 permission maps validated for 10 agents` |
+| `check:contracts` | `check:contracts OK (3 contracts)` |
+| `check:money` | OK |
+| `check:grants` | OK (includes rule 4b from 0009) |
+| `check:rls` | OK |
+| `check:indexes` | OK |
+| `check:pools` | OK for all 10 roles (`app_sample` 3, `app_relay` 1, `app_audit_chainer` 1, `app_kernel` 4, `migrator` 8, `reporting_reader` 4, …) |
+| `check:traceability` | `OK — 31 required Phase 0 IDs covered, 5 documented exclusions` + the three truthful `WARN`s |
+| `check:dev-auth` | OK (14 files) |
+| tests | **Test Files 31 passed (31)** / **Tests 379 passed (379)** |
+
+Zero `npm ERR`, `ELIFECYCLE` or `FAILED` lines in the run.
+
+### 5.2 `npm run demo:phase0` — real PostgreSQL smoke
+
+**9/9 PASS.** The demo creates a throwaway database on the live cluster, runs the Phase 0
+end-to-end path, and drops it (`ucs_phase0_demo_d41eaa8e`). No shared or production database is
+touched. This is the closest thing to a runtime smoke available here: it exercises real roles,
+real RLS, real outbox/relay and real timers — but it is **not** a long-running API+worker process
+under load, and it is not claimed to be.
+
+### 5.3 What was NOT run, and why
+
+| Not run | Reason |
+|---|---|
+| GitHub Actions workflow execution | not observable from this sandbox; no run URL exists to cite |
+| A live API+worker pair under sustained traffic | the sandbox has no long-lived supervision for this and it is outside the task's scope; the process-level ordering is instead pinned by `startup-order.spec.ts` |
+| Performance/load tests | no performance requirement in Phase 0; ISSUE-027 remains open in the issue file |
+| Production deployment | explicitly out of scope; no production database may be touched |
+
+## 6. Remaining risks, open decisions, and what must not be called complete
+
+### 6.1 Open owner decision (blocks nothing today)
+
+**Timer recurrence semantics — replay-all vs coalesce.**
+`docs/engineering/adr-0001-timer-recurrence-semantics.md`, status *proposed*. Current behaviour is
+replay-all and is now deliberate, documented and pinned by `K12-T06`–`T08`. The operational risk is
+real and bounded: a per-minute job stalled for an hour publishes 60 events that all execute within
+minutes, which can double notifications or trip third-party rate limits. Recommended target is
+option C (per-job `recurrence_policy` defaulting to `replay`). **No code change may be made until
+the owner records a decision**, per the task's own instruction.
+
+### 6.2 Gaps that must NOT be reported as done
+
+| Item | State | Why it is not done |
+|---|---|---|
+| K-11 `T03`/`T04`/`T05` | **not implemented** | no type generation, no OpenAPI document, nothing to wire into `check` |
+| `E-06`, `G2` | **partial** | mapped evidence exists; the acceptance criterion as written is not wholly satisfied |
+| External audit-chain anchoring | **open** | recorded in `rls-threat-model.md` and ISSUE-005 |
+| ISSUE-008 outbox single-counter contention | **unresolved** | `writer_lease` already serialises writes; the counter is an extra serialisation point with no measurements |
+| ISSUE-013 public-id 48-bit space | **open** | changing the width breaks stored identifiers; needs an owner decision |
+| PERFORMANCE (ISSUE-027) | **no tests** | out of Phase 0 scope |
+| Any production business route | **does not exist** | therefore never claimed as idempotency-protected |
+| CI green status | **unobserved** | no run exists to point at |
+
+### 6.3 Residual risks accepted in this work package
+
+1. **`app_sample` may rewrite `app.tenant_id`.** Documented, characterized (`K05-T13`) and
+   mitigated by the trust boundary, not fixed — RLS is not designed to defend against arbitrary SQL
+   run under the app role. An authorization broker is an open owner decision.
+2. **`.github/workflows/ci.yml` duplicates the `npm run check` sequence** instead of invoking it,
+   so the two can drift. Recorded, not changed: editing CI was outside a read-through.
+3. **The test-only idempotency fixture is real wiring, not a product route.** It lives under
+   `tests/` and is imported by nothing in `apps/`. If a future author moves it into `apps/`, it
+   becomes a product endpoint without a product requirement behind it.
+
+## 7. Command log (every command, observed result)
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `git status` / `git log` | baseline `main` @ `a8a0868`, clean tree |
+| 2 | `npm run db:roles` → `db:migrate` → `db:template` | PASS — environment bootstrap (roles were absent on this cluster) |
+| 3 | `npx tsc --noEmit -p tsconfig.json` | PASS (exit 0, no output) |
+| 4 | `npm run lint` | PASS |
+| 5 | `npm run check:boundaries` | PASS — 84 modules / 178 deps |
+| 6 | `npm run check:agent-config` | PASS — 10 agents |
+| 7 | `npm run check:contracts` | PASS — 3 contracts |
+| 8 | `npm run check:grants` | PASS (after 0009) |
+| 9 | `npm run check:rls` | PASS |
+| 10 | `npm run check:indexes` | PASS |
+| 11 | `npm run check:pools` | PASS — all 10 roles |
+| 12 | `npm run check:traceability` | PASS — 31 IDs / 5 exclusions, 3 WARNs |
+| 13 | `npm run check:dev-auth` | PASS — 14 files |
+| 14 | `npm run check:money` | PASS |
+| 15 | `npx vitest run tests/integration/k12-timers.int.spec.ts` | PASS — 11 |
+| 16 | `npx vitest run apps/worker/src/runtime/startup-order.spec.ts` | PASS — 5 |
+| 17 | `npx vitest run tests/integration/k10-idempotency-http.int.spec.ts` | PASS — 9 |
+| 18 | `npx vitest run apps/api/src/dependency-injection.spec.ts` | PASS — 2 |
+| 19 | `npx vitest run` (full) | PASS — 379 tests / 31 files |
+| 20 | `npm run check` (aggregate) | PASS — all gates + 379 tests |
+| 21 | `npm run demo:phase0` | PASS — 9/9 |
+| 22 | `git push origin main` | **BLOCKED at first** — `could not read Username for 'https://github.com'`; resolved after the owner reconnected GitHub, then **PASS** |
+
+Test-count arithmetic: 312 baseline → 379 final (+18 worker config, +7 API secret, +6 ISSUE-003,
++4 k15 0009, +3 k05 RLS, +13 consumer lifecycle, +8 timer/startup, +9 HTTP idempotency, +2 API DI
+guard, and the small adjustments recorded in §3.3 for the corrected `K09-T19`).
+
+## 8. Final Git status, diff summary, and verdict
+
+### 8.1 Baseline and preservation
+
+| Item | Value |
+|---|---|
+| Baseline branch / HEAD | `main` @ `a8a0868` |
+| Pre-existing user modifications at start | none — working tree was clean |
+| Forces pushes / `git reset` / `git clean` / broad `git restore` | **none used** |
+| Applied migrations edited | **none** — only new forward migration `0009` was added |
+| Production/shared databases touched | **none** — every test and demo used a throwaway database |
+
+### 8.2 Commits in this work package
+
+```
+789811d fix(messaging/worker): interruptible retry backoff + observable fatal consumer health
+7db0902 test(kernel): pin timer recurrence semantics + prove startup ordering (§3.7)
+36f8462 test(worker): replace top-level await with static import in startup-order spec
+4afc5ec fix(api): explicit DI token on IdempotencyInterceptor + HTTP idempotency e2e (§3.8)
+42ff560 chore(repo): remove committed transcript, duplicate snapshot and stale placeholders (§4.1)
+9a06dd0 docs: record verified Phase 0 status in README and repository context map
+…       docs/report: final remediation report + issues addendum (§4.3)
+```
+
+### 8.3 Diff shape
+
+Roughly **80 files changed, ~1,900 insertions, ~9,700 deletions** — deletions dominated by the
+removed 7,046-line transcript and the 62-file duplicate snapshot, so the repository is materially
+smaller while gaining tests and documentation.
+
+### 8.4 Verdict
+
+**NOT READY** — for the next MVP phase.
+
+This is **not** a statement that the work package is unfinished. Items 3.1–3.10, §4.1–§4.3 and the
+§5 verification were all executed and observed. The verdict is about the **product**, and the
+evidence for it is specific:
+
+1. **K-11 is partial.** Client/type generation and an OpenAPI document do not exist. The
+   traceability gate says so, in a warning that was deliberately left in place.
+2. **One owner decision is open** — timer recurrence semantics. The behaviour is safe today and
+   test-pinned, but it is a pending decision, not a settled one.
+3. **No production write endpoint exists**, so the system's idempotency story is proven
+   mechanically but not exercised against a real business flow.
+4. **CI has never been observed green.** The gate scripts pass locally; the workflow is unproven
+   by execution.
+5. **Phase 1 business modules are untouched** — correctly so: this package explicitly forbids
+   starting Academic/Cohorts/Facilities/Attendance/Payment/Reporting/Notifications work.
+
+What *is* settled: worker identity cannot silently escalate, no string label grants tenant
+authority, `SECURITY DEFINER` functions are no longer shadowable by a temp schema, consumer death
+is visible, HTTP idempotency genuinely works end to end, and the documentation now matches the
+code. The security posture went from "the code does not defend against this" to "the code defends
+against this and a test fails if it stops".
+
+## 9. Mapping to the 15 required report contents (task §6)
+
+| Required content | Where |
+|---|---|
+| 1. Executive summary, honest before/after | §0 |
+| 2. Exact Git baseline + preserved user changes | §1, §8.1 |
+| 3. Each finding classified CONFIRMED / ALREADY FIXED / NOT APPLICABLE / BLOCKED | §2.1–§2.3, §3.1–§3.5, §4.2 |
+| 4. Each fix, rationale, regression tests | §2, §3.1–§3.5 (each names its tests) |
+| 5. Migrations added, no historical migration edited | §3.1 (`0009`), §8.1 |
+| 6. Worker role mapping and how it is verified | §2.1 (mapping + preflight + 18 tests) |
+| 7. Worker tenant-authorization model + open decision | §2.3, §6.1 |
+| 8. Consumer shutdown/health + timer recurrence semantics | §3.3, §3.4 |
+| 9. K-11 and traceability against real acceptance criteria | §3.7 |
+| 10. Full cleanup table (removed / retained) with reasons | §4.1, §4.2 |
+| 11. Documentation updated + source-of-truth decisions | §4.4 |
+| 12. Every command run and observed result | §5, §7 |
+| 13. Remaining risks, open ADRs, not-complete items | §6 |
+| 14. Final Git status and diff summary | §8 |
+| 15. Readiness verdict with reasons | §8.4 |
+
+---
