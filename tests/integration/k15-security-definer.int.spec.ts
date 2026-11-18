@@ -360,7 +360,7 @@ describe('[K15] no runtime role can create objects in schema public (0009)', () 
     const { rows: schema } = await migrator.query<{ public_create: boolean }>(
       `SELECT has_schema_privilege('public', 'public', 'CREATE') AS public_create`,
     );
-    expect(schema[0].public_create).toBe(false);
+    expect(schema[0]!.public_create).toBe(false);
 
     const { rows } = await migrator.query<{ role: string; can_create: boolean }>(
       `SELECT r.rolname AS role,
@@ -379,7 +379,7 @@ describe('[K15] no runtime role can create objects in schema public (0009)', () 
     const { rows } = await migrator.query<{ usage_ok: boolean }>(
       `SELECT has_schema_privilege('app_sample', 'public', 'USAGE') AS usage_ok`,
     );
-    expect(rows[0].usage_ok).toBe(true);
+    expect(rows[0]!.usage_ok).toBe(true);
   });
 
   it('rejects an application role creating a table in public', async () => {

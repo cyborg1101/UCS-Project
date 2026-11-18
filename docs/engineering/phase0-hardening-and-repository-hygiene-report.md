@@ -102,12 +102,96 @@ rejected; no-context instance without a grant is rejected. The two former tests 
 | Command | Result |
 |---|---|
 | `npx tsc --noEmit -p tsconfig.json` | **PASS** |
-| `npx vitest run` (unit + integration) | **PASS — 341 tests, 27 files** |
+| `npx vitest run` (unit + integration) | **PASS — 349 tests, 27 files** |
 | `npm run check:dev-auth` | **PASS** |
-| `npm run db:roles` / `db:migrate` / `db:template` | **PASS** |
+| `npm run check:grants` | **PASS** (after 0009) |
+| `npm run db:migrate` (applies 0009) | **PASS** |
+| `npm run db:template` (rebuild with 0009) | **PASS** |
 
-Baseline before changes was 121 unit + 191 integration = 312. After: **341**
-(+18 worker config, +7 API secret, +6 ISSUE-003 replaced/added = net +29).
+Baseline before changes was 121 unit + 191 integration = 312. After: **349**
+(+18 worker config, +7 API secret, +6 ISSUE-003, +4 k15 0009, +3 k05 RLS = net +37).
+
+## 3.1 Item 3.4 — SECURITY DEFINER and schema privileges — CONFIRMED, FIXED
+
+Targeted by migration `db/migrations/0009_public_schema_hardening.sql` (forward-only; no
+applied migration was edited). Enumeration on the live cluster: **42** project
+`SECURITY DEFINER` functions across `sample`/`audit`/`messaging`/`kernel`/`platform`.
+
+Verified clean before writing anything:
+- `PUBLIC` has **EXECUTE on zero** of them (0007 + superuser/0002 already closed ISSUE-001).
+- No definer is owned by a superuser; all owners (`migrator`, `owner_kernel`, `owner_sample`,
+  `relay_reader`, `consumer_reader`) are non-superuser, non-BYPASSRLS; the three `owner_*`/
+  `*_reader` roles are `NOLOGIN`.
+- All 42 pin an explicit `search_path`; none contains `$user`.
+
+Two real gaps found and fixed:
+
+1. **`public` schema `CREATE` was never revoked by this repository.** Current `nspacl` is
+   `pg_database_owner=UC / =U`. The absent `CREATE` is the PostgreSQL 15+ *fresh-install
+   default*, not a project guarantee — a cluster **upgraded from 14** keeps `=UC` because
+   pg_upgrade preserves catalog ACLs. 0009 now revokes `CREATE` from `PUBLIC` and from every
+   runtime role explicitly, and asserts it.
+   Verified after migration: `PUBLIC CREATE = false`, `PUBLIC USAGE = true` (pgcrypto needs it),
+   and zero runtime role has `CREATE` on `public`.
+
+2. **`pg_temp` shadowing.** 40 of 42 definers pinned `search_path` **without** `pg_temp`.
+   PostgreSQL searches the temporary schema **first** when it is absent, so an unqualified
+   relation reference inside a definer body resolves to a caller-created temp table. This was
+   **reproduced on the live cluster before the fix**: a temp table shadowed the real table and
+   the definer function returned the attacker row instead of the real one. All current bodies
+   qualify their relations, so there was no live exploit — but the safety rested on every
+   future author remembering to qualify. 0009 appends `pg_temp` to the **end** of all 42
+   search paths (via `SET LOCAL ROLE <owner>` per function; verified `migrator` can do this),
+   and asserts `pg_temp` is last.
+   ACLs after re-pinning were checked and are **byte-identical** to before (`sample.outbox_fetch`
+   still `relay_reader=X | app_relay=X`), so no grant was lost or widened.
+
+Also constrained `messaging.outbox_unpublished_age(text)`: it built SQL from a caller-supplied
+schema name. `format('%I')` already prevented injection, but any lower-case identifier was
+accepted; it now requires `^[a-z][a-z0-9_]*$` and re-states `SET search_path = public, pg_temp`
+(`CREATE OR REPLACE` drops a previous `SET` clause, so it had to be restated).
+
+Deliberately **not** done: no function bodies were rewritten (every relation reference was
+already qualified — three apparent hits were false positives: `p_tenant` matched a `_tenant`
+suffix and `'dead_letter'` was a string literal), and no broad `EXECUTE` was granted.
+
+Gate and tests extended:
+- `tools/ci/check-grants.ts` — `hasSafeSearchPath()` now requires `pg_temp` to be the **last**
+  entry, and new **rule 4b** rejects `CREATE` on `public` for any of the five runtime roles
+  (`RUNTIME_ROLES` exported).
+- `tests/integration/k15-security-definer.int.spec.ts` — +4 tests: pg_temp-last invariant over
+  every definer, `PUBLIC`/role `CREATE` revoked, `USAGE` preserved for pgcrypto, and a **real
+  negative attempt** (`app_sample` running `CREATE TABLE public.…` must fail with 42501).
+  Observed: `14 passed`.
+
+## 3.2 Item 3.5 — RLS threat model — CONFIRMED, DOCUMENTED, TEST-BACKED
+
+`docs/engineering/rls-threat-model.md` (new) states what RLS protects and — explicitly — what
+it does not. The central claim is **proven, not asserted**: on the live cluster, as
+`app_sample`, with one row per tenant:
+
+```
+1) app_sample declares tenant A  -> rows visible = 1
+2) app_sample declares tenant B  -> rows visible = 1     <-- the other tenant's row
+3) which public_ids are visible  -> probe-B
+```
+
+So `app.tenant_id` is a guard against *application mistakes*, never against arbitrary SQL run
+under the app role. The document records the real trust boundary (who can reach the database
+role at all), the layered mitigations (least-privilege roles, parameterised SQL, validated
+inputs, `withTenantTx` boundaries, capability-based background authority, restricted function
+privileges), why `relay_reader`/`consumer_reader` carry the policy's `OR pg_has_role(...)`
+clause, why `platform.tenant` is `USING (true)`, and which parts remain open owner decisions
+(external hash anchoring, an optional authorization broker).
+
+Tests added (`tests/integration/k05-rls.int.spec.ts`, +3, observed `20 passed`):
+- `K05-T13` — characterization test: the app role *can* rewrite the GUC and read another
+  tenant. It exists so the limitation stays documented rather than quietly assumed away.
+- `K05-T14` — no GUC leakage onto the pooled connection after `COMMIT`.
+- `K05-T15` — `app_sample` is not a member of the reader roles that carry the bypass clause,
+  and sees zero rows in `sample.outbox` without a tenant.
+
+Policy behaviour and approved tenancy requirements were **not** changed.
 
 ## 4. NOT DONE — honest status
 
@@ -116,21 +200,20 @@ The following items from the task specification were **not** started or complete
 
 | Item | Status |
 |---|---|
-| 3.4 SECURITY DEFINER enumeration + `public` schema `CREATE` verification | **NOT RUN** |
-| 3.5 RLS threat-model documentation + extra tests | **NOT RUN** |
-| 3.6 Consumer interruptible backoff / fatal-error health | **NOT RUN** (code inspected: `consumer.ts` still sleeps up to 5 min via a plain `setTimeout`, and `ConsumerRegistryService` still swallows a fatal loop rejection into a log line) |
+| 3.6 Consumer interruptible backoff / fatal-error health | **NOT RUN** (code inspected, not changed: `consumer.ts` still sleeps up to 300 000 ms via a plain `setTimeout` that `stop()` cannot interrupt, and `ConsumerRegistryService` still swallows a fatal loop rejection into a log line, leaving the worker looking healthy) |
 | 3.7 Timer recurrence semantics ADR (replay-all vs coalesce) | **PARTIAL** — startup-ordering guarantee was made real (`TimerLoopService.runFirstTick()` is awaited before the relay starts, replacing a comment that promised an ordering the code did not enforce). Recurrence semantic is still `due_at + interval` (replay-all burst) and **needs an owner ADR**. |
 | 3.8 HTTP idempotency integration test | **NOT RUN** — no production write route exists; the interceptor/adapter have unit tests only |
 | 3.9 K-11 contracts / traceability vs acceptance criteria | **NOT RUN** |
-| 3.10 CI read-through | Inspected only; CI still has no `check:money` ordering issue found, but no changes made |
-| 4.x Repository hygiene (`session-ses_e149.md`, `Ai/UCS-Project-main/`, `env-fix.md`, `apps/.gitkeep`, weird `Resource` filename) | **NOT STARTED** |
+| 3.10 CI read-through | Inspected only; no changes made |
+| 4.x Repository hygiene (`session-ses_e149.md`, `Ai/UCS-Project-main/`, `env-fix.md`, `apps/.gitkeep`) | **NOT STARTED** |
+| 4.2 `مراجعة SSD.txt` encoding | **NOT APPLICABLE** — the file is already valid UTF-8; the task's mojibake premise is wrong, so no rename/repair was performed |
 | 4.3 Documentation consistency (README status table, issues.md addendum, agent guides, context maps) | **NOT STARTED** |
 | Phase 0 demo / API+worker runtime smoke | **NOT RUN** |
-| `npm run check` (aggregate) | **NOT RUN** |
+| `npm run check` (aggregate) | **NOT RUN** — only the individual gates listed in §3 were executed |
 
 ## 5. Readiness verdict
 
-**NOT READY** — three high-priority security items are now fixed and test-backed, but the
-remaining hardening items, the repository housekeeping, the documentation reconciliation and
-the aggregate gate run are outstanding. No authoritative document, migration, fixture or test
-was deleted, and no applied migration was edited.
+**NOT READY** — five high-priority security items (3.1, 3.2, 3.3, 3.4, 3.5) are now fixed and
+test-backed with observed output, but items 3.6–3.10, the repository housekeeping, the
+documentation reconciliation and the aggregate gate run are outstanding. No authoritative
+document, migration, fixture or test was deleted, and no applied migration was edited.

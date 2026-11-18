@@ -219,3 +219,67 @@ describe('[K05-T12] قراءة أدلة الحسابات مغلقة على app_*
     expect(err!.message).toMatch(/permission denied|does not exist/i);
   });
 });
+
+/**
+ * ISSUE-004 / §3.5 — the tenant GUC is *not* a security boundary.
+ *
+ * These three tests pin the documented threat model so that a later change
+ * cannot silently turn an honest limitation into a false guarantee (or the
+ * reverse). See docs/engineering/rls-threat-model.md.
+ */
+describe('[K05-T13] app.tenant_id ليس حدّاً أمنياً (تثبيت سلوك موثَّق)', () => {
+  it('lets the application role rewrite the GUC and read another tenant rows', async () => {
+    // Deliberately proves the *absence* of protection. If this ever starts
+    // failing because the GUC became authoritative, the threat model document
+    // must be rewritten rather than this expectation relaxed.
+    await app.query('BEGIN');
+    try {
+      await app.query(`SELECT set_config('app.tenant_id', $1, true)`, [TENANT_A]);
+      const own = await app.query<{ id: string }>('SELECT id FROM sample.item');
+      expect(own.rows.map((r) => r.id)).toEqual([ITEM_A]);
+
+      // The same session re-declares a different tenant and sees that tenant.
+      await app.query(`SELECT set_config('app.tenant_id', $1, true)`, [TENANT_B]);
+      const foreign = await app.query<{ id: string }>('SELECT id FROM sample.item');
+      expect(foreign.rows.map((r) => r.id)).toEqual([ITEM_B]);
+    } finally {
+      await app.query('ROLLBACK');
+    }
+  });
+});
+
+describe('[K05-T14] الـ GUC لا يتسرّب بعد انتهاء المعاملة', () => {
+  it('clears the tenant context on COMMIT so the next request sees nothing', async () => {
+    await inTenantTx(app, { tenantId: TENANT_A }, async () => {
+      const inside = await app.query<{ id: string }>('SELECT id FROM sample.item');
+      expect(inside.rows.map((r) => r.id)).toEqual([ITEM_A]);
+    });
+
+    // Same physical connection, no new transaction: set_config(..., true) is
+    // transaction-local, so the pooled connection must not inherit tenant A.
+    const leaked = await app.query('SELECT id FROM sample.item');
+    expect(leaked.rows).toHaveLength(0);
+
+    const setting = await app.query<{ v: string | null }>(
+      `SELECT current_setting('app.tenant_id', true) AS v`,
+    );
+    expect(setting.rows[0]!.v ?? '').toBe('');
+  });
+});
+
+describe('[K05-T15] بند تجاوز relay_reader/consumer_reader غير قابل للوصول من دور تشغيل', () => {
+  it('app_sample is not a member of the reader roles that bypass the policy', async () => {
+    const { rows } = await app.query<{ is_member: boolean }>(
+      `SELECT pg_has_role(CURRENT_USER, 'relay_reader', 'member') AS is_member`,
+    );
+    expect(rows[0]!.is_member).toBe(false);
+  });
+
+  it('app_sample sees no outbox rows without a tenant, so the OR clause does not fire', async () => {
+    // sample.outbox uses `tenant_id = current_setting(...) OR pg_has_role(...)`.
+    // A runtime role that inherited reader membership would see every tenant
+    // here; it must see nothing instead.
+    const { rows } = await app.query('SELECT id FROM sample.outbox');
+    expect(rows).toHaveLength(0);
+  });
+});
