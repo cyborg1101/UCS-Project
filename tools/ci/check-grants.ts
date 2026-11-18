@@ -31,6 +31,19 @@ export const PROJECT_SCHEMAS = ['sample', 'audit', 'messaging', 'platform', 'ker
 /** Migration principals allowed to hold membership in function-owner roles. */
 export const OWNER_ROLE_MIGRATION_PRINCIPALS = ['migrator'];
 
+/**
+ * Every role the running application connects as. `reporting_reader` is
+ * included even though it is not a write path: a read-only login that can
+ * create objects in `public` could still install a shadowing relation.
+ */
+export const RUNTIME_ROLES = [
+  'app_sample',
+  'app_relay',
+  'app_audit_chainer',
+  'app_kernel',
+  'reporting_reader',
+];
+
 /** Explicit EXECUTE grants from 0007_security_hardening.sql, keyed by signature. */
 export const EXPECTED_EXECUTE: Record<string, string[]> = {
   'audit.append(text,text,uuid,text,jsonb,text)': ['app_sample', 'app_relay'],
@@ -127,10 +140,33 @@ interface SequencePrivilegeRow {
   can_update: boolean;
 }
 
+interface SchemaCreateRow {
+  role: string;
+  can_create: boolean;
+}
+
+/**
+ * A safe SECURITY DEFINER search_path must be pinned and explicit.
+ *
+ * `$user` is rejected because it reintroduces a caller-controlled schema.
+ * `pg_temp` must be present AND last: PostgreSQL searches the temporary
+ * schema first whenever it is absent from search_path, so an unqualified
+ * relation or helper reference inside a definer body would resolve to a
+ * table the caller created. Naming pg_temp explicitly at the end makes temp
+ * resolution the last resort instead of the default (0009 hardening).
+ */
 function hasSafeSearchPath(proconfig: string[] | null): boolean {
   const searchPath = (proconfig ?? []).find((entry) => entry.startsWith('search_path='));
   if (!searchPath) return false;
-  return !searchPath.toLowerCase().includes('$user');
+  const lower = searchPath.toLowerCase();
+  if (lower.includes('$user')) return false;
+
+  const entries = lower
+    .slice('search_path='.length)
+    .split(',')
+    .map((part) => part.trim().replace(/^"|"$/g, ''))
+    .filter((part) => part.length > 0);
+  return entries.length > 0 && entries[entries.length - 1] === 'pg_temp';
 }
 
 export async function findGrantViolations(client: Client): Promise<GrantFinding[]> {
@@ -186,6 +222,32 @@ export async function findGrantViolations(client: Client): Promise<GrantFinding[
           problem: `EXECUTE granted to role outside the 0007 allowlist: ${role}`,
         });
       }
+    }
+  }
+
+  // Rule 4b: no runtime role may create objects in schema `public` (0009).
+  //
+  // A CREATE privilege on `public` lets an application role install a
+  // shadowing relation or function, which is what makes an unqualified
+  // reference inside a SECURITY DEFINER body dangerous. The privilege is
+  // absent on a fresh PostgreSQL 15+ cluster but *present* on a cluster
+  // upgraded from 14, so it is checked explicitly instead of assumed.
+  const { rows: publicCreate } = await client.query<SchemaCreateRow>(
+    `SELECT r.rolname AS role,
+            has_schema_privilege(r.oid, 'public', 'CREATE') AS can_create
+       FROM pg_roles r
+      WHERE r.rolname = ANY($1::text[])
+      ORDER BY r.rolname`,
+    [RUNTIME_ROLES],
+  );
+
+  for (const row of publicCreate) {
+    if (row.can_create) {
+      findings.push({
+        schema: 'public',
+        object: row.role,
+        problem: 'runtime role has CREATE on schema public (0009 revoked it from PUBLIC and every runtime role)',
+      });
     }
   }
 

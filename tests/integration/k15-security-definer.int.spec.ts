@@ -306,6 +306,86 @@ describe('[K15] SECURITY DEFINER functions have safe owners and search_path', ()
       expect(searchPath!.toLowerCase()).not.toContain('$user');
     }
   });
+
+  /**
+   * 0009 hardening. PostgreSQL searches the temporary schema FIRST when it is
+   * absent from search_path, so an unqualified relation or helper reference
+   * inside a SECURITY DEFINER body resolves to a table the caller created.
+   * Naming pg_temp explicitly at the END makes temp the last resort.
+   */
+  it('pins pg_temp last on every SECURITY DEFINER search_path', async () => {
+    const { rows } = await migrator.query<FunctionRow>(
+      `SELECT p.oid::regprocedure::text AS signature,
+              n.nspname AS schema_name,
+              p.proname,
+              pg_get_userbyid(p.proowner) AS owner,
+              p.prosecdef,
+              p.proconfig,
+              true AS rolsuper,
+              true AS rolbypassrls,
+              false AS public_exec,
+              false AS app_sample,
+              false AS app_kernel,
+              false AS app_relay,
+              false AS app_audit_chainer,
+              false AS reporting_reader
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = ANY($1::text[])
+          AND p.prosecdef
+        ORDER BY signature`,
+      [PROJECT_SCHEMAS],
+    );
+
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      const searchPath = (row.proconfig ?? []).find((e) => e.startsWith('search_path='));
+      const entries = (searchPath ?? '')
+        .slice('search_path='.length)
+        .split(',')
+        .map((part) => part.trim().replace(/^"|"$/g, ''))
+        .filter((part) => part.length > 0);
+
+      // pg_temp must be present and it must be the final entry.
+      expect({ fn: row.signature, last: entries[entries.length - 1] }).toEqual({
+        fn: row.signature,
+        last: 'pg_temp',
+      });
+    }
+  });
+});
+
+describe('[K15] no runtime role can create objects in schema public (0009)', () => {
+  it('revokes CREATE on public from PUBLIC and every application role', async () => {
+    const { rows: schema } = await migrator.query<{ public_create: boolean }>(
+      `SELECT has_schema_privilege('public', 'public', 'CREATE') AS public_create`,
+    );
+    expect(schema[0].public_create).toBe(false);
+
+    const { rows } = await migrator.query<{ role: string; can_create: boolean }>(
+      `SELECT r.rolname AS role,
+              has_schema_privilege(r.oid, 'public', 'CREATE') AS can_create
+         FROM pg_roles r
+        WHERE r.rolname = ANY($1::text[])
+        ORDER BY r.rolname`,
+      [APP_ROLES],
+    );
+
+    expect(rows.length).toBe(APP_ROLES.length);
+    expect(rows.filter((r) => r.can_create).map((r) => r.role)).toEqual([]);
+  });
+
+  it('keeps USAGE on public so pgcrypto helpers still resolve', async () => {
+    const { rows } = await migrator.query<{ usage_ok: boolean }>(
+      `SELECT has_schema_privilege('app_sample', 'public', 'USAGE') AS usage_ok`,
+    );
+    expect(rows[0].usage_ok).toBe(true);
+  });
+
+  it('rejects an application role creating a table in public', async () => {
+    // The privilege check above is a catalog claim; this is the real attempt.
+    await expectDenied(appSample, `CREATE TABLE public.k15_should_fail (id int)`);
+  });
 });
 
 describe('[K15] actual unauthorized calls fail with SQLSTATE 42501', () => {
