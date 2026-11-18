@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
+  Inject,
   Injectable,
   type CallHandler,
   type ExecutionContext,
@@ -46,7 +47,17 @@ export function currentIdempotencyTx(): Executor {
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
-  constructor(private readonly adapter: IdempotencyAdapter) {}
+  /**
+   * The token is explicit on purpose. The API runs through `tsx`, whose esbuild
+   * transform does not emit `design:paramtypes`, so Nest cannot resolve a
+   * constructor dependency from its TypeScript type. With implicit injection the
+   * provider was constructed with `adapter === undefined` and the first
+   * `@Idempotent()` request threw a `TypeError` that surfaced as a 500 —
+   * invisible in production only because no write route existed yet.
+   * `apps/api/src/dependency-injection.spec.ts` now guards every API provider
+   * against this class of failure.
+   */
+  constructor(@Inject(IdempotencyAdapter) private readonly adapter: IdempotencyAdapter) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const metadata = idempotentMetadataOf(context.getHandler());

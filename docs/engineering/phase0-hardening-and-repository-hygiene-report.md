@@ -304,6 +304,70 @@ tested property of `WorkerRuntimeService` instead of a claim about it.
 and the whole timer/relay contract. The recurring-job semantics still require an owner decision;
 nothing was silently switched.
 
+## 3.5 Item 3.8 — HTTP idempotency, end to end — CONFIRMED, ONE REAL DEFECT FIXED
+
+**Premise checked first.** The Phase 0 API exposes exactly **one** route and it is a `GET`
+(`GET /api/v1/sample/items/:publicId`). Only `SampleController` exists; no production write
+endpoint carries `@Idempotent()`. So the specification's fallback applies verbatim: build a
+test-only Nest route/module that exercises the *actual* interceptor and adapter, and do not
+claim a product route is protected. No permanent product endpoint was invented.
+
+**A real latent production defect was found — and it was not a test artifact.**
+`IdempotencyInterceptor` used implicit constructor injection:
+
+```ts
+constructor(private readonly adapter: IdempotencyAdapter) {}
+```
+
+The API and worker run through `tsx`, whose esbuild transform does **not** emit
+`design:paramtypes` (the worker already had a spec documenting this exact trap). Nest therefore
+could not resolve the dependency from its TypeScript type and constructed the provider with
+`adapter === undefined`. Because the interceptor's pass-through branch runs first for every
+non-idempotent handler, and **no** route was idempotent, the defect was invisible in production
+and would have appeared as an unexplained 500 on the first real write endpoint ever added.
+
+Fixed with an explicit token, and guarded so the whole class of failure cannot recur:
+
+```ts
+constructor(@Inject(IdempotencyAdapter) private readonly adapter: IdempotencyAdapter) {}
+```
+
+`apps/api/src/dependency-injection.spec.ts` (new, 2 tests, observed passing) asserts the
+`self:paramtypes` metadata for the interceptor and the auth guard — the same technique
+`apps/worker/src/worker.module.spec.ts` uses for the worker, now applied to the API side.
+
+**HTTP-level integration tests — 9, all observed passing**, driving real HTTP through
+Express → request-context middleware → `AuthnGuard` → global `IdempotencyInterceptor` →
+`IdempotencyAdapter` → real `withTenantTx` → `runIdempotent` → real `sample.idempotency_key` +
+`sample.item` as `app_sample` under FORCE RLS, with the real `AppExceptionFilter`.
+
+| Test | What it pins |
+|---|---|
+| first + replay | first request → 201, `Idempotency-Replayed: false`, one item and one key; duplicate key+body → 201 with `Idempotency-Replayed: true`, `Idempotency-Status: DUPLICATE`, **byte-identical body**, still one item |
+| replay with new correlation id | the stored body is returned even when the retry carries a different `x-correlation-id` |
+| conflicting body | same key + different body → **422 `IDEMPOTENCY_KEY_REUSED`**; the second payload is never written and the original row survives |
+| missing key | no `Idempotency-Key` → **400 `IDEMPOTENCY_KEY_MISSING`**, zero rows and zero keys (rejected before the database) |
+| blank key | `Idempotency-Key: "   "` is treated as absent → 400 |
+| unauthenticated | unknown bearer → **401**, nothing written |
+| transaction boundary | forced failure **after** the insert → 500, and **both** the item row and the key row are gone; the same key then genuinely re-executes (`Replayed: false`) instead of replaying work that never committed (K10-T04) |
+| tenant scoping | the same key string in another tenant executes rather than replaying; two items and two keys, exactly one row per tenant; tenant B's retry replays only tenant B's body |
+| global registration | the interceptor reads `@Idempotent()` metadata from the handler it actually sees |
+
+**One test-only bug of my own, corrected and documented in the file:** the first version left
+each case's connection pools open, so `app_sample`'s cluster-wide **CONNECTION LIMIT 3** was
+exhausted part-way through the file and the driver error surfaced as an opaque 500 — which
+looked like a second application defect. The harness now closes its pools in `afterEach`. This is
+recorded because the same misattribution could easily be repeated later.
+
+**Verified boundaries:** the key claim, the work and the stored response share **one**
+transaction (rollback removes both); tenant scoping is enforced by the context plus RLS, never by
+a header; replays return the stored body without executing handler code; error envelopes carry a
+correlation id and never internals.
+
+**Not claimed:** no production business route is idempotent, because none exists. When the first
+real write endpoint is added it inherits the same interceptor — now proven to work — but its own
+payload semantics will need their own coverage.
+
 
 
 The following items from the task specification were **not** started or completed. They are
@@ -313,7 +377,7 @@ The following items from the task specification were **not** started or complete
 |---|---|
 | ~~3.6 Consumer interruptible backoff / fatal-error health~~ | **DONE — see §3.3** |
 | ~~3.7 Timer recurrence semantics ADR + deterministic tests~~ | **DONE — see §3.4** (semantics preserved; owner decision still open by design) |
-| 3.8 HTTP idempotency integration test | **NOT RUN** — no production write route exists; the interceptor/adapter have unit tests only |
+| ~~3.8 HTTP idempotency integration test~~ | **DONE — see §3.5** (test-only route; also found and fixed a real implicit-injection defect in `IdempotencyInterceptor`) |
 | 3.9 K-11 contracts / traceability vs acceptance criteria | **NOT RUN** |
 | 3.10 CI read-through | Inspected only; no changes made |
 | 4.x Repository hygiene (`session-ses_e149.md`, `Ai/UCS-Project-main/`, `env-fix.md`, `apps/.gitkeep`) | **NOT STARTED** |
