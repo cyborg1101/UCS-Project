@@ -152,6 +152,63 @@ export function backoffDelayMs(attempt: number, random: () => number = Math.rand
 export const MAX_ATTEMPTS = 10;
 
 /**
+ * A `stop()`-interruptible wait.
+ *
+ * The retry loop used to `await new Promise(r => setTimeout(r, delay))`, and
+ * `stop()` only flipped a boolean. A consumer in a deep backoff therefore held
+ * shutdown hostage for up to the 300 000 ms ceiling, because the loop could not
+ * observe `#stopped` until the sleep finished. Resolution here is driven by
+ * either the timer or `cancel()`, so the loop returns to its `while` condition
+ * immediately.
+ *
+ * Cancellation is terminal: after `stop()` the loop must never sleep again, so
+ * every later `wait()` resolves at once.
+ */
+export class InterruptibleDelay {
+  #timer: NodeJS.Timeout | null = null;
+  #resolve: (() => void) | null = null;
+  #cancelled = false;
+
+  /** True while a wait is outstanding (used by tests). */
+  get pending(): boolean {
+    return this.#timer !== null;
+  }
+
+  get cancelled(): boolean {
+    return this.#cancelled;
+  }
+
+  wait(ms: number): Promise<void> {
+    if (this.#cancelled) return Promise.resolve();
+    if (this.#timer !== null) {
+      throw new Error('InterruptibleDelay.wait called while a wait is already pending');
+    }
+    return new Promise<void>((resolve) => {
+      this.#resolve = resolve;
+      this.#timer = setTimeout(() => this.#settle(), ms);
+      // A retry wait must not be the only thing keeping the process alive:
+      // shutdown should not have to wait out a backoff.
+      this.#timer.unref?.();
+    });
+  }
+
+  cancel(): void {
+    this.#cancelled = true;
+    this.#settle();
+  }
+
+  #settle(): void {
+    if (this.#timer !== null) {
+      clearTimeout(this.#timer);
+      this.#timer = null;
+    }
+    const resolve = this.#resolve;
+    this.#resolve = null;
+    resolve?.();
+  }
+}
+
+/**
  * Failure classes used to decide whether an event is retried or moved to the
  * dead-letter table. Only `temporary` and `connection` failures are retryable:
  * a malformed payload (contract) or a broken handler query (permanent) will not
@@ -281,6 +338,12 @@ export class Consumer {
   #needsResubscribe = true;
   /** Consecutive failed cycles, used by the exponential retry delay. */
   #failureStreak = 0;
+  /** Cancelled by stop(), so a retry wait never delays shutdown. */
+  readonly #retryWait = new InterruptibleDelay();
+  /** Set when the run loop exits because of a fatal, non-retryable error. */
+  #fatalError: Error | null = null;
+  /** True once run() has returned, for any reason. */
+  #finished = false;
 
   constructor(config: ConsumerConfig, handler: ConsumerHandler) {
     // ISSUE-011: the module schema is interpolated into SQL throughout this
@@ -329,6 +392,35 @@ export class Consumer {
     // Cooperative shutdown: the loop exits after the batch in flight. A lock is
     // per batch here, so there is no long-lived lease to wait for.
     this.#stopped = true;
+    // Release any retry sleep immediately. Without this a stop() during a deep
+    // backoff waited for the full interval (up to the 5-minute ceiling).
+    this.#retryWait.cancel();
+  }
+
+  /**
+   * Non-null once the run loop exited because of a fatal, non-retryable error.
+   *
+   * `run()` used to reject and the rejection was only logged, which left the
+   * worker looking healthy while a required consumer had silently stopped
+   * consuming. The registry reads this to surface a degraded state.
+   */
+  get fatalError(): Error | null {
+    return this.#fatalError;
+  }
+
+  /** True once run() has returned or thrown for any reason. */
+  get finished(): boolean {
+    return this.#finished;
+  }
+
+  /**
+   * True while the loop is sleeping off a retry backoff.
+   *
+   * Exposed for observability: an operator (or a test) can tell "idle between
+   * polls" apart from "sleeping 4 minutes because it keeps failing".
+   */
+  get retryPending(): boolean {
+    return this.#retryWait.pending;
   }
 
   /** Register this consumer's subscriptions (idempotent). */
@@ -370,35 +462,60 @@ export class Consumer {
 
   async run(): Promise<void> {
     try {
-      await this.subscribe();
-    } catch (err) {
-      // A database that is still starting/restarting must not kill the loop:
-      // the next cycle reconnects and re-registers subscriptions idempotently.
-      // Any other failure (bad configuration, invalid contract) is fatal.
-      if (!isConnectionFailure(err)) throw err;
-      this.#markDisconnected();
-      this.#config.logger?.warn({ err }, 'consumer subscribe failed; will retry');
-    }
-    while (!this.#stopped) {
       try {
-        const outcome = await this.pollOnce();
-        // Only a cycle that actually left an event for retry (or threw) feeds
-        // the backoff. Idle, lost-lock and fully-successful cycles reset it.
-        if (outcome.kind === 'processed' && outcome.retried > 0) {
-          this.#failureStreak += 1;
-        } else {
-          this.#failureStreak = 0;
-        }
+        await this.subscribe();
       } catch (err) {
-        if (isConnectionFailure(err)) this.#markDisconnected();
-        this.#failureStreak += 1;
-        this.#config.logger?.error({ err }, 'consumer batch failed');
+        // A database that is still starting/restarting must not kill the loop:
+        // the next cycle reconnects and re-registers subscriptions idempotently.
+        // Any other failure (bad configuration, invalid contract) is fatal.
+        if (!isConnectionFailure(err)) {
+          this.#recordFatal(err);
+          throw err;
+        }
+        this.#markDisconnected();
+        this.#config.logger?.warn({ err }, 'consumer subscribe failed; will retry');
       }
-      if (!this.#stopped) {
-        const delay = this.nextPollDelayMs(this.#failureStreak);
-        await new Promise((r) => setTimeout(r, delay));
+      while (!this.#stopped) {
+        try {
+          const outcome = await this.pollOnce();
+          // Only a cycle that actually left an event for retry (or threw) feeds
+          // the backoff. Idle, lost-lock and fully-successful cycles reset it.
+          if (outcome.kind === 'processed' && outcome.retried > 0) {
+            this.#failureStreak += 1;
+          } else {
+            this.#failureStreak = 0;
+          }
+        } catch (err) {
+          if (isConnectionFailure(err)) this.#markDisconnected();
+          this.#failureStreak += 1;
+          this.#config.logger?.error({ err }, 'consumer batch failed');
+        }
+        if (!this.#stopped) {
+          const delay = this.nextPollDelayMs(this.#failureStreak);
+          // stop() cancels this wait, so shutdown never blocks on a backoff.
+          await this.#retryWait.wait(delay);
+        }
       }
+    } finally {
+      this.#finished = true;
     }
+  }
+
+  /**
+   * Record a fatal exit and log it at error level.
+   *
+   * The run loop deliberately does not restart itself: a configuration or
+   * contract error reproduces on every attempt, so an automatic retry loop
+   * would only spin. The owning runtime observes `fatalError` and reports
+   * degraded health instead of looking healthy.
+   */
+  #recordFatal(err: unknown): void {
+    const fatal = err instanceof Error ? err : new Error(String(err));
+    this.#fatalError = fatal;
+    this.#config.logger?.error(
+      { consumer: this.#config.name, err: fatal },
+      'consumer stopped on a fatal error; it will not restart automatically',
+    );
   }
 
   /** K09-T07: aggregates parked longer than the alert threshold. */

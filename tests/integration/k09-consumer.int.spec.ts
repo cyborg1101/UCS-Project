@@ -30,6 +30,8 @@ import {
   classifyFailure,
   type ConsumedEvent,
 } from '../../libs/platform/messaging/src/consumer';
+import { ConsumerRegistryService } from '../../apps/worker/src/runtime/consumer-registry.service';
+import type { WorkerConfigService } from '../../apps/worker/src/worker-config.service';
 
 let db: { name: string; drop: () => Promise<void> };
 let app: Client;
@@ -736,5 +738,171 @@ describe('[K09-T13] E-10: فقدان الاتصال يُستعاد دون فقد
 
     expect(await results(name)).toHaveLength(2);
     expect(seen).toHaveLength(2);
+  }, 30_000);
+});
+
+/** Poll a predicate until it holds, so timing assertions never guess. */
+async function waitUntil(
+  predicate: () => boolean,
+  message: string,
+  attempts = 400,
+): Promise<void> {
+  for (let i = 0; i < attempts; i += 1) {
+    if (predicate()) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error(message);
+}
+
+describe('[K09-T15] stop() أثناء الـbackoff لا ينتظر المدة كاملة', () => {
+  it('interrupts an in-flight retry sleep instead of blocking shutdown', async () => {
+    const name = 'k09-t15';
+    const seen: ConsumedEvent[] = [];
+    const consumer = makeConsumer(name, seen, {
+      errorFor: () => new Error('temporary failure'),
+    });
+
+    // One event that always fails drives the loop into a retry backoff.
+    await publish([{ tenant_id: TENANT_A, aggregate_id: randomUUID(), aggregate_seq: 1 }]);
+    await consumer.subscribe();
+
+    const loop = consumer.run();
+    await waitUntil(
+      () => consumer.retryPending,
+      'consumer never entered a retry backoff wait',
+    );
+
+    // The scheduled wait is ~1s (attempt 1). stop() must not wait it out.
+    expect(consumer.nextPollDelayMs(1, () => 0.5)).toBe(1000);
+    const started = Date.now();
+    consumer.stop();
+    await loop;
+    const elapsed = Date.now() - started;
+
+    expect(consumer.finished).toBe(true);
+    expect(elapsed).toBeLessThan(500);
+    // Delivery semantics untouched: the failed event was not consumed.
+    expect(seen).toHaveLength(0);
+  }, 30_000);
+});
+
+describe('[K09-T16] سباق stop() مع بدء الحلقة لا يُعلّق الإيقاف', () => {
+  it('exits promptly when stop() is called before and during the loop', async () => {
+    const name = 'k09-t16';
+    const seen: ConsumedEvent[] = [];
+    const consumer = makeConsumer(name, seen);
+
+    // stop() before run(): the while condition is already false.
+    consumer.stop();
+    const startedAtOnce = Date.now();
+    await consumer.run();
+    expect(Date.now() - startedAtOnce).toBeLessThan(1000);
+
+    // stop() is idempotent and safe during a live loop.
+    const other = makeConsumer('k09-t16b', []);
+    await other.subscribe();
+    const loop = other.run();
+    other.stop();
+    other.stop();
+    await loop;
+    expect(other.finished).toBe(true);
+  }, 30_000);
+});
+
+describe('[K09-T17] الفشل القاتل عند البدء مرصود ولا يُبتلع', () => {
+  it('records a fatal subscribe error and rejects instead of looking healthy', async () => {
+    // A database that does not exist is a configuration error (SQLSTATE 3D000),
+    // not a transient connection failure, so retrying can never fix it. The
+    // loop must stop *and* expose why.
+    const consumer = new Consumer(
+      {
+        connectionString: `postgres://app_sample@${process.env.PGHOST ?? '127.0.0.1'}:${process.env.PGPORT ?? '5432'}/ucs_no_such_db_k09`,
+        name: 'k09-t17',
+        schema: 'sample',
+        subscriptions: ['sample.item_created'],
+      },
+      async () => undefined,
+    );
+    consumers.push(consumer);
+
+    expect(consumer.fatalError).toBeNull();
+    await expect(consumer.run()).rejects.toThrow(/does not exist/i);
+    expect(consumer.finished).toBe(true);
+    expect(consumer.fatalError).toBeInstanceOf(Error);
+    expect(consumer.fatalError!.message).toMatch(/does not exist/i);
+  }, 30_000);
+});
+
+describe('[K09-T18] صحة السجل تعكس مستهلكاً مات بدلاً من إخفائه', () => {
+  it('reports degraded health when a registered consumer dies fatally', async () => {
+    const logger = { info() {}, warn() {}, error() {}, debug() {}, child() { return logger; } };
+    const config = {
+      value: {
+        databaseUrlSample: `postgres://app_sample@${process.env.PGHOST ?? '127.0.0.1'}:${process.env.PGPORT ?? '5432'}/ucs_no_such_db_k09b`,
+      },
+    };
+    // `Parameters<>` only applies to functions; a class needs its constructor's
+    // parameter tuple.
+    type RegistryLogger = ConstructorParameters<typeof ConsumerRegistryService>[1];
+    const registry = new ConsumerRegistryService(
+      config as unknown as WorkerConfigService,
+      logger as unknown as RegistryLogger,
+    );
+
+    registry.register({
+      name: 'k09-t18',
+      schema: 'sample',
+      subscriptions: ['sample.item_created'],
+      handler: async () => undefined,
+    });
+
+    // Before start(): nothing running, nothing failed.
+    expect(registry.health).toEqual({
+      registered: 1,
+      running: 0,
+      failed: [],
+      state: 'ok',
+    });
+
+    registry.start();
+    await waitUntil(
+      () => registry.health.state === 'degraded',
+      'registry never reported the dead consumer as degraded',
+    );
+
+    const health = registry.health;
+    expect(health.registered).toBe(1);
+    expect(health.running).toBe(0);
+    expect(health.failed.map((f) => f.consumer)).toEqual(['k09-t18']);
+    expect(health.failed[0]!.error).toMatch(/does not exist/i);
+
+    await registry.stop();
+  }, 30_000);
+});
+
+describe('[K09-T19] إعادة التشغيل النظيفة تُكمل من المؤشر', () => {
+  it('a fresh consumer with the same name resumes without replaying', async () => {
+    const name = 'k09-t19';
+    const first = makeConsumer(name, []);
+    await first.subscribe();
+    await publish([{ tenant_id: TENANT_A, aggregate_id: randomUUID(), aggregate_seq: 1 }]);
+    await first.pollOnce();
+    expect(await results(name)).toHaveLength(1);
+    const cursor = await offsetOf(name);
+    first.stop();
+    await first.close();
+
+    // Clean restart: same identity, new connection, no reset and no duplicate.
+    const second = makeConsumer(name, []);
+    await second.subscribe();
+    expect(await offsetOf(name)).toBe(cursor);
+    await second.pollOnce();
+    expect(await results(name)).toHaveLength(1);
+
+    // A new aggregate must start at seq 1: publishing seq 2 first would be a
+    // forward gap and would correctly be parked (E-09), not applied.
+    await publish([{ tenant_id: TENANT_A, aggregate_id: randomUUID(), aggregate_seq: 1 }]);
+    await second.pollOnce();
+    expect(await results(name)).toHaveLength(2);
   }, 30_000);
 });

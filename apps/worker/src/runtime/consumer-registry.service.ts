@@ -25,6 +25,21 @@ export interface ConsumerRegistration {
 export type { ConsumerHandler, ConsumerTx, ConsumedEvent };
 
 /**
+ * Observability snapshot for the consumer subsystem.
+ *
+ * `degraded` means at least one registered consumer stopped on a fatal error
+ * and is no longer consuming. It is deliberately not `error`/`down`: the rest
+ * of the worker may be perfectly healthy, and the supervisor/alerting layer
+ * decides what to do with the distinction.
+ */
+export interface ConsumerHealth {
+  registered: number;
+  running: number;
+  failed: Array<{ consumer: string; error: string }>;
+  state: 'ok' | 'degraded';
+}
+
+/**
  * K-09 consumer runtime.
  *
  * Owns `Consumer` instances but creates one only when a registration exists.
@@ -40,6 +55,8 @@ export class ConsumerRegistryService implements OnApplicationShutdown {
   readonly #registrations = new Map<string, ConsumerRegistration>();
   readonly #consumers = new Map<string, Consumer>();
   readonly #runs: Array<Promise<void>> = [];
+  /** Consumer name -> fatal error that ended its loop. */
+  readonly #fatal = new Map<string, Error>();
   #started = false;
   #closed = false;
 
@@ -53,6 +70,30 @@ export class ConsumerRegistryService implements OnApplicationShutdown {
 
   get count(): number {
     return this.#registrations.size;
+  }
+
+  /**
+   * Health snapshot for the worker runtime.
+   *
+   * A consumer whose loop ended on a fatal error is *not* running any more.
+   * Before this existed the rejection was caught and logged, so the process
+   * looked healthy while a required consumer had silently stopped — the
+   * precise failure mode §3.6 calls out.
+   */
+  get health(): ConsumerHealth {
+    const failed = [...this.#fatal.entries()].map(([name, err]) => ({
+      consumer: name,
+      error: err.message,
+    }));
+    const running = [...this.#consumers.entries()].filter(
+      ([name, consumer]) => !this.#fatal.has(name) && !consumer.finished,
+    ).length;
+    return {
+      registered: this.#registrations.size,
+      running,
+      failed,
+      state: failed.length > 0 ? 'degraded' : 'ok',
+    };
   }
 
   /** Register a real subscription. Must happen before start(). */
@@ -92,7 +133,14 @@ export class ConsumerRegistryService implements OnApplicationShutdown {
       this.#consumers.set(registration.name, consumer);
       this.#runs.push(
         consumer.run().catch((err: unknown) => {
-          this.#logger.error({ consumer: registration.name, err }, 'consumer loop failed');
+          // Never swallow this: a required consumer that stopped consuming must
+          // be visible in `health`, not just in the log stream.
+          const fatal = err instanceof Error ? err : new Error(String(err));
+          this.#fatal.set(registration.name, fatal);
+          this.#logger.error(
+            { consumer: registration.name, err: fatal, state: 'degraded' },
+            'consumer loop failed and will not restart; worker is degraded',
+          );
         }),
       );
     }

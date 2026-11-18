@@ -193,14 +193,66 @@ Tests added (`tests/integration/k05-rls.int.spec.ts`, +3, observed `20 passed`):
 
 Policy behaviour and approved tenancy requirements were **not** changed.
 
-## 4. NOT DONE — honest status
+## 3.3 Item 3.6 — Consumer shutdown, retry, fatal-error health — CONFIRMED, FIXED
+
+Two confirmed defects in `libs/platform/messaging/src/consumer.ts` and
+`apps/worker/src/runtime/consumer-registry.service.ts`.
+
+**Defect 1 — `stop()` could not interrupt a retry backoff.** The loop slept with a bare
+`await new Promise(r => setTimeout(r, delay))`, and `stop()` only flipped a `#stopped`
+boolean. The loop could not observe it until the sleep finished, so a consumer in a deep
+backoff held shutdown for up to `MAX_ATTEMPTS` → the 300 000 ms ceiling documented in
+`backoffDelayMs()`.
+
+Fixed with `InterruptibleDelay` (new, exported): the wait resolves on either the timer or
+`cancel()`, cancellation is terminal (a stopped consumer never sleeps again), and an
+overlapping `wait()` throws instead of leaving a promise that never settles. `stop()` calls
+`cancel()`. The timer is `unref()`d so a retry wait is never the only thing keeping the
+process alive.
+
+**Defect 2 — a fatal consumer error left the worker looking healthy.** `run()` rejected, and
+the registry did `consumer.run().catch(err => logger.error(...))`. The rejection became one
+log line; nothing recorded that a required consumer had stopped consuming.
+
+Fixed by defining the policy explicitly (**degraded health, no infinite restart**):
+- `Consumer` records a fatal, non-retryable error in `#fatalError` (new getter
+  `fatalError`) and marks `#finished` in a `finally`. It deliberately does **not**
+  auto-restart: a configuration or contract error reproduces on every attempt, so a restart
+  loop would only spin.
+- `ConsumerRegistryService` keeps a `#fatal` map and exposes `health: ConsumerHealth`
+  (`{registered, running, failed[], state: 'ok' | 'degraded'}`). A dead consumer now shows
+  as `degraded`, not as `ok`.
+- `WorkerRuntimeService.health()` exposes the same snapshot, and a `PeriodicLoop`
+  (`consumer-health`, 15 s) logs **every state transition** at `error` level, starting last
+  and stopped first on shutdown so it never outlives the components it reports on.
+
+Preserved unchanged: delivery guarantees, inbox idempotency, cursor/offset handling, DLQ and
+parking behaviour, retry classification (`classifyFailure`, `backoffDelayMs`, `MAX_ATTEMPTS`
+— no value changed), and the reconnect path.
+
+Tests added — **13**, all observed passing:
+
+| Test | What it pins |
+|---|---|
+| `consumer-lifecycle.spec.ts` (6, unit) | timer resolves; pending flag; `cancel()` interrupts a 300 s wait in <1 s; cancellation is terminal; overlapping wait throws; cancel after elapse is a no-op |
+| `K09-T15` (integration) | `stop()` during a live retry backoff returns in <500 ms and the failed event was **not** consumed |
+| `K09-T16` | `stop()` race: before `run()` exits at once; `stop()` is idempotent during a live loop |
+| `K09-T17` | fatal subscribe error (real `3D000` on a nonexistent DB) rejects, sets `fatalError`, sets `finished` |
+| `K09-T18` | registry `health` goes `ok` → `degraded` with the consumer name and error text |
+| `K09-T19` | clean restart with the same consumer name resumes from the cursor with no replay |
+
+One test in this set was initially wrong, not the code: `K09-T19` published `aggregate_seq: 2`
+for a brand-new aggregate, which is correctly **parked as a forward gap** (E-09). The test was
+corrected to publish seq 1; the E-09 behaviour was left untouched.
+
+
 
 The following items from the task specification were **not** started or completed. They are
 **NOT RUN**, not PASS:
 
 | Item | Status |
 |---|---|
-| 3.6 Consumer interruptible backoff / fatal-error health | **NOT RUN** (code inspected, not changed: `consumer.ts` still sleeps up to 300 000 ms via a plain `setTimeout` that `stop()` cannot interrupt, and `ConsumerRegistryService` still swallows a fatal loop rejection into a log line, leaving the worker looking healthy) |
+| ~~3.6 Consumer interruptible backoff / fatal-error health~~ | **DONE — see §3.3** |
 | 3.7 Timer recurrence semantics ADR (replay-all vs coalesce) | **PARTIAL** — startup-ordering guarantee was made real (`TimerLoopService.runFirstTick()` is awaited before the relay starts, replacing a comment that promised an ordering the code did not enforce). Recurrence semantic is still `due_at + interval` (replay-all burst) and **needs an owner ADR**. |
 | 3.8 HTTP idempotency integration test | **NOT RUN** — no production write route exists; the interceptor/adapter have unit tests only |
 | 3.9 K-11 contracts / traceability vs acceptance criteria | **NOT RUN** |

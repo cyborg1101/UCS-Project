@@ -4,10 +4,21 @@ import type { Logger } from '@ucs/shared';
 import { WORKER_LOGGER, WorkerConfigService } from '../worker-config.service';
 import { AuditChainService } from './audit-chain.service';
 import { ConsumerRegistryService } from './consumer-registry.service';
+import type { ConsumerHealth } from './consumer-registry.service';
+import { PeriodicLoop } from './periodic-loop';
 import { RelayLoopService } from './relay-loop.service';
 import { TimerLoopService } from './timer-loop.service';
 import { verifyRuntimeRoles } from './role-preflight';
 import type { WorkerDatabaseVariable } from '../config';
+
+/**
+ * How often consumer health is re-read and logged on transition.
+ *
+ * Health is a cheap in-memory read (no query), so this can be short; it is not
+ * a liveness probe, only a transition detector that turns a silent death into
+ * an error log line.
+ */
+const HEALTH_CHECK_INTERVAL_MS = 15_000;
 
 /**
  * Single start/stop owner for every background loop. Nest's application
@@ -30,6 +41,8 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
   readonly #auditChain: AuditChainService;
   readonly #consumers: ConsumerRegistryService;
   readonly #timer: TimerLoopService;
+  /** Logs consumer health transitions; started last, stopped first. */
+  #healthLoop: PeriodicLoop | null = null;
 
   constructor(
     @Inject(WorkerConfigService) config: WorkerConfigService,
@@ -90,12 +103,63 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
     await this.#timer.runFirstTick();
     this.#timer.start();
     this.#relay.start();
+    this.#startHealthLoop();
 
-    this.#logger.info({ consumers: this.#consumers.count }, 'worker started');
+    this.#logger.info(
+      { consumers: this.#consumers.count, health: this.#consumers.health },
+      'worker started',
+    );
+  }
+
+  /**
+   * Current worker health. Returns `degraded` when a registered consumer
+   * stopped on a fatal error and is no longer consuming.
+   */
+  health(): ConsumerHealth {
+    return this.#consumers.health;
+  }
+
+  /**
+   * Poll consumer health and log every state transition.
+   *
+   * A consumer that dies fatally does not restart itself (a configuration or
+   * contract error reproduces on every attempt, so an automatic restart would
+   * only spin). That makes *observability* the safety net: the worker must not
+   * look healthy while a required consumer has silently stopped, so the
+   * transition is logged at error level and repeated only when it changes.
+   */
+  #startHealthLoop(): void {
+    let lastState: ConsumerHealth['state'] | null = null;
+    const loop = new PeriodicLoop({
+      name: 'consumer-health',
+      intervalMs: HEALTH_CHECK_INTERVAL_MS,
+      logger: this.#logger,
+      runImmediately: true,
+      tick: async () => {
+        const health = this.#consumers.health;
+        if (health.state === lastState) return;
+        lastState = health.state;
+        if (health.state === 'degraded') {
+          this.#logger.error(
+            { health },
+            'worker DEGRADED: a consumer stopped on a fatal error and will not resume',
+          );
+        } else {
+          this.#logger.info({ health }, 'worker consumer health ok');
+        }
+      },
+    });
+    this.#healthLoop = loop;
+    loop.start();
   }
 
   async onApplicationShutdown(signal?: string): Promise<void> {
     this.#logger.info({ signal }, 'worker stopping');
+    // Stop the observer first: it reports on the components being torn down.
+    if (this.#healthLoop !== null) {
+      await this.#safeStop('consumer-health', () => this.#healthLoop!.stop());
+      this.#healthLoop = null;
+    }
     await this.#safeStop('consumers', () => this.#consumers.stop());
     await this.#safeStop('relay', () => this.#relay.stop());
     await this.#safeStop('timer', () => this.#timer.stop());
