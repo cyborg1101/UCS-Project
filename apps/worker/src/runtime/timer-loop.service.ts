@@ -41,6 +41,24 @@ export class TimerLoopService implements OnApplicationShutdown {
     this.#loop.start();
   }
 
+  /**
+   * Run exactly one publication pass and await it.
+   *
+   * `PeriodicLoop.start()` fires its first tick fire-and-forget, so the runtime
+   * cannot rely on call order to guarantee "timers published before the relay's
+   * first scan". This awaited pass makes that ordering real: the relay loop is
+   * only started after it resolves. A failure here is logged and swallowed so a
+   * transient database hiccup cannot stop the worker from starting — the
+   * periodic loop will retry on its own cadence.
+   */
+  async runFirstTick(): Promise<void> {
+    try {
+      await this.#tick();
+    } catch (err) {
+      this.#logger.error({ err }, 'timer first tick failed; periodic loop will retry');
+    }
+  }
+
   async stop(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;

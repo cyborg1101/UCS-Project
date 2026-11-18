@@ -22,6 +22,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   buildContext,
   contextStore,
+  grantTestAuthority,
   IdempotencyService,
   runIdempotent,
   TenantDatabase,
@@ -265,6 +266,13 @@ async function main(): Promise<void> {
           connectionString: urlFor('app_sample', database.name),
           max: 1,
           applicationName: 'phase0-demo-app',
+          // ISSUE-003: the demo acts for tenants outside an HTTP request, so it
+          // must hold an explicit capability. `grantTestAuthority` refuses to
+          // run under NODE_ENV=production.
+          backgroundAuthority: grantTestAuthority({
+            principal: 'test:phase0-demo',
+            source: 'tools/demo/phase0.ts',
+          }),
         });
         assert.equal(await pool.healthy(), true, 'app_sample connection must work');
 

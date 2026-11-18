@@ -1,11 +1,13 @@
 import { Pool, type PoolClient, type PoolConfig } from 'pg';
 import {
   NestedTransaction,
+  TenantAuthorityMissing,
   TenantOverrideViolation,
   TxBoundaryViolation,
 } from '@ucs/shared';
 import type { ContextStore } from '../context/request-context';
 import { buildContext } from '../context/request-context';
+import { isBackgroundAuthority, type BackgroundAuthority } from '../context/background-authority';
 
 /**
  * withTenantTx (K-04).
@@ -71,6 +73,16 @@ export interface TenantDatabaseConfig {
   applicationName?: string;
   connectionTimeoutMillis?: number;
   idleTimeoutMillis?: number;
+  /**
+   * ISSUE-003: the only way this instance may open a tenant transaction
+   * *outside* an HTTP request. A worker passes
+   * `grantBackgroundAuthority({...})`; the test harness and the demo pass
+   * `grantTestAuthority({...})`, which refuses to run in production.
+   *
+   * Without it, `withTenantTx` refuses the no-context path instead of inventing
+   * a `client: 'worker'` context and letting the caller choose any tenant.
+   */
+  backgroundAuthority?: BackgroundAuthority;
 }
 
 /** Minimal queryable surface, so a pg client and the pool both fit. */
@@ -103,11 +115,14 @@ export class TenantDatabase {
   readonly #pool: Pool;
   private readonly store: ContextStore;
   private readonly p05: P05Options;
+  /** ISSUE-003: the only grant that may open a non-HTTP tenant transaction. */
+  readonly #backgroundAuthority: BackgroundAuthority | undefined;
   violationCount = 0;
 
   constructor(store: ContextStore, config: TenantDatabaseConfig, p05: P05Options = {}) {
     this.store = store;
     this.p05 = p05;
+    this.#backgroundAuthority = config.backgroundAuthority;
     this.#pool = new Pool({
       connectionString: config.connectionString,
       max: config.max ?? 3,
@@ -147,15 +162,25 @@ export class TenantDatabase {
    * The callback receives only the Executor — never the raw client.
    */
   async withTenantTx<T>(options: TxOptions, fn: (tx: Executor) => Promise<T>): Promise<T> {
-    // Workers/relay run outside an HTTP request. Without a bound context there
-    // is no place to track transaction depth (P-05 marker, nesting guard), so
-    // open a synthetic scope instead of throwing after borrowing a connection.
+    // Background loops (relay, timers, audit chainer) run outside an HTTP
+    // request and need an async scope for the P-05 marker and nesting guard.
+    // ISSUE-003: that scope is only created when this instance was handed an
+    // explicit authority capability. There is no longer an implicit
+    // `client: 'worker'` fallback that lets any caller walk in with any tenant.
     if (!this.store.tryGet()) {
+      const authority = this.#backgroundAuthority;
+      if (!authority) {
+        throw new TenantAuthorityMissing({
+          reason: 'no_context_and_no_granted_authority',
+          tenantId: options.tenantId ?? null,
+        });
+      }
       const synthetic = buildContext({
         tenantId: options.tenantId ?? null,
         userId: options.userId ?? null,
         correlationId: options.correlationId ?? undefined,
         client: 'worker',
+        authority,
       });
       return this.store.run(synthetic, () => this.withTenantTx(options, fn));
     }
@@ -169,15 +194,27 @@ export class TenantDatabase {
     // a *different* tenant, user or correlation id — that would let a request
     // cross the tenant boundary before RLS is even consulted.
     //
-    // A background context (worker/test) has no authenticated request behind
-    // it, so it *is* allowed to select a tenant — but only by declaring it.
-    // An explicit `null` means "a deliberately tenant-less (global) scope"; an
-    // omitted value is ambiguous and rejected rather than inheriting an ambient
-    // tenant.
-    const trustedBackground = ctx.client === 'worker' || ctx.client === 'test';
+    // Background authority is a capability object, not a label: `client` is a
+    // diagnostic field and grants nothing. The authority must (a) exist,
+    // (b) cover the requested tenant, and (c) the caller must name the tenant —
+    // an omitted value is ambiguous and rejected rather than inheriting an
+    // ambient tenant. An explicit `null` asks for a tenant-less (global) scope,
+    // which is a separate grant.
+    // The capability is brand-checked, not merely non-null: a plain object that
+    // imitates the shape is not a grant, so it falls through to the strict
+    // interactive rules below.
+    const authority = isBackgroundAuthority(ctx.authority) ? ctx.authority : null;
+    const trustedBackground = authority !== null;
     if (trustedBackground) {
       if (options.tenantId === undefined) {
         throw new TenantOverrideViolation('tenant_id');
+      }
+      if (!authority!.authorizesTenant(options.tenantId)) {
+        throw new TenantAuthorityMissing({
+          principal: authority!.principal,
+          tenantId: options.tenantId,
+          reason: 'tenant_not_granted',
+        });
       }
     } else {
       if (options.tenantId != null && options.tenantId !== ctx.tenant_id) {

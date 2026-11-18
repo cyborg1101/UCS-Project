@@ -34,6 +34,47 @@ export class ConfigError extends Error {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TENANT_CODE_RE = /^[A-Z]{2}$/;
 
+/**
+ * Minimum secret material for the public-id HMAC (K06-T02).
+ *
+ * The MAC is HMAC-SHA256 truncated to 128 bits, so the key must not be the weak
+ * link. 32 bytes is the SHA-256 block-independent minimum used across the
+ * project: it matches the digest size, survives a base64/hex encoding being
+ * pasted in by mistake, and is what `openssl rand -base64 32` produces.
+ *
+ * The check measures UTF-8 *bytes*, not JavaScript characters: a 16-character
+ * string of multi-byte code points is still far below 256 bits of entropy, and
+ * `secret.length` would silently accept it.
+ */
+export const MIN_PUBLIC_ID_SECRET_BYTES = 32;
+
+/**
+ * Validate `PUBLIC_ID_SECRET` by byte length and reject the example/placeholder
+ * values so a copied `.env.example` cannot reach production.
+ *
+ * The secret itself is never included in the error message, the logs, or any
+ * thrown value: only the measured length is reported.
+ */
+function validatePublicIdSecret(value: string): string {
+  const bytes = Buffer.byteLength(value, 'utf8');
+  if (bytes === 0) {
+    throw new ConfigError('PUBLIC_ID_SECRET is required');
+  }
+  if (bytes < MIN_PUBLIC_ID_SECRET_BYTES) {
+    throw new ConfigError(
+      `PUBLIC_ID_SECRET must be at least ${MIN_PUBLIC_ID_SECRET_BYTES} bytes of secret material (got ${bytes}); generate one with \`openssl rand -base64 32\``,
+    );
+  }
+  // Values shipped in the example file are placeholders, not secrets.
+  const normalised = value.trim().toUpperCase();
+  if (normalised.startsWith('REPLACE_WITH') || normalised.startsWith('CHANGE_ME')) {
+    throw new ConfigError(
+      'PUBLIC_ID_SECRET still contains the example placeholder; generate a real secret with `openssl rand -base64 32`',
+    );
+  }
+  return value;
+}
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z
@@ -119,6 +160,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   }
 
   const databaseUrl = validateDatabaseUrl(raw.DATABASE_URL);
+  const publicIdSecret = validatePublicIdSecret(raw.PUBLIC_ID_SECRET);
   const devAuthBypass = parseBoolean(raw.DEV_AUTH_BYPASS, 'DEV_AUTH_BYPASS');
 
   // The bypass is development-only by construction. Refusing to start is safer
@@ -145,7 +187,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   return {
     nodeEnv: raw.NODE_ENV,
     databaseUrl,
-    publicIdSecret: raw.PUBLIC_ID_SECRET,
+    publicIdSecret,
     apiPort: raw.API_PORT,
     databasePoolMax: raw.DATABASE_POOL_MAX,
     devAuthBypass,

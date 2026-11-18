@@ -1,4 +1,5 @@
 export * from './context/request-context';
+export * from './context/background-authority';
 export * from './context/authn';
 export * from './context/logger';
 export * from './db/tenant-database';

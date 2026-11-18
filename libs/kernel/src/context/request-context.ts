@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { ContextMissingError, isUlid, ulid } from '@ucs/shared';
+import type { BackgroundAuthority } from './background-authority';
 
 /**
  * Request context (K-03).
@@ -26,6 +27,15 @@ export interface RequestContext {
   readonly request_time_server: Date;
   readonly request_id: string;
   readonly trace_id: string | null;
+  /**
+   * ISSUE-003: explicit background tenant authority.
+   *
+   * `null` for every HTTP request — a web/flutter/api caller can never select a
+   * tenant, so it needs no capability. Only a background principal that was
+   * granted one at construction gets a non-null value, and `withTenantTx` is the
+   * only consumer. `client: 'worker'` on its own grants nothing.
+   */
+  readonly authority: BackgroundAuthority | null;
 }
 
 /** Mutable per-request state that is not part of the identity payload. */
@@ -55,6 +65,13 @@ export interface BuildContextInput {
   client?: ClientKind;
   idempotencyKey?: string | null;
   traceId?: string | null;
+  /**
+   * ISSUE-003: only a background principal passes this, and only with a value
+   * produced by `grantBackgroundAuthority`/`grantTestAuthority`. There is no
+   * way to construct one from a plain object, so nothing reachable from an HTTP
+   * handler can supply it.
+   */
+  authority?: BackgroundAuthority | null;
   /** Injectable clock (fake timers in tests). Defaults to the server clock. */
   now?: () => Date;
 }
@@ -75,6 +92,9 @@ export function buildContext(input: BuildContextInput = {}): RequestContext {
     request_time_server: now(),
     request_id: ulid(),
     trace_id: input.traceId ?? null,
+    // ISSUE-003: a capability object, never a string label. Default null means
+    // "no background authority", which is what every HTTP request must carry.
+    authority: input.authority ?? null,
   });
 }
 

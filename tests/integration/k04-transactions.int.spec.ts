@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildContext,
   ContextStore,
+  grantTestAuthority,
   TenantDatabase,
   TIMEOUTS,
 } from '../../libs/kernel/src';
@@ -28,7 +29,16 @@ beforeAll(async () => {
   store = new ContextStore();
   database = new TenantDatabase(
     store,
-    { connectionString: urlFor('app_sample', db.name), max: 1 },
+    {
+      connectionString: urlFor('app_sample', db.name),
+      max: 1,
+      // ISSUE-003: background/tenant-selecting transactions require an explicit
+      // capability; a test context label grants nothing on its own.
+      backgroundAuthority: grantTestAuthority({
+        principal: 'test:k04-transactions',
+        source: 'tests/integration/k04-transactions.int.spec.ts',
+      }),
+    },
     { mode: 'test' },
   );
 }, 120_000);
@@ -124,7 +134,14 @@ describe('[K04-T04/T05] حارس P-05 (النداء الخارجي داخل مع
     const violations: string[] = [];
     const prodDb = new TenantDatabase(
       prodStore,
-      { connectionString: urlFor('app_sample', db.name), max: 1 },
+      {
+        connectionString: urlFor('app_sample', db.name),
+        max: 1,
+        backgroundAuthority: grantTestAuthority({
+          principal: 'test:k04-transactions-prod-mode',
+          source: 'tests/integration/k04-transactions.int.spec.ts',
+        }),
+      },
       { mode: 'production', onViolation: (op) => violations.push(op) },
     );
     try {
@@ -291,21 +308,87 @@ describe('[K04-T10] ISSUE-003 حارس تجاوز Tenant Context', () => {
     expect(value!.v).toBe(TENANT_A);
   });
 
-  it('lets an authorised background worker select its own tenant', async () => {
-    const value = await store.run(buildContext({ tenantId: TENANT_A, client: 'worker' }), () =>
-      database.withTenantTx({ tenantId: TENANT_B, profile: 'background' }, (tx) =>
-        tx.queryOne<{ v: string }>(`SELECT current_setting('app.tenant_id', true) AS v`),
-      ),
+  // ISSUE-003: a granted capability authorises the tenants it names.
+  it('lets a background principal act for a tenant inside its grant', async () => {
+    const authority = grantTestAuthority({
+      principal: 'test:k04-grant',
+      source: 'tests/integration/k04-transactions.int.spec.ts',
+      tenants: [TENANT_A, TENANT_B],
+    });
+    const value = await store.run(
+      buildContext({ tenantId: TENANT_A, client: 'worker', authority }),
+      () =>
+        database.withTenantTx({ tenantId: TENANT_B, profile: 'background' }, (tx) =>
+          tx.queryOne<{ v: string }>(`SELECT current_setting('app.tenant_id', true) AS v`),
+        ),
     );
     expect(value!.v).toBe(TENANT_B);
   });
 
-  it('rejects a background worker that does not name a tenant', async () => {
+  // The core regression: the label alone must grant nothing.
+  it('does NOT let a bare client:worker label select another tenant', async () => {
     await expect(
       store.run(buildContext({ tenantId: TENANT_A, client: 'worker' }), () =>
+        database.withTenantTx({ tenantId: TENANT_B, profile: 'background' }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'tenant_id' } });
+  });
+
+  it('rejects a forged authority object (plain object, not a capability)', async () => {
+    const forged = {
+      principal: 'worker:relay',
+      source: 'forged',
+      tenants: 'any',
+      operations: ['tenant-scoped', 'global'],
+      authorizesTenant: () => true,
+      authorizesGlobal: () => true,
+    } as unknown as ReturnType<typeof grantTestAuthority>;
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, client: 'worker', authority: forged }), () =>
+        database.withTenantTx({ tenantId: TENANT_B }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE' });
+  });
+
+  it('rejects a granted principal acting for a tenant outside its grant', async () => {
+    const authority = grantTestAuthority({
+      principal: 'test:k04-narrow',
+      source: 'tests/integration/k04-transactions.int.spec.ts',
+      tenants: [TENANT_A],
+      operations: ['tenant-scoped'],
+    });
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, client: 'worker', authority }), () =>
+        database.withTenantTx({ tenantId: TENANT_B, profile: 'background' }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_AUTHORITY_MISSING' });
+  });
+
+  it('rejects a background principal that does not name a tenant', async () => {
+    const authority = grantTestAuthority({
+      principal: 'test:k04-unnamed',
+      source: 'tests/integration/k04-transactions.int.spec.ts',
+    });
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, client: 'worker', authority }), () =>
         database.withTenantTx({}, async () => undefined),
       ),
     ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'tenant_id' } });
+  });
+
+  it('refuses the no-context path when the instance holds no authority', async () => {
+    const bare = new TenantDatabase(
+      new ContextStore(),
+      { connectionString: urlFor('app_sample', db.name), max: 1 },
+      { mode: 'test' },
+    );
+    try {
+      await expect(bare.withTenantTx({ tenantId: TENANT_A }, async () => undefined)).rejects.toMatchObject(
+        { code: 'TENANT_AUTHORITY_MISSING' },
+      );
+    } finally {
+      await bare.close();
+    }
   });
 
   it('allows the no-context worker path to select a tenant explicitly', async () => {

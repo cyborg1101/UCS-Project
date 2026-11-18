@@ -6,10 +6,21 @@ import { AuditChainService } from './audit-chain.service';
 import { ConsumerRegistryService } from './consumer-registry.service';
 import { RelayLoopService } from './relay-loop.service';
 import { TimerLoopService } from './timer-loop.service';
+import { verifyRuntimeRoles } from './role-preflight';
+import type { WorkerDatabaseVariable } from '../config';
 
 /**
  * Single start/stop owner for every background loop. Nest's application
  * lifecycle invokes these hooks exactly once, so there is one shutdown path.
+ *
+ * Startup order is deliberate and observable:
+ *   1. the role preflight asks the server who each connection actually is, and
+ *      aborts startup on a mismatch (SAD §10.4 role separation);
+ *   2. the consumers start;
+ *   3. the timer loop runs one tick synchronously *before* the relay loop
+ *      starts, so a `kernel.job_due` row can never be published after the relay
+ *      already scanned. `PeriodicLoop` is fire-and-forget, so this ordering is
+ *      enforced here rather than assumed from the call order.
  */
 @Injectable()
 export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -36,7 +47,7 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
     this.#timer = timer;
   }
 
-  onApplicationBootstrap(): void {
+  async onApplicationBootstrap(): Promise<void> {
     this.#logger.info(
       {
         relaySchemas: this.#config.value.relaySchemas,
@@ -48,10 +59,35 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
       'worker starting',
     );
 
+    // Fail closed before a single background query runs under a role whose
+    // attributes contradict its documented purpose.
+    const verified = await verifyRuntimeRoles(
+      (variable: WorkerDatabaseVariable) => {
+        switch (variable) {
+          case 'DATABASE_URL_RELAY':
+            return this.#config.value.databaseUrlRelay;
+          case 'DATABASE_URL_SAMPLE':
+            return this.#config.value.databaseUrlSample;
+          case 'DATABASE_URL_AUDIT_CHAINER':
+            return this.#config.value.databaseUrlAuditChainer;
+          case 'DATABASE_URL_KERNEL':
+            return this.#config.value.databaseUrlKernel;
+        }
+      },
+      ['DATABASE_URL_RELAY', 'DATABASE_URL_SAMPLE', 'DATABASE_URL_AUDIT_CHAINER', 'DATABASE_URL_KERNEL'],
+    );
+    this.#logger.info(
+      { roles: verified.map((r) => `${r.variable}=${r.role}`) },
+      'worker role preflight passed',
+    );
+
     this.#consumers.start();
     this.#auditChain.start();
-    // Publish due jobs before the first relay tick so a fresh kernel outbox row
-    // can be drained in the same cycle window.
+
+    // Publish due jobs before the relay's first scan. `PeriodicLoop.start()`
+    // schedules the first tick asynchronously, so the ordering is enforced by
+    // running the timer's first pass and only then starting the relay.
+    await this.#timer.runFirstTick();
     this.#timer.start();
     this.#relay.start();
 

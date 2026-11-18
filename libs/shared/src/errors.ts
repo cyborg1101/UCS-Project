@@ -90,6 +90,20 @@ export class TenantOverrideViolation extends AppError {
   }
 }
 
+/**
+ * ISSUE-003 — a tenant transaction was requested without a background
+ * authority capability, or with one that does not cover the requested tenant.
+ *
+ * This is the fail-closed replacement for the old `ctx.client === 'worker'`
+ * check: a string label no longer grants cross-tenant access, so a forged or
+ * missing capability stops the work before a connection is borrowed.
+ */
+export class TenantAuthorityMissing extends AppError {
+  constructor(details: { principal?: string; tenantId?: string | null; reason?: string } = {}) {
+    super('TENANT_AUTHORITY_MISSING', 'errors.tenant_authority_missing', 403, details);
+  }
+}
+
 /** K08-T03 — event does not match its registered JSON Schema. */
 export class EventContractViolation extends AppError {
   constructor(details: ErrorDetails = {}) {
