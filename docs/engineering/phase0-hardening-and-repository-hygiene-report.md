@@ -245,6 +245,65 @@ One test in this set was initially wrong, not the code: `K09-T19` published `agg
 for a brand-new aggregate, which is correctly **parked as a forward gap** (E-09). The test was
 corrected to publish seq 1; the E-09 behaviour was left untouched.
 
+## 3.4 Item 3.7 — Timer recurrence semantics — ADR + DETERMINISTIC TESTS
+
+The specification's instruction for this item is conditional: *if the semantics are
+unspecified, write a focused ADR with options and a recommended default, and preserve existing
+behaviour until an owner decision is recorded; add deterministic tests for overdue recurring
+timers, retry/failure, duplicate claims and concurrent workers; verify whether startup ordering
+really guarantees timer publication before the first relay tick, and do not claim an ordering
+guarantee that does not exist.*
+
+**Was the semantics specified?** No. `docs/Implementation Plan/*.md` and
+`docs/issues/phase0/issues.md` contain no approved recurrence decision. The only normative
+statement is the code itself. So the ADR branch applies, and **no behaviour was changed**.
+
+**The behaviour, verified rather than inferred.** A one-hour recurring job, 2h30m overdue,
+published three times through the real `app_kernel` role: `PUB1=1` → still overdue,
+`PUB2=1` → still overdue, `PUB3=1` → now in the future, `PUB4=0`. Total three
+`kernel.job_due` events. This is **replay-all / burst replay** — every missed occurrence is
+published in consecutive passes — because the advance is
+`due_at = r.due_at + r.recurrence_interval`, not a jump to the next future occurrence.
+
+> Correction on the record: an earlier probe appeared to show the row being deleted and looked
+> like a defect. The probe was wrong, not the code: it passed `NULL` in the `p_recurrence`
+> position and `'1 hour'` in the `p_unique_key` position, so the job was correctly created as
+> one-shot and correctly deleted on publication. `kernel.schedule_job` takes
+> `(module, job_type, due_at, payload, recurrence, unique_key)` in that order. The earlier
+> "defect" claim was retracted before any code was touched.
+
+**ADR** — `docs/engineering/adr-0001-timer-recurrence-semantics.md` (Arabic, status
+*proposed — awaiting owner decision*). It states the verified behaviour, explains why the
+distinction matters operationally (a per-minute job stalled for an hour produces 60 events that
+all execute within minutes, doubling outbound notifications or tripping third-party rate
+limits), and lays out four options with costs: **A** keep replay-all; **B** coalesce to the next
+future occurrence via
+`greatest(1, ceil(extract(epoch from (now() - r.due_at)) / extract(epoch from r.recurrence_interval))::int)`;
+**C** a per-job `recurrence_policy` column defaulting to `replay`; **D** a bounded catch-up cap.
+Recommendation: **C as the target, A binding now**. Option C keeps today's behaviour as the
+default while letting each job type carry the semantics it actually needs, which is why it is
+the least disruptive path to changing anything later.
+
+**Deterministic tests added — 8, all observed passing:**
+
+| Test | What it pins |
+|---|---|
+| `K12-T06` | 2h30m-overdue hourly job → exactly 3 events in 3 passes; `due_at` advances one interval per pass (overdue → overdue → not overdue); a 4th pass publishes 0; `aggregate_seq` = `1,2,3` with no gaps; every event carries the same tenant and `jobType` |
+| `K12-T07` | duplicate claim **inside one transaction**: second `publish_due_jobs` returns `0`; exactly one event remains at `aggregate_seq = 1`; the guard is the advanced row state, not an in-memory flag |
+| `K12-T08` | two concurrent `app_kernel` transactions over 12 due recurring jobs: published total is exactly 12, each job has exactly one event at seq `1` and advanced one interval — `FOR UPDATE SKIP LOCKED` holds on the `UPDATE` (not `DELETE`) path that recurring jobs use |
+| `startup-order.spec.ts` (5, unit) | `runFirstTick()` fully settles **before** `relay.start()` (index comparison, with the tick stub deliberately async so an un-awaited implementation fails); role preflight precedes every loop and resolves all four URLs to their matching roles; the periodic timer loop starts only after the awaited pass; shutdown stops relay → timer and consumers before relay; `health()` surfaces the registry snapshot |
+
+**Startup-ordering claim — verified, and it was not previously true.** The earlier runtime
+started the timer loop and the relay with only call order as evidence. `PeriodicLoop.start()`
+fires its first tick fire-and-forget, so the relay could scan before the timer's first pass had
+committed. The runtime now awaits `TimerLoopService.runFirstTick()` before `relay.start()`. The
+new spec asserts the ordering by index rather than trusting the comment, so the guarantee is a
+tested property of `WorkerRuntimeService` instead of a claim about it.
+
+**Unchanged:** `publish_due_jobs`, `due_at` arithmetic, `schedule_job`, every interval value,
+and the whole timer/relay contract. The recurring-job semantics still require an owner decision;
+nothing was silently switched.
+
 
 
 The following items from the task specification were **not** started or completed. They are
@@ -253,7 +312,7 @@ The following items from the task specification were **not** started or complete
 | Item | Status |
 |---|---|
 | ~~3.6 Consumer interruptible backoff / fatal-error health~~ | **DONE — see §3.3** |
-| 3.7 Timer recurrence semantics ADR (replay-all vs coalesce) | **PARTIAL** — startup-ordering guarantee was made real (`TimerLoopService.runFirstTick()` is awaited before the relay starts, replacing a comment that promised an ordering the code did not enforce). Recurrence semantic is still `due_at + interval` (replay-all burst) and **needs an owner ADR**. |
+| ~~3.7 Timer recurrence semantics ADR + deterministic tests~~ | **DONE — see §3.4** (semantics preserved; owner decision still open by design) |
 | 3.8 HTTP idempotency integration test | **NOT RUN** — no production write route exists; the interceptor/adapter have unit tests only |
 | 3.9 K-11 contracts / traceability vs acceptance criteria | **NOT RUN** |
 | 3.10 CI read-through | Inspected only; no changes made |
