@@ -23,8 +23,11 @@ import {
 } from '../../tools/db/test-db';
 import {
   Consumer,
+  ConsumerConnectionError,
+  ConsumerContractError,
   MAX_ATTEMPTS,
   backoffDelayMs,
+  classifyFailure,
   type ConsumedEvent,
 } from '../../libs/platform/messaging/src/consumer';
 
@@ -127,7 +130,11 @@ async function publish(events: Array<Record<string, unknown>>): Promise<void> {
 function makeConsumer(
   name: string,
   seen: ConsumedEvent[],
-  opts: { maxAttempts?: number; failOn?: (e: ConsumedEvent) => boolean } = {},
+  opts: {
+    maxAttempts?: number;
+    failOn?: (e: ConsumedEvent) => boolean;
+    errorFor?: (e: ConsumedEvent) => Error | undefined;
+  } = {},
 ): Consumer {
   const consumer = new Consumer(
     {
@@ -139,6 +146,8 @@ function makeConsumer(
       ...(opts.maxAttempts === undefined ? {} : { maxAttempts: opts.maxAttempts }),
     },
     async (event, tx) => {
+      const classified = opts.errorFor?.(event);
+      if (classified) throw classified;
       if (opts.failOn?.(event)) throw new Error('poison event');
       seen.push(event);
       await tx.execute(
@@ -440,6 +449,91 @@ describe('[K09-T08] Backoff أسّي مع Jitter', () => {
     expect(backoffDelayMs(50, () => 1)).toBeLessThanOrEqual(300_000);
     expect(backoffDelayMs(MAX_ATTEMPTS, () => 0.5)).toBeLessThanOrEqual(300_000);
   });
+
+  it('schedules the retry cycle with the growing backoff and resets on success', () => {
+    const consumer = new Consumer(
+      {
+        connectionString: urlFor('app_sample', db.name),
+        name: 'k09-t08-delay',
+        schema: 'sample',
+        subscriptions: ['sample.item_created'],
+        pollIntervalMs: 250,
+      },
+      async () => undefined,
+    );
+    consumers.push(consumer);
+
+    // A healthy cycle keeps the normal cadence.
+    expect(consumer.nextPollDelayMs(0, () => 0.5)).toBe(250);
+
+    // Consecutive failed cycles grow 1s, 2s, 4s, 8s …
+    expect(consumer.nextPollDelayMs(1, () => 0.5)).toBe(1000);
+    expect(consumer.nextPollDelayMs(2, () => 0.5)).toBe(2000);
+    expect(consumer.nextPollDelayMs(3, () => 0.5)).toBe(4000);
+    expect(consumer.nextPollDelayMs(4, () => 0.5)).toBe(8000);
+
+    // Cap still applies to the effective (post-jitter) delay.
+    expect(consumer.nextPollDelayMs(50, () => 1)).toBeLessThanOrEqual(300_000);
+
+    // Jitter remains inside ±30% of the base for the effective delay too.
+    for (const random of [0, 0.25, 0.75, 1]) {
+      const v = consumer.nextPollDelayMs(4, () => random);
+      expect(v).toBeGreaterThanOrEqual(8000 * 0.7);
+      expect(v).toBeLessThanOrEqual(8000 * 1.3);
+    }
+  });
+});
+
+describe('[K09-T08b] تصنيف الأخطاء يحدد ما إذا كان الحدث يُعاد', () => {
+  it('distinguishes connection, contract, permanent and temporary failures', () => {
+    expect(classifyFailure(new ConsumerConnectionError('gone'))).toBe('connection');
+    expect(classifyFailure(Object.assign(new Error('boom'), { code: '08006' }))).toBe('connection');
+    expect(classifyFailure(Object.assign(new Error('reset'), { code: 'ECONNRESET' }))).toBe(
+      'connection',
+    );
+
+    expect(classifyFailure(new ConsumerContractError('bad payload'))).toBe('contract');
+    expect(classifyFailure(Object.assign(new Error('invalid input'), { code: '22P02' }))).toBe(
+      'contract',
+    );
+
+    expect(classifyFailure(Object.assign(new Error('undefined function'), { code: '42P01' }))).toBe(
+      'permanent',
+    );
+
+    // Unknown/poison handler failures keep the existing retry-until-DLQ path.
+    expect(classifyFailure(new Error('poison event'))).toBe('temporary');
+  });
+});
+
+describe('[K09-T08c] الخطأ غير القابل لإعادة المحاولة يذهب إلى DLQ فوراً', () => {
+  it('dead-letters a contract violation on the first attempt instead of retrying', async () => {
+    const name = 'k09-t08c';
+    const seen: ConsumedEvent[] = [];
+    const consumer = makeConsumer(name, seen, {
+      maxAttempts: 5,
+      errorFor: () => new ConsumerContractError('payload does not match v1 contract'),
+    });
+    await consumer.subscribe();
+
+    await publish([{ tenant_id: TENANT_A, aggregate_id: randomUUID(), aggregate_seq: 1 }]);
+    const outcome = await consumer.pollOnce();
+
+    expect(outcome.kind).toBe('processed');
+    if (outcome.kind === 'processed') {
+      expect(outcome.retried).toBe(0);
+      expect(outcome.deadLettered).toBe(1);
+    }
+
+    const dlq = await deadLetters(name);
+    expect(dlq).toHaveLength(1);
+    expect(dlq[0]!.attempts).toBe(1);
+
+    // The cursor moved past the poison event, so there is nothing left to retry.
+    const next = await consumer.pollOnce();
+    expect(next.kind).toBe('idle');
+    expect(seen).toHaveLength(0);
+  });
 });
 
 describe('[K09-T09] E-11: حدث سام → dead_letter، وحده يُوقَف، ثم replay', () => {
@@ -584,4 +678,63 @@ describe('[K09-T12] المستهلك يكتب بنتيجة سياق الحدث �
     }
     expect(found.sort()).toEqual([TENANT_A, TENANT_B].sort());
   });
+});
+
+/** Wait until the consumer has a backend pid different from the killed one. */
+async function waitForNewConsumerPid(name: string, previousPid: number): Promise<number> {
+  for (let i = 0; i < 60; i += 1) {
+    const rows = await adminQuery<{ pid: number }>(
+      `SELECT pid FROM pg_stat_activity WHERE datname = $1 AND application_name = $2`,
+      [db.name, `ums-consumer-${name}`],
+    );
+    const fresh = rows.map((r) => r.pid).find((pid) => pid !== previousPid);
+    if (fresh !== undefined) return fresh;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('consumer did not reconnect with a new backend');
+}
+
+describe('[K09-T13] E-10: فقدان الاتصال يُستعاد دون فقدان أو تكرار', () => {
+  it('reconnects after pg_terminate_backend and continues from the cursor', async () => {
+    const name = 'k09-t13';
+    const seen: ConsumedEvent[] = [];
+    const consumer = makeConsumer(name, seen);
+    await consumer.subscribe();
+
+    const aggregate = randomUUID();
+    // Publish before the connection dies: the event must survive the outage.
+    await publish([{ tenant_id: TENANT_A, aggregate_id: aggregate, aggregate_seq: 1 }]);
+
+    const before = await adminQuery<{ pid: number }>(
+      `SELECT pid FROM pg_stat_activity WHERE datname = $1 AND application_name = $2`,
+      [db.name, `ums-consumer-${name}`],
+    );
+    expect(before).toHaveLength(1);
+    const oldPid = before[0]!.pid;
+
+    const killed = await adminQuery<{ terminated: boolean }>(
+      `SELECT pg_terminate_backend($1) AS terminated`,
+      [oldPid],
+    );
+    expect(killed[0]!.terminated).toBe(true);
+
+    // subscribe()/pollOnce() detect the dead backend, create a new Client and
+    // re-register idempotently. A new backend pid proves the reconnect happened.
+    await consumer.subscribe();
+    expect(consumer.connected).toBe(true);
+    const newPid = await waitForNewConsumerPid(name, oldPid);
+    expect(newPid).not.toBe(oldPid);
+
+    await consumer.pollOnce();
+    expect((await results(name)).map((r) => Number(r.seq))).toEqual([1]);
+    expect(seen).toHaveLength(1);
+
+    // A later event continues normally; replaying is still a no-op.
+    await publish([{ tenant_id: TENANT_A, aggregate_id: randomUUID(), aggregate_seq: 1 }]);
+    await consumer.pollOnce();
+    await consumer.pollOnce();
+
+    expect(await results(name)).toHaveLength(2);
+    expect(seen).toHaveLength(2);
+  }, 30_000);
 });

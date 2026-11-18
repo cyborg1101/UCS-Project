@@ -79,6 +79,17 @@ export class NestedTransaction extends AppError {
   }
 }
 
+/**
+ * ISSUE-003 — an interactive (HTTP) caller tried to choose a tenant, user or
+ * correlation id different from the one already authenticated for the request.
+ * Only a background/worker context may select its own tenant.
+ */
+export class TenantOverrideViolation extends AppError {
+  constructor(field: 'tenant_id' | 'user_id' | 'correlation_id') {
+    super('TENANT_OVERRIDE', 'errors.tenant_override', 403, { field });
+  }
+}
+
 /** K08-T03 — event does not match its registered JSON Schema. */
 export class EventContractViolation extends AppError {
   constructor(details: ErrorDetails = {}) {

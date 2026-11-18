@@ -77,7 +77,7 @@ export async function createTestDatabase(
   // re-applied here: PUBLIC keeps no CONNECT.
   await adminExec(`REVOKE ALL ON DATABASE "${name}" FROM PUBLIC`);
   await adminExec(
-    `GRANT CONNECT ON DATABASE "${name}" TO migrator, app_sample, app_relay, app_audit_chainer, reporting_reader`,
+    `GRANT CONNECT ON DATABASE "${name}" TO migrator, app_sample, app_kernel, app_relay, app_audit_chainer, reporting_reader`,
   );
   return {
     name,

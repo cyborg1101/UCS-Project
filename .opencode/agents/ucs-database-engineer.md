@@ -2,7 +2,7 @@
 description: Designs and implements UCS PostgreSQL schemas, Kysely queries, migrations, RLS, grants, indexes and DB tests.
 mode: subagent
 steps: 28
-permission: {"edit":"allow","bash":{"*":"ask","git status*":"allow","git diff*":"allow","git log*":"allow","rg *":"allow","ls *":"allow","npm run typecheck":"allow","npm run lint":"allow","npm run check*":"allow","npm run test*":"allow","npm test*":"allow","npm run db:migrate":"allow","npx vitest*":"allow","./node_modules/.bin/*":"allow","git reset*":"deny","git clean*":"deny","git push*":"deny","git commit*":"ask","rm -rf *":"deny","npm publish*":"deny","psql *DROP*":"deny","psql *TRUNCATE*":"deny"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
+permission: {"edit":"allow","bash":{"*":"allow","git reset*":"deny","git clean*":"deny","git push*":"deny","git commit*":"ask","git restore*":"ask","rm -rf *":"deny","rm *":"ask","sudo *":"ask","npm run db:reset*":"ask","npm run db:template*":"ask","dropdb *":"ask","psql *DROP*":"ask","psql *TRUNCATE*":"ask","npm publish*":"ask","docker compose down -v*":"ask"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","webfetch":"allow","websearch":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
 ---
 
 # Role: UCS Database Engineer

@@ -13,8 +13,10 @@ export interface WorkerConfig {
   databaseUrlRelay: string;
   databaseUrlSample: string;
   databaseUrlAuditChainer: string;
+  databaseUrlKernel: string;
   relayIntervalMs: number;
   auditChainIntervalMs: number;
+  kernelIntervalMs: number;
   relaySchemas: string[];
 }
 
@@ -57,9 +59,12 @@ const envSchema = z.object({
   DATABASE_URL_RELAY: postgresUrl('DATABASE_URL_RELAY'),
   DATABASE_URL_SAMPLE: postgresUrl('DATABASE_URL_SAMPLE'),
   DATABASE_URL_AUDIT_CHAINER: postgresUrl('DATABASE_URL_AUDIT_CHAINER'),
+  DATABASE_URL_KERNEL: postgresUrl('DATABASE_URL_KERNEL'),
   RELAY_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
   AUDIT_CHAIN_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
-  RELAY_SCHEMAS: z.string().default('sample'),
+  KERNEL_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
+  // The kernel outbox must be drained alongside every module's outbox.
+  RELAY_SCHEMAS: z.string().default('sample,kernel'),
 });
 
 function parseSchemas(raw: string): string[] {
@@ -99,8 +104,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
       databaseUrlRelay: parsed.data.DATABASE_URL_RELAY,
       databaseUrlSample: parsed.data.DATABASE_URL_SAMPLE,
       databaseUrlAuditChainer: parsed.data.DATABASE_URL_AUDIT_CHAINER,
+      databaseUrlKernel: parsed.data.DATABASE_URL_KERNEL,
       relayIntervalMs: parsed.data.RELAY_INTERVAL_MS,
       auditChainIntervalMs: parsed.data.AUDIT_CHAIN_INTERVAL_MS,
+      kernelIntervalMs: parsed.data.KERNEL_INTERVAL_MS,
       relaySchemas: parseSchemas(parsed.data.RELAY_SCHEMAS),
     };
   } catch (err) {

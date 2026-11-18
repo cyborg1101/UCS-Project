@@ -30,8 +30,6 @@ export const PHASE0_PLAN_PATH = 'docs/Implementation Plan/Phase0_Kernel_TDD_Plan
  * not a convenience to make the gate green.
  */
 export const EXCLUSIONS: Readonly<Record<string, string>> = {
-  'K-12':
-    'K-12 timers are explicitly recorded as "not started" in the repository status snapshot (README K-12 row). The accepted env-fix remediation scope does not include implementing the timer queue; the final remediation report records this as a pre-existing Phase 0 gap.',
   'K-13': 'Files-lite is deferred to Phase 2 (Phase0 plan §5, "ما يُؤجَّل عمداً").',
   'E-05': 'E-05 (Failover) is deferred to Phase 7 (Phase0 plan §5).',
   'E-10': 'E-10 (Valkey) is deferred to Phase 7 (Phase0 plan §5).',

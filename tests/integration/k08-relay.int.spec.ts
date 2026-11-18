@@ -23,8 +23,11 @@ import {
 } from '../../tools/db/test-db';
 import { Relay } from '../../libs/platform/messaging/src/relay';
 import { appendEvent } from '../../libs/platform/messaging/src/outbox';
-import { buildEnvelope, ContractRegistry } from '../../libs/platform/messaging/src/envelope';
+import { buildEnvelope, ContractRegistry, type EventEnvelope } from '../../libs/platform/messaging/src/envelope';
+import type { OutboxPersistenceAdapter } from '../../libs/platform/messaging/src/outbox-adapter';
+import { sampleOutboxAdapter } from '../../libs/modules/sample/src/sample.public';
 import { EventContractViolation } from '@ucs/shared';
+import type { Executor } from '@ucs/kernel';
 import { z } from 'zod';
 
 let db: { name: string; drop: () => Promise<void> };
@@ -43,9 +46,92 @@ async function expireLease(): Promise<void> {
   );
 }
 
+/**
+ * ISSUE-007 acceptance fixture: a second "module" with its own schema, storage
+ * and aggregate sequence. The platform never learns its name; only this adapter
+ * does. If appendEvent still hard-coded the sample schema, this would fail.
+ */
+class FixtureOutboxAdapter implements OutboxPersistenceAdapter {
+  async nextAggregateSeq(
+    tx: Executor,
+    request: { tenantId: string; aggregateId: string },
+  ): Promise<number> {
+    const rows = await tx.query<{ last_seq: string }>(
+      `INSERT INTO fixture.aggregate_sequence (aggregate_id, tenant_id, last_seq)
+       VALUES ($1, $2, 1)
+       ON CONFLICT (aggregate_id)
+       DO UPDATE SET last_seq = fixture.aggregate_sequence.last_seq + 1
+       RETURNING last_seq`,
+      [request.aggregateId, request.tenantId],
+    );
+    return Number(rows[0]!.last_seq);
+  }
+
+  async append(tx: Executor, envelope: EventEnvelope): Promise<void> {
+    await tx.execute(
+      `INSERT INTO fixture.outbox
+         (id, tenant_id, aggregate_type, aggregate_id, aggregate_seq, event_type,
+          event_version, payload, metadata, correlation_id, causation_id, occurred_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12)`,
+      [
+        envelope.event_id,
+        envelope.tenant_id,
+        envelope.aggregate_type,
+        envelope.aggregate_id,
+        envelope.aggregate_seq,
+        envelope.event_type,
+        envelope.event_version,
+        JSON.stringify(envelope.payload),
+        JSON.stringify(envelope.metadata),
+        envelope.correlation_id,
+        envelope.causation_id,
+        envelope.occurred_at,
+      ],
+    );
+  }
+}
+
 beforeAll(async () => {
   db = await createTestDatabase('ucs_k08');
   app = await connectAs('app_sample', db.name);
+
+  // The fixture module's physical storage, deliberately outside the sample
+  // schema so the acceptance test cannot pass by accident.
+  await queryInDatabase(db.name, `CREATE SCHEMA fixture`);
+  await queryInDatabase(
+    db.name,
+    `CREATE TABLE fixture.aggregate_sequence (
+       aggregate_id uuid PRIMARY KEY,
+       tenant_id    uuid NOT NULL,
+       last_seq     bigint NOT NULL DEFAULT 0
+     )`,
+  );
+  await queryInDatabase(
+    db.name,
+    `CREATE TABLE fixture.outbox (
+       id             uuid PRIMARY KEY,
+       tenant_id      uuid NOT NULL,
+       aggregate_type text NOT NULL,
+       aggregate_id   uuid NOT NULL,
+       aggregate_seq  bigint NOT NULL,
+       event_type     text NOT NULL,
+       event_version  int  NOT NULL DEFAULT 1,
+       payload        jsonb NOT NULL,
+       metadata       jsonb NOT NULL DEFAULT '{}'::jsonb,
+       correlation_id text,
+       causation_id   uuid,
+       occurred_at    timestamptz NOT NULL DEFAULT now(),
+       published_at   timestamptz,
+       CONSTRAINT fixture_outbox_aggregate_seq_unique UNIQUE (aggregate_id, aggregate_seq)
+     )`,
+  );
+  await queryInDatabase(db.name, `GRANT USAGE ON SCHEMA fixture TO app_sample`);
+  await queryInDatabase(
+    db.name,
+    `GRANT SELECT, INSERT, UPDATE, DELETE
+       ON fixture.aggregate_sequence, fixture.outbox TO app_sample`,
+  );
+
   relay = new Relay({
     connectionString: urlFor('app_relay', db.name),
     producers: [{ schema: 'sample', producer: 'sample' }],
@@ -90,6 +176,7 @@ async function appendVia(tenantId: string, opts: { eventType?: string; aggregate
       aggregateType: 'item',
       aggregateId,
       payload: { itemId: aggregateId, name: 'n', seq: 1 },
+      adapter: sampleOutboxAdapter,
     });
   });
   return { event, aggregateId };
@@ -111,6 +198,7 @@ describe('[K08-T01] الكتابة في Outbox مشتركة مع معاملة ا
           aggregateType: 'item',
           aggregateId: randomUUID(),
           payload: { itemId: randomUUID(), name: 'x', seq: 1 },
+          adapter: sampleOutboxAdapter,
         });
         throw new Error('business failure');
       }),
@@ -172,6 +260,7 @@ describe('[K08-T02] الـEnvelope يكتمل تلقائياً', () => {
         aggregateType: 'item',
         aggregateId: randomUUID(),
         payload: { itemId: randomUUID(), name: 'c', seq: 1 },
+        adapter: sampleOutboxAdapter,
       }),
     );
     expect(ev.correlation_id).toBe(correlationId);
@@ -189,6 +278,7 @@ describe('[K08-T03] حدث لا يطابق عقد JSON Schema يرفع EventCont
           aggregateType: 'item',
           aggregateId: randomUUID(),
           payload: {},
+          adapter: sampleOutboxAdapter,
         }),
       ),
     ).rejects.toThrow(EventContractViolation);
@@ -205,6 +295,7 @@ describe('[K08-T03] حدث لا يطابق عقد JSON Schema يرفع EventCont
           aggregateId: randomUUID(),
           // itemId must be a uuid; "nope" must be rejected.
           payload: { itemId: 'nope', name: 'x', seq: 1 },
+          adapter: sampleOutboxAdapter,
         }),
       ),
     ).rejects.toThrow(EventContractViolation);
@@ -221,6 +312,7 @@ describe('[K08-T03] حدث لا يطابق عقد JSON Schema يرفع EventCont
           aggregateType: 'item',
           aggregateId,
           payload: { itemId: 'nope', name: 'x', seq: 1 },
+          adapter: sampleOutboxAdapter,
         }),
       ),
     ).rejects.toThrow(EventContractViolation);
@@ -252,6 +344,7 @@ describe('[K08-T03] حدث لا يطابق عقد JSON Schema يرفع EventCont
         aggregateId: randomUUID(),
         payload: { n: 5 },
         registry,
+        adapter: sampleOutboxAdapter,
       }),
     );
     expect(ev.event_type).toBe('sample.custom_thing');
@@ -273,6 +366,7 @@ describe('[K08-T04] aggregate_seq متزايد بلا تكرار تحت التز
           aggregateType: 'item',
           aggregateId,
           payload: { itemId: aggregateId, name: 'c', seq: 1 },
+          adapter: sampleOutboxAdapter,
         }),
       );
 
@@ -286,6 +380,66 @@ describe('[K08-T04] aggregate_seq متزايد بلا تكرار تحت التز
       await c1.end().catch(() => undefined);
       await c2.end().catch(() => undefined);
     }
+  });
+});
+
+describe('[ISSUE-007] مسار Append مدفوع بـOutboxPersistenceAdapter', () => {
+  it('a second module supplies its own schema, storage and aggregate sequence', async () => {
+    const registry = new ContractRegistry().register({
+      type: 'fixture.thing_created',
+      version: 1,
+      payload: z.object({ thingId: z.string().uuid() }),
+    });
+    const adapter = new FixtureOutboxAdapter();
+    const aggregateId = randomUUID();
+
+    const append = () =>
+      inTenantTx(app, { tenantId: TENANT_A }, async () =>
+        appendEvent(executorFor(app), {
+          tenantId: TENANT_A,
+          producer: 'fixture',
+          eventType: 'fixture.thing_created',
+          aggregateType: 'thing',
+          aggregateId,
+          payload: { thingId: aggregateId },
+          registry,
+          adapter,
+        }),
+      );
+
+    const first = await append();
+    const second = await append();
+
+    expect(first.aggregate_seq).toBe(1);
+    expect(second.aggregate_seq).toBe(2);
+
+    const rows = await queryInDatabase<{ id: string; aggregate_seq: string }>(
+      db.name,
+      `SELECT id, aggregate_seq FROM fixture.outbox WHERE aggregate_id = $1 ORDER BY aggregate_seq`,
+      [aggregateId],
+    );
+    expect(rows.map((r) => Number(r.aggregate_seq))).toEqual([1, 2]);
+    expect(rows.map((r) => r.id)).toEqual([first.event_id, second.event_id]);
+  });
+
+  it('resolves the adapter registered by the sample module when none is passed', async () => {
+    // The module composition root performs this registration; the platform has
+    // no compile-time or runtime knowledge of the sample schema.
+    await import('../../libs/modules/sample/src/index');
+
+    const aggregateId = randomUUID();
+    const event = await inTenantTx(app, { tenantId: TENANT_A }, async () =>
+      appendEvent(executorFor(app), {
+        tenantId: TENANT_A,
+        producer: 'sample',
+        eventType: 'sample.item_created',
+        aggregateType: 'item',
+        aggregateId,
+        payload: { itemId: aggregateId, name: 'registered', seq: 1 },
+      }),
+    );
+    expect(event.producer).toBe('sample');
+    expect(event.aggregate_seq).toBe(1);
   });
 });
 

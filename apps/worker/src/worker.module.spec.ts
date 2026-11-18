@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditChainService } from './runtime/audit-chain.service';
 import { ConsumerRegistryService } from './runtime/consumer-registry.service';
 import { RelayLoopService } from './runtime/relay-loop.service';
+import { TimerLoopService } from './runtime/timer-loop.service';
 import { WorkerRuntimeService } from './runtime/worker-runtime.service';
 import { WORKER_LOGGER, WorkerConfigService } from './worker-config.service';
 
@@ -26,7 +27,12 @@ function expectDependency(target: object, index: number, param: unknown): void {
 
 describe('WorkerModule dependency resolution', () => {
   it('declares the config dependency explicitly for every loop', () => {
-    for (const service of [ConsumerRegistryService, RelayLoopService, AuditChainService]) {
+    for (const service of [
+      ConsumerRegistryService,
+      RelayLoopService,
+      AuditChainService,
+      TimerLoopService,
+    ]) {
       expectDependency(service, 0, WorkerConfigService);
       expectDependency(service, 1, WORKER_LOGGER);
     }
@@ -38,5 +44,6 @@ describe('WorkerModule dependency resolution', () => {
     expectDependency(WorkerRuntimeService, 2, RelayLoopService);
     expectDependency(WorkerRuntimeService, 3, AuditChainService);
     expectDependency(WorkerRuntimeService, 4, ConsumerRegistryService);
+    expectDependency(WorkerRuntimeService, 5, TimerLoopService);
   });
 });

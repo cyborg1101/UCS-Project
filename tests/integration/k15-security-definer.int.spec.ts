@@ -16,7 +16,13 @@ import {
 } from '../../tools/db/test-db';
 
 const PROJECT_SCHEMAS = ['sample', 'audit', 'messaging', 'platform', 'kernel'];
-const APP_ROLES = ['app_sample', 'app_relay', 'app_audit_chainer', 'reporting_reader'] as const;
+const APP_ROLES = [
+  'app_sample',
+  'app_kernel',
+  'app_relay',
+  'app_audit_chainer',
+  'reporting_reader',
+] as const;
 
 /** EXECUTE grants stated by db/migrations/0007_security_hardening.sql. */
 const EXPECTED_EXECUTE: Record<string, string[]> = {
@@ -29,6 +35,15 @@ const EXPECTED_EXECUTE: Record<string, string[]> = {
   'audit.forbid_mutation()': [],
   'audit.forbid_truncate()': [],
   'audit.verify_chain(uuid,bigint,bigint)': ['reporting_reader', 'app_audit_chainer'],
+  'kernel.cancel_job(uuid)': ['app_kernel', 'app_sample'],
+  'kernel.next_aggregate_seq(uuid,uuid)': [],
+  'kernel.outbox_ack(uuid[])': ['app_relay'],
+  'kernel.outbox_fetch(integer)': ['app_relay'],
+  'kernel.publish_due_jobs(integer,text)': ['app_kernel'],
+  'kernel.schedule_job(text,text,timestamp with time zone,jsonb,interval,text)': [
+    'app_kernel',
+    'app_sample',
+  ],
   'messaging.acquire_lease(text,integer)': ['app_relay'],
   'messaging.current_epoch()': [],
   'messaging.ensure_month_partition(timestamp with time zone)': [],
@@ -72,6 +87,7 @@ interface FunctionRow {
   rolbypassrls: boolean;
   public_exec: boolean;
   app_sample: boolean;
+  app_kernel: boolean;
   app_relay: boolean;
   app_audit_chainer: boolean;
   reporting_reader: boolean;
@@ -92,6 +108,7 @@ interface TablePrivilegeRow {
 let db: { name: string; drop: () => Promise<void> };
 let migrator: Client;
 let appSample: Client;
+let appKernel: Client;
 let appRelay: Client;
 let reporting: Client;
 const clients: Client[] = [];
@@ -100,9 +117,10 @@ beforeAll(async () => {
   db = await createTestDatabase('ucs_k15');
   migrator = await connectAs('migrator', db.name);
   appSample = await connectAs('app_sample', db.name);
+  appKernel = await connectAs('app_kernel', db.name);
   appRelay = await connectAs('app_relay', db.name);
   reporting = await connectAs('reporting_reader', db.name);
-  clients.push(migrator, appSample, appRelay, reporting);
+  clients.push(migrator, appSample, appKernel, appRelay, reporting);
 }, 120_000);
 
 afterAll(async () => {
@@ -129,6 +147,7 @@ describe('[K15] PUBLIC has no EXECUTE on project functions', () => {
               r.rolbypassrls,
               has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec,
               has_function_privilege('app_sample', p.oid, 'EXECUTE') AS app_sample,
+              has_function_privilege('app_kernel', p.oid, 'EXECUTE') AS app_kernel,
               has_function_privilege('app_relay', p.oid, 'EXECUTE') AS app_relay,
               has_function_privilege('app_audit_chainer', p.oid, 'EXECUTE') AS app_audit_chainer,
               has_function_privilege('reporting_reader', p.oid, 'EXECUTE') AS reporting_reader
@@ -145,8 +164,8 @@ describe('[K15] PUBLIC has no EXECUTE on project functions', () => {
   });
 });
 
-describe('[K15] explicit EXECUTE allowlist matches 0007', () => {
-  it('grants exactly the four application roles named by the migration', async () => {
+describe('[K15] explicit EXECUTE allowlist matches the migrations', () => {
+  it('grants exactly the application roles named by the migrations', async () => {
     const { rows } = await migrator.query<FunctionRow>(
       `SELECT p.oid::regprocedure::text AS signature,
               n.nspname AS schema_name,
@@ -158,6 +177,7 @@ describe('[K15] explicit EXECUTE allowlist matches 0007', () => {
               r.rolbypassrls,
               has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec,
               has_function_privilege('app_sample', p.oid, 'EXECUTE') AS app_sample,
+              has_function_privilege('app_kernel', p.oid, 'EXECUTE') AS app_kernel,
               has_function_privilege('app_relay', p.oid, 'EXECUTE') AS app_relay,
               has_function_privilege('app_audit_chainer', p.oid, 'EXECUTE') AS app_audit_chainer,
               has_function_privilege('reporting_reader', p.oid, 'EXECUTE') AS reporting_reader
@@ -252,6 +272,7 @@ describe('[K15] SECURITY DEFINER functions have safe owners and search_path', ()
               r.rolbypassrls,
               has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec,
               false AS app_sample,
+              false AS app_kernel,
               false AS app_relay,
               false AS app_audit_chainer,
               false AS reporting_reader
@@ -298,6 +319,10 @@ describe('[K15] actual unauthorized calls fail with SQLSTATE 42501', () => {
 
   it('app_relay cannot execute sample.consumer_offset', async () => {
     await expectDenied(appRelay, `SELECT sample.consumer_offset('k15-none')`);
+  });
+
+  it('app_kernel cannot execute sample.outbox_fetch', async () => {
+    await expectDenied(appKernel, `SELECT sample.outbox_fetch(1)`);
   });
 
   it('app_sample cannot execute audit.chain_pending', async () => {

@@ -1,6 +1,7 @@
 import { Pool, type PoolClient, type PoolConfig } from 'pg';
 import {
   NestedTransaction,
+  TenantOverrideViolation,
   TxBoundaryViolation,
 } from '@ucs/shared';
 import type { ContextStore } from '../context/request-context';
@@ -161,11 +162,43 @@ export class TenantDatabase {
 
     if (this.store.transactionDepth() > 0) throw new NestedTransaction();
 
-    const ctx = this.store.tryGet();
-    const tenantId = options.tenantId ?? ctx?.tenant_id ?? null;
-    const userId = options.userId ?? ctx?.user_id ?? null;
-    const correlationId = options.correlationId ?? ctx?.correlation_id ?? null;
-    const timeouts = TIMEOUTS[options.profile ?? 'interactive'];
+    const ctx = this.store.tryGet()!;
+
+    // ISSUE-003: an HTTP/API context is authoritative. A handler may pass the
+    // ids it already has (the production call sites do), but it may never pick
+    // a *different* tenant, user or correlation id — that would let a request
+    // cross the tenant boundary before RLS is even consulted.
+    //
+    // A background context (worker/test) has no authenticated request behind
+    // it, so it *is* allowed to select a tenant — but only by declaring it.
+    // An explicit `null` means "a deliberately tenant-less (global) scope"; an
+    // omitted value is ambiguous and rejected rather than inheriting an ambient
+    // tenant.
+    const trustedBackground = ctx.client === 'worker' || ctx.client === 'test';
+    if (trustedBackground) {
+      if (options.tenantId === undefined) {
+        throw new TenantOverrideViolation('tenant_id');
+      }
+    } else {
+      if (options.tenantId != null && options.tenantId !== ctx.tenant_id) {
+        throw new TenantOverrideViolation('tenant_id');
+      }
+      if (options.userId != null && options.userId !== ctx.user_id) {
+        throw new TenantOverrideViolation('user_id');
+      }
+      if (options.correlationId != null && options.correlationId !== ctx.correlation_id) {
+        throw new TenantOverrideViolation('correlation_id');
+      }
+    }
+
+    const tenantId = options.tenantId ?? ctx.tenant_id ?? null;
+    const userId = options.userId ?? ctx.user_id ?? null;
+    const correlationId = options.correlationId ?? ctx.correlation_id ?? null;
+    // An interactive context cannot buy itself background timeouts.
+    const effectiveProfile: TxProfile = trustedBackground
+      ? (options.profile ?? 'interactive')
+      : 'interactive';
+    const timeouts = TIMEOUTS[effectiveProfile];
 
     const client = await this.#pool.connect();
     this.store.enterTransaction();

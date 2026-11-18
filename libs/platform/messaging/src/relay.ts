@@ -1,5 +1,6 @@
 import { Pool, type PoolClient } from 'pg';
 import type { Logger } from '@ucs/shared';
+import { schemaIdentifierValidator } from './schema-identifier';
 
 /**
  * Relay (K-08).
@@ -58,6 +59,11 @@ export class Relay {
   #stopped = false;
 
   constructor(config: RelayConfig) {
+    // ISSUE-011: a schema name is interpolated into SQL, so it must be a safe,
+    // approved identifier. Reject before opening a pool or running any SQL.
+    for (const producer of config.producers) {
+      schemaIdentifierValidator.assertValid(producer.schema);
+    }
     this.#config = {
       batchSize: 100,
       pollIntervalMs: 500,

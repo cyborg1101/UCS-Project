@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import type { Logger } from '@ucs/shared';
 import { TIMEOUTS } from '@ucs/kernel';
+import { schemaIdentifierValidator } from './schema-identifier';
 
 /**
  * Consumer framework (K-09).
@@ -20,18 +21,19 @@ import { TIMEOUTS } from '@ucs/kernel';
  *  - E-11: a persistently failing event moves to dead_letter, parking only its
  *          aggregate; dlq_replay_aggregate() rewinds the cursor after the fix.
  *
- * ## Why one long-lived connection, not a pool
+ * ## Why one database session at a time, not a pool
  *
  * The E-08 lock is *session* scoped: it lives and dies with the backend that
  * took it. A pool hands a different borrower to each statement sequence, so the
  * lock would either be taken on a connection we then give away (releasing it
  * invisibly) or re-entered on a connection we already hold (the counter grows
- * and one unlock can never clear it). Owning exactly one connection for this
- * consumer's lifetime makes the lock's scope identical to the object's scope,
- * and removes the whole class of "released twice" / "released by someone else"
- * bugs by construction: nothing here ever releases a connection back to a pool,
- * because there is no pool. `close()` closes the socket, and PostgreSQL drops
- * every session-level lock with it.
+ * and one unlock can never clear it). Owning exactly one session at a time
+ * makes the lock's scope identical to the object's scope, and removes the whole
+ * class of "released twice" / "released by someone else" bugs by construction:
+ * nothing here ever releases a connection back to a pool, because there is no
+ * pool. A lost connection is replaced with a fresh session, which re-acquires
+ * the lock per batch. `close()` closes the socket, and PostgreSQL drops every
+ * session-level lock with it.
  *
  * Consumer state is cross-tenant by nature (a cursor spans every tenant's
  * events), and it must be read before an event — and therefore a tenant — is
@@ -91,7 +93,14 @@ export interface ConsumerTx {
 export type BatchOutcome =
   | { kind: 'idle' }
   | { kind: 'lost-lock' }
-  | { kind: 'processed'; handled: number; parked: number; deadLettered: number };
+  | {
+      kind: 'processed';
+      handled: number;
+      parked: number;
+      deadLettered: number;
+      /** Events whose handler failed and must be retried on a later poll. */
+      retried: number;
+    };
 
 interface LogRow {
   log_seq: string;
@@ -142,6 +151,103 @@ export function backoffDelayMs(attempt: number, random: () => number = Math.rand
 
 export const MAX_ATTEMPTS = 10;
 
+/**
+ * Failure classes used to decide whether an event is retried or moved to the
+ * dead-letter table. Only `temporary` and `connection` failures are retryable:
+ * a malformed payload (contract) or a broken handler query (permanent) will not
+ * change on a later attempt, so retrying it only delays operator visibility.
+ */
+export type FailureClass = 'temporary' | 'permanent' | 'contract' | 'connection';
+
+/** A handler rejects an event contract (bad payload/schema), so retrying is pointless. */
+export class ConsumerContractError extends Error {
+  readonly code = 'CONSUMER_CONTRACT_VIOLATION';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConsumerContractError';
+  }
+}
+
+/** The database connection is gone; the event itself is not at fault. */
+export class ConsumerConnectionError extends Error {
+  readonly code = 'CONSUMER_CONNECTION_LOST';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConsumerConnectionError';
+  }
+}
+
+/** SQLSTATE class 08 plus the common socket errors raised by `pg`. */
+const CONNECTION_SQLSTATES = new Set([
+  '08000',
+  '08001',
+  '08003',
+  '08004',
+  '08006',
+  '53300',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+const CONNECTION_SYSCALL_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+]);
+
+function errorCode(err: unknown): string | undefined {
+  const code = (err as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/** True when the failure means the backend connection is no longer usable. */
+export function isConnectionFailure(err: unknown): boolean {
+  if (err instanceof ConsumerConnectionError) return true;
+  const code = errorCode(err);
+  if (code) {
+    if (CONNECTION_SQLSTATES.has(code) || code.startsWith('08')) return true;
+    if (CONNECTION_SYSCALL_CODES.has(code)) return true;
+  }
+  const message = String((err as { message?: unknown } | null | undefined)?.message ?? '');
+  return /connection (?:terminated|closed|lost|error)|not queryable|server closed the connection|terminating connection/i.test(
+    message,
+  );
+}
+
+/**
+ * Classify a handler failure. Unknown errors are `temporary` so that the
+ * existing max-attempts/dead-letter path remains the safe default for poison
+ * events.
+ */
+export function classifyFailure(err: unknown): FailureClass {
+  if (isConnectionFailure(err)) return 'connection';
+
+  const code = errorCode(err);
+  const name = (err as { name?: unknown } | null | undefined)?.name;
+  // 22xxx = data exception: the payload/value itself is invalid, so it will
+  // never become valid on retry.
+  if (
+    err instanceof ConsumerContractError ||
+    code === 'CONSUMER_CONTRACT_VIOLATION' ||
+    name === 'ConsumerContractError' ||
+    name === 'ZodError' ||
+    (code !== undefined && /^22/.test(code))
+  ) {
+    return 'contract';
+  }
+
+  // 42xxx = undefined object or syntax, 28xxx = authorization, 3D/3F = missing
+  // schema/object. None of these become valid on retry either.
+  if (code && /^(?:28|42|3D|3F)/.test(code)) return 'permanent';
+
+  return 'temporary';
+}
+
 export interface ParkedAggregate {
   consumer: string;
   aggregateId: string;
@@ -152,7 +258,8 @@ export interface ParkedAggregate {
 }
 
 export class Consumer {
-  readonly #client: Client;
+  /** Replaced on every reconnect: a dead backend cannot be revived. */
+  #client: Client;
   readonly #config: Required<Omit<ConsumerConfig, 'connectionString' | 'logger'>> & {
     connectionString: string;
     logger?: Logger;
@@ -162,11 +269,23 @@ export class Consumer {
   #closed = false;
   #stopped = false;
   /** Truth of "this session currently holds the advisory lock" — never inferred
-   *  from which object we happened to be handed. */
+   *  from which object we happened to be handed. Reset whenever the connection
+   *  dies, because PostgreSQL drops the session lock with the backend. */
   #lockHeld = false;
   #polling = false;
+  /** Increments on every connection loss. An in-flight batch compares its
+   *  captured epoch before COMMIT so it cannot write through a dead session. */
+  #connectionEpoch = 0;
+  #batchEpoch: number | null = null;
+  /** Re-register subscriptions and the cursor after a reconnect (idempotent). */
+  #needsResubscribe = true;
+  /** Consecutive failed cycles, used by the exponential retry delay. */
+  #failureStreak = 0;
 
   constructor(config: ConsumerConfig, handler: ConsumerHandler) {
+    // ISSUE-011: the module schema is interpolated into SQL throughout this
+    // class, so validate it against the allowlist before constructing a client.
+    schemaIdentifierValidator.assertValid(config.schema);
     this.#config = {
       batchSize: 50,
       pollIntervalMs: 500,
@@ -175,17 +294,31 @@ export class Consumer {
       ...config,
     };
     this.#handler = handler;
-    this.#client = new Client({
-      connectionString: config.connectionString,
-      application_name: `ums-consumer-${config.name}`,
-    });
+    this.#client = this.#newClient();
+    this.#attachErrorHandler(this.#client);
+  }
+
+  /** True while the consumer believes it has a live backend connection. */
+  get connected(): boolean {
+    return this.#connected;
+  }
+
+  /**
+   * Effective sleep between poll cycles: normal cadence while healthy, and the
+   * exponential backoff (with jitter/cap) while consecutive cycles fail.
+   */
+  nextPollDelayMs(consecutiveFailures: number, random: () => number = Math.random): number {
+    return consecutiveFailures <= 0
+      ? this.#config.pollIntervalMs
+      : backoffDelayMs(consecutiveFailures, random);
   }
 
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
-    if (!this.#connected) return;
-    await this.#unlock();
+    if (this.#connected) await this.#unlock();
+    this.#connected = false;
+    this.#lockHeld = false;
     // end() closes the socket; PostgreSQL drops every session-level lock with
     // the backend, so there is nothing left to release and nothing that can be
     // released twice.
@@ -200,22 +333,7 @@ export class Consumer {
 
   /** Register this consumer's subscriptions (idempotent). */
   async subscribe(): Promise<void> {
-    await this.#ensureConnected();
-    for (const type of this.#config.subscriptions) {
-      await this.#client.query(`SELECT messaging.subscribe($1, $2)`, [
-        this.#config.name,
-        type,
-      ]);
-    }
-    const head = await this.#client.query<{ max_log_seq: string }>(
-      `SELECT messaging.max_log_seq()::text AS max_log_seq`,
-    );
-    // Subscribe at head: a consumer that starts today must not replay the whole
-    // history of its event types, which would re-apply months of state.
-    await this.#client.query(`SELECT ${this.#config.schema}.consumer_ensure($1, $2)`, [
-      this.#config.name,
-      Number(head.rows[0]?.max_log_seq ?? 0),
-    ]);
+    await this.#withConnectionRecovery(() => this.#registerSubscriptions());
   }
 
   /** One batch. Public so tests drive it deterministically. */
@@ -229,98 +347,19 @@ export class Consumer {
     }
     this.#polling = true;
     try {
-      await this.#ensureConnected();
-
-      // E-08: the lock spans the whole batch, not one statement.
-      if (!(await this.#tryLock())) return { kind: 'lost-lock' };
-
-      const headRes = await this.#client.query<{ max_log_seq: string }>(
-        `SELECT messaging.max_log_seq()::text AS max_log_seq`,
-      );
-      await this.#client.query(`SELECT ${this.#config.schema}.consumer_ensure($1, $2)`, [
-        this.#config.name,
-        Number(headRes.rows[0]?.max_log_seq ?? 0),
-      ]);
-
-      const offsetRes = await this.#client.query<{ consumer_offset: string }>(
-        `SELECT ${this.#config.schema}.consumer_offset($1) AS consumer_offset`,
-        [this.#config.name],
-      );
-      const offset = Number(offsetRes.rows[0]?.consumer_offset ?? 0);
-
-      const events = await this.#client.query<LogRow>(
-        `SELECT * FROM messaging.read_subscribed($1, $2, $3)`,
-        [this.#config.name, offset, this.#config.batchSize],
-      );
-      if ((events.rowCount ?? 0) === 0) return { kind: 'idle' };
-
-      let handled = 0;
-      let parked = 0;
-      let deadLettered = 0;
-      /**
-       * Earliest log_seq that must be attempted again (K09-T02 partial failure).
-       * Later events may legitimately be handled — a poison event holds back
-       * only its own aggregate — but the cursor must never move past the
-       * failure, because the cursor only moves forward and the retry would
-       * otherwise never happen.
-       */
-      let blockedAt: number | null = null;
-
-      for (const row of events.rows) {
-        const event = toEvent(row);
-
-        if (await this.#isParked(event)) {
-          parked += 1;
-          continue;
-        }
-
-        // An event that already exhausted its attempts is finished: it waits for
-        // an operator (dlq_replay_aggregate / dlq_skip). Re-running the handler
-        // on every rewind would just burn attempts and repeat side effects.
-        if (await this.#isDeadLettered(event)) {
-          await this.#advance(event.logSeq);
-          continue;
-        }
-
-        const state = await this.#aggregateState(event);
-        if (state.kind === 'gap') {
-          await this.#park(event, state.expected);
-          parked += 1;
-          // Everything after a gap must wait: advancing past it would apply a
-          // later state on top of a missing one.
-          break;
-        }
-        if (state.kind === 'duplicate') {
-          // K09-T06: a repeated or older sequence is already applied. Move the
-          // cursor past it, but never run the handler a second time.
-          await this.#advance(event.logSeq);
-          handled += 1;
-          continue;
-        }
-
-        const result = await this.#handleOne(event);
-        if (result === 'ok' || result === 'duplicate') {
-          handled += 1;
-        } else if (result === 'dead') {
-          deadLettered += 1;
-        } else if (blockedAt === null || event.logSeq < blockedAt) {
-          // Not exhausted yet: remember the position and keep draining, so one
-          // poison event cannot stall every other tenant's events.
-          blockedAt = event.logSeq;
-        }
+      try {
+        return await this.#pollBatch();
+      } catch (err) {
+        // The connection died mid-poll. PostgreSQL has already rolled back the
+        // open event transaction and dropped the session advisory lock; the DB
+        // inbox/cursor make replay safe. Reconnect once and re-run the batch so
+        // a transient outage does not require a process restart.
+        if (!isConnectionFailure(err)) throw err;
+        this.#markDisconnected();
+        this.#config.logger?.warn({ err }, 'consumer connection lost; reconnecting');
+        await this.#ensureConnected();
+        return await this.#pollBatch();
       }
-
-      if (blockedAt !== null) {
-        // Hand the failed position back to the next poll. Effects already
-        // applied in this batch stay applied; the inbox key makes their replay
-        // a no-op, so rewinding costs nothing.
-        await this.#client.query(`SELECT ${this.#config.schema}.consumer_rewind($1, $2)`, [
-          this.#config.name,
-          blockedAt - 1,
-        ]);
-      }
-
-      return { kind: 'processed', handled, parked, deadLettered };
     } finally {
       // The lock is per batch, so it is always given back here — on the very
       // session that took it.
@@ -330,14 +369,35 @@ export class Consumer {
   }
 
   async run(): Promise<void> {
-    await this.subscribe();
+    try {
+      await this.subscribe();
+    } catch (err) {
+      // A database that is still starting/restarting must not kill the loop:
+      // the next cycle reconnects and re-registers subscriptions idempotently.
+      // Any other failure (bad configuration, invalid contract) is fatal.
+      if (!isConnectionFailure(err)) throw err;
+      this.#markDisconnected();
+      this.#config.logger?.warn({ err }, 'consumer subscribe failed; will retry');
+    }
     while (!this.#stopped) {
       try {
-        await this.pollOnce();
+        const outcome = await this.pollOnce();
+        // Only a cycle that actually left an event for retry (or threw) feeds
+        // the backoff. Idle, lost-lock and fully-successful cycles reset it.
+        if (outcome.kind === 'processed' && outcome.retried > 0) {
+          this.#failureStreak += 1;
+        } else {
+          this.#failureStreak = 0;
+        }
       } catch (err) {
+        if (isConnectionFailure(err)) this.#markDisconnected();
+        this.#failureStreak += 1;
         this.#config.logger?.error({ err }, 'consumer batch failed');
       }
-      if (!this.#stopped) await new Promise((r) => setTimeout(r, this.#config.pollIntervalMs));
+      if (!this.#stopped) {
+        const delay = this.nextPollDelayMs(this.#failureStreak);
+        await new Promise((r) => setTimeout(r, delay));
+      }
     }
   }
 
@@ -348,30 +408,209 @@ export class Consumer {
   }
 
   async parkedAggregates(): Promise<ParkedAggregate[]> {
+    return this.#withConnectionRecovery(async () => {
+      const res = await this.#client.query<{
+        consumer: string;
+        aggregate_id: string;
+        aggregate_seq: string;
+        expected_seq: string;
+        parked_at: Date;
+        age_seconds: string;
+      }>(`SELECT * FROM ${this.#config.schema}.parked_for_consumer($1)`, [this.#config.name]);
+      return res.rows.map((r) => ({
+        consumer: r.consumer,
+        aggregateId: r.aggregate_id,
+        aggregateSeq: Number(r.aggregate_seq),
+        expectedSeq: Number(r.expected_seq),
+        parkedAt: r.parked_at,
+        ageSeconds: Number(r.age_seconds),
+      }));
+    });
+  }
+
+  async #pollBatch(): Promise<BatchOutcome> {
     await this.#ensureConnected();
-    const res = await this.#client.query<{
-      consumer: string;
-      aggregate_id: string;
-      aggregate_seq: string;
-      expected_seq: string;
-      parked_at: Date;
-      age_seconds: string;
-    }>(`SELECT * FROM ${this.#config.schema}.parked_for_consumer($1)`, [this.#config.name]);
-    return res.rows.map((r) => ({
-      consumer: r.consumer,
-      aggregateId: r.aggregate_id,
-      aggregateSeq: Number(r.aggregate_seq),
-      expectedSeq: Number(r.expected_seq),
-      parkedAt: r.parked_at,
-      ageSeconds: Number(r.age_seconds),
-    }));
+    // A reconnect gets a fresh session: re-register subscriptions and ensure
+    // the cursor row on that session before taking its advisory lock.
+    if (this.#needsResubscribe) await this.#registerSubscriptions();
+
+    // E-08: the lock spans the whole batch, not one statement.
+    if (!(await this.#tryLock())) return { kind: 'lost-lock' };
+    this.#batchEpoch = this.#connectionEpoch;
+
+    const headRes = await this.#client.query<{ max_log_seq: string }>(
+      `SELECT messaging.max_log_seq()::text AS max_log_seq`,
+    );
+    await this.#client.query(`SELECT ${this.#config.schema}.consumer_ensure($1, $2)`, [
+      this.#config.name,
+      Number(headRes.rows[0]?.max_log_seq ?? 0),
+    ]);
+
+    const offsetRes = await this.#client.query<{ consumer_offset: string }>(
+      `SELECT ${this.#config.schema}.consumer_offset($1) AS consumer_offset`,
+      [this.#config.name],
+    );
+    const offset = Number(offsetRes.rows[0]?.consumer_offset ?? 0);
+
+    const events = await this.#client.query<LogRow>(
+      `SELECT * FROM messaging.read_subscribed($1, $2, $3)`,
+      [this.#config.name, offset, this.#config.batchSize],
+    );
+    if ((events.rowCount ?? 0) === 0) return { kind: 'idle' };
+
+    let handled = 0;
+    let parked = 0;
+    let deadLettered = 0;
+    let retried = 0;
+    /**
+     * Earliest log_seq that must be attempted again (K09-T02 partial failure).
+     * Later events may legitimately be handled — a poison event holds back
+     * only its own aggregate — but the cursor must never move past the
+     * failure, because the cursor only moves forward and the retry would
+     * otherwise never happen.
+     */
+    let blockedAt: number | null = null;
+
+    for (const row of events.rows) {
+      const event = toEvent(row);
+
+      if (await this.#isParked(event)) {
+        parked += 1;
+        continue;
+      }
+
+      // An event that already exhausted its attempts is finished: it waits for
+      // an operator (dlq_replay_aggregate / dlq_skip). Re-running the handler
+      // on every rewind would just burn attempts and repeat side effects.
+      if (await this.#isDeadLettered(event)) {
+        await this.#advance(event.logSeq);
+        continue;
+      }
+
+      const state = await this.#aggregateState(event);
+      if (state.kind === 'gap') {
+        await this.#park(event, state.expected);
+        parked += 1;
+        // Everything after a gap must wait: advancing past it would apply a
+        // later state on top of a missing one.
+        break;
+      }
+      if (state.kind === 'duplicate') {
+        // K09-T06: a repeated or older sequence is already applied. Move the
+        // cursor past it, but never run the handler a second time.
+        await this.#advance(event.logSeq);
+        handled += 1;
+        continue;
+      }
+
+      const result = await this.#handleOne(event);
+      if (result === 'ok' || result === 'duplicate') {
+        handled += 1;
+      } else if (result === 'dead') {
+        deadLettered += 1;
+      } else {
+        retried += 1;
+        if (blockedAt === null || event.logSeq < blockedAt) {
+          // Not exhausted yet: remember the position and keep draining, so one
+          // poison event cannot stall every other tenant's events.
+          blockedAt = event.logSeq;
+        }
+      }
+    }
+
+    if (blockedAt !== null) {
+      // Hand the failed position back to the next poll. Effects already
+      // applied in this batch stay applied; the inbox key makes their replay
+      // a no-op, so rewinding costs nothing.
+      await this.#client.query(`SELECT ${this.#config.schema}.consumer_rewind($1, $2)`, [
+        this.#config.name,
+        blockedAt - 1,
+      ]);
+    }
+
+    return { kind: 'processed', handled, parked, deadLettered, retried };
+  }
+
+  #newClient(): Client {
+    return new Client({
+      connectionString: this.#config.connectionString,
+      application_name: `ums-consumer-${this.#config.name}`,
+    });
+  }
+
+  #attachErrorHandler(client: Client): void {
+    client.on('error', (err) => {
+      // Ignore late errors from a client we already replaced by a reconnect.
+      if (this.#client !== client) return;
+      this.#config.logger?.warn({ err }, 'consumer connection error');
+      this.#markDisconnected();
+    });
+  }
+
+  #markDisconnected(): void {
+    if (!this.#connected && !this.#lockHeld) return;
+    // The backend is gone, so PostgreSQL has already released the session lock.
+    // Never query it to "unlock" again; just stop believing we hold it.
+    this.#connected = false;
+    this.#lockHeld = false;
+    this.#connectionEpoch += 1;
+    this.#needsResubscribe = true;
   }
 
   async #ensureConnected(): Promise<void> {
     if (this.#closed) throw new Error('consumer is closed');
     if (this.#connected) return;
-    await this.#client.connect();
-    this.#connected = true;
+
+    // A dead backend cannot be revived: replace it with a fresh Client.
+    const previous = this.#client;
+    previous.removeAllListeners('error');
+    await previous.end().catch(() => undefined);
+
+    const client = this.#newClient();
+    this.#attachErrorHandler(client);
+    this.#client = client;
+    this.#lockHeld = false;
+    try {
+      await client.connect();
+      this.#connected = true;
+      this.#needsResubscribe = true;
+    } catch (err) {
+      this.#markDisconnected();
+      throw err;
+    }
+  }
+
+  async #registerSubscriptions(): Promise<void> {
+    await this.#ensureConnected();
+    for (const type of this.#config.subscriptions) {
+      await this.#client.query(`SELECT messaging.subscribe($1, $2)`, [
+        this.#config.name,
+        type,
+      ]);
+    }
+    const head = await this.#client.query<{ max_log_seq: string }>(
+      `SELECT messaging.max_log_seq()::text AS max_log_seq`,
+    );
+    // Subscribe at head on first use: a consumer that starts today must not
+    // replay the whole history of its event types. consumer_ensure is
+    // ON CONFLICT DO NOTHING, so a reconnect never rewinds an existing cursor.
+    await this.#client.query(`SELECT ${this.#config.schema}.consumer_ensure($1, $2)`, [
+      this.#config.name,
+      Number(head.rows[0]?.max_log_seq ?? 0),
+    ]);
+    this.#needsResubscribe = false;
+  }
+
+  async #withConnectionRecovery<T>(operation: () => Promise<T>): Promise<T> {
+    await this.#ensureConnected();
+    try {
+      return await operation();
+    } catch (err) {
+      if (!isConnectionFailure(err)) throw err;
+      this.#markDisconnected();
+      await this.#ensureConnected();
+      return await operation();
+    }
   }
 
   #lockKey(): string {
@@ -462,7 +701,19 @@ export class Consumer {
     );
   }
 
+  /**
+   * The batch captured the connection epoch it started on. If the backend died
+   * while the handler was running, do not COMMIT through it — PostgreSQL has
+   * rolled the transaction back, and a reconnect will replay from the cursor.
+   */
+  #assertConnectionLive(): void {
+    if (!this.#connected || this.#batchEpoch !== this.#connectionEpoch) {
+      throw new ConsumerConnectionError('consumer connection lost during batch');
+    }
+  }
+
   async #handleOne(event: ConsumedEvent): Promise<'ok' | 'duplicate' | 'dead' | 'retry'> {
+    this.#assertConnectionLive();
     const t = TIMEOUTS.background;
     // G4 / E-07: handler effects + inbox + cursor advance in a single tx.
     await this.#client.query('BEGIN');
@@ -482,6 +733,7 @@ export class Consumer {
       if (seen.rows[0]?.consumer_seen) {
         // Idempotent replay: advance the cursor, do not re-run the handler.
         await this.#advance(event.logSeq);
+        this.#assertConnectionLive();
         await this.#client.query('COMMIT');
         inTx = false;
         return 'duplicate';
@@ -529,20 +781,31 @@ export class Consumer {
         }
       }
 
+      this.#assertConnectionLive();
       await this.#client.query('COMMIT');
       inTx = false;
       return 'ok';
     } catch (err) {
       if (inTx) await this.#client.query('ROLLBACK').catch(() => undefined);
-      const exhausted = await this.#deadLetter(event, err as Error);
-      // Only an exhausted event may be skipped past; anything else must be
-      // retried at the same position.
+      // A connection failure says nothing about the event: reconnect and replay
+      // it instead of counting an attempt against it.
+      if (isConnectionFailure(err)) throw err;
+
+      const failure = classifyFailure(err);
+      const retryable = failure === 'temporary';
+      const exhausted = await this.#deadLetter(event, err as Error, !retryable);
+      // Only an exhausted (or immediately non-retryable) event may be skipped
+      // past; anything else must be retried at the same position.
       return exhausted ? 'dead' : 'retry';
     }
   }
 
-  /** E-11: after maxAttempts the event goes to dead_letter, holding back only its aggregate. */
-  async #deadLetter(event: ConsumedEvent, err: Error): Promise<boolean> {
+  /**
+   * E-11: after maxAttempts the event goes to dead_letter, holding back only
+   * its aggregate. A non-retryable (contract/permanent) failure is dead-lettered
+   * immediately so it does not burn attempts on a condition that cannot change.
+   */
+  async #deadLetter(event: ConsumedEvent, err: Error, force = false): Promise<boolean> {
     try {
       const res = await this.#client.query<{ consumer_dead_letter: number }>(
         `SELECT ${this.#config.schema}.consumer_dead_letter($1,$2,$3,$4,$5,$6::jsonb,$7,$8) AS consumer_dead_letter`,
@@ -558,7 +821,7 @@ export class Consumer {
         ],
       );
       const attempts = Number(res.rows[0]?.consumer_dead_letter ?? 0);
-      if (attempts >= this.#config.maxAttempts) {
+      if (force || attempts >= this.#config.maxAttempts) {
         // Only this aggregate is held back; advance past this event so the rest
         // of the log keeps flowing. Followers of the same aggregate then park on
         // their own forward gap, which is what makes the stall observable.
@@ -567,6 +830,7 @@ export class Consumer {
       }
       return false;
     } catch (e) {
+      if (isConnectionFailure(e)) throw e;
       this.#config.logger?.error({ err: e }, 'failed to dead-letter event');
       return false;
     }

@@ -8,7 +8,7 @@ module.exports = {
       from: { path: '^libs/modules/([^/]+)/' },
       to: {
         path: '^libs/modules/([^/]+)/',
-        pathNot: ['^libs/modules/$1/', '\\.public\\.ts$', '^libs/modules/[^/]+/src/index\\.ts$'],
+        pathNot: ['^libs/modules/$1/', '\\.public\\.ts$'],
       },
     },
     {

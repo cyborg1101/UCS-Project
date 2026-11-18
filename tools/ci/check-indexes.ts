@@ -28,6 +28,12 @@ export const INDEX_EXEMPTIONS: Array<{ schema: string; table: string; index: str
   // the leading column must be consumer. Tenant-filtered listing still has
   // parked_event_tenant_idx (tenant_id, parked_at).
   { schema: 'sample', table: 'parked_event', index: 'parked_event_agg_idx', reason: 'cross-tenant consumer lookup; tenant-leading index exists separately' },
+  // Kernel timers: the scheduler scans every tenant's due jobs before any
+  // tenant is known, so the scan index must lead with due_at. A second,
+  // tenant-leading index serves module-facing cancellation/listing.
+  { schema: 'kernel', table: 'job_schedule', index: 'job_schedule_due_idx', reason: 'cross-tenant scheduler scan; tenant-leading index exists separately' },
+  { schema: 'kernel', table: 'aggregate_sequence', index: 'aggregate_sequence_pkey', reason: 'PK on aggregate_id; row is already tenant-owned' },
+  { schema: 'kernel', table: 'outbox', index: 'outbox_aggregate_seq_unique', reason: 'per-aggregate ordering uniqueness' },
 ];
 
 function exempt(schema: string, table: string, index: string): boolean {
@@ -36,7 +42,7 @@ function exempt(schema: string, table: string, index: string): boolean {
 
 export async function findIndexViolations(
   client: Client,
-  schemas = ['sample'],
+  schemas = ['sample', 'kernel'],
 ): Promise<IndexFinding[]> {
   const { rows } = await client.query<{
     schema: string;
@@ -126,7 +132,7 @@ async function main(): Promise<void> {
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
-    const schemas = (process.env.MODULE_SCHEMAS ?? 'sample').split(',');
+    const schemas = (process.env.MODULE_SCHEMAS ?? 'sample,kernel').split(',');
     const findings = await findIndexViolations(client, schemas);
     if (findings.length > 0) {
       console.error('check:indexes FAILED');

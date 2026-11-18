@@ -9,11 +9,12 @@ import {
   TenantDatabase,
   TIMEOUTS,
 } from '../../libs/kernel/src';
-import { NestedTransaction, TxBoundaryViolation } from '@ucs/shared';
+import { NestedTransaction, TenantOverrideViolation, TxBoundaryViolation } from '@ucs/shared';
 import {
   connectAs,
   createTestDatabase,
   TENANT_A,
+  TENANT_B,
   urlFor,
 } from '../../tools/db/test-db';
 import type { Client } from 'pg';
@@ -225,5 +226,112 @@ describe('[K04-T09] توافق PgBouncer: لا SET على مستوى الجلس�
     } finally {
       await client.end();
     }
+  });
+});
+
+describe('[K04-T10] ISSUE-003 حارس تجاوز Tenant Context', () => {
+  const USER_A = '00000000-0000-7000-8000-0000000000a1';
+  const USER_B = '00000000-0000-7000-8000-0000000000b1';
+  const CORR_A = '01JGZ0000000000000000000AB';
+  const CORR_B = '01JGZ0000000000000000000CD';
+
+  it('rejects an interactive request that names a different tenant', async () => {
+    const run = store.run(buildContext({ tenantId: TENANT_A, client: 'api' }), () =>
+      database.withTenantTx({ tenantId: TENANT_B }, async () => undefined),
+    );
+    await expect(run).rejects.toBeInstanceOf(TenantOverrideViolation);
+    await expect(run).rejects.toMatchObject({
+      code: 'TENANT_OVERRIDE',
+      httpStatus: 403,
+      details: { field: 'tenant_id' },
+    });
+  });
+
+  it.each(['web', 'flutter'] as const)(
+    'rejects a %s request that names a different tenant',
+    async (client) => {
+      await expect(
+        store.run(buildContext({ tenantId: TENANT_A, client }), () =>
+          database.withTenantTx({ tenantId: TENANT_B }, async () => undefined),
+        ),
+      ).rejects.toBeInstanceOf(TenantOverrideViolation);
+    },
+  );
+
+  it('rejects an interactive request that impersonates another user', async () => {
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, userId: USER_A, client: 'api' }), () =>
+        database.withTenantTx({ userId: USER_B }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'user_id' } });
+  });
+
+  it('rejects an interactive request that spoofs the correlation id', async () => {
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, correlationId: CORR_A, client: 'api' }), () =>
+        database.withTenantTx({ correlationId: CORR_B }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'correlation_id' } });
+  });
+
+  it('rejects injecting a tenant when the interactive context has none', async () => {
+    await expect(
+      store.run(buildContext({ tenantId: null, client: 'api' }), () =>
+        database.withTenantTx({ tenantId: TENANT_A }, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'tenant_id' } });
+  });
+
+  it('does not let an interactive caller clear the context tenant with null', async () => {
+    const value = await store.run(buildContext({ tenantId: TENANT_A, client: 'api' }), () =>
+      database.withTenantTx({ tenantId: null }, (tx) =>
+        tx.queryOne<{ v: string }>(`SELECT current_setting('app.tenant_id', true) AS v`),
+      ),
+    );
+    expect(value!.v).toBe(TENANT_A);
+  });
+
+  it('lets an authorised background worker select its own tenant', async () => {
+    const value = await store.run(buildContext({ tenantId: TENANT_A, client: 'worker' }), () =>
+      database.withTenantTx({ tenantId: TENANT_B, profile: 'background' }, (tx) =>
+        tx.queryOne<{ v: string }>(`SELECT current_setting('app.tenant_id', true) AS v`),
+      ),
+    );
+    expect(value!.v).toBe(TENANT_B);
+  });
+
+  it('rejects a background worker that does not name a tenant', async () => {
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, client: 'worker' }), () =>
+        database.withTenantTx({}, async () => undefined),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_OVERRIDE', details: { field: 'tenant_id' } });
+  });
+
+  it('allows the no-context worker path to select a tenant explicitly', async () => {
+    const value = await database.withTenantTx({ tenantId: TENANT_B }, (tx) =>
+      tx.queryOne<{ v: string }>(`SELECT current_setting('app.tenant_id', true) AS v`),
+    );
+    expect(value!.v).toBe(TENANT_B);
+  });
+
+  it('rejects the override before borrowing a pooled connection', async () => {
+    const before = database.stats();
+    await expect(
+      store.run(buildContext({ tenantId: TENANT_A, client: 'api' }), () =>
+        database.withTenantTx({ tenantId: TENANT_B }, async () => undefined),
+      ),
+    ).rejects.toBeInstanceOf(TenantOverrideViolation);
+    const after = database.stats();
+    expect(after.total).toBe(before.total);
+    expect(after.waiting).toBe(0);
+  });
+
+  it('still forbids nested transactions (nesting wins over the override)', async () => {
+    await expect(
+      database.withTenantTx({ tenantId: TENANT_A }, async () => {
+        await database.withTenantTx({ tenantId: TENANT_B }, async () => undefined);
+      }),
+    ).rejects.toBeInstanceOf(NestedTransaction);
   });
 });

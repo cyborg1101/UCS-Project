@@ -15,3 +15,5 @@ export {
   type SampleItemView,
   type SampleRoute,
 } from './items';
+
+export { sampleOutboxAdapter } from './outbox-adapter';

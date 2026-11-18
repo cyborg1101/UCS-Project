@@ -1,6 +1,6 @@
 {
   "snapshotDate": "2026-11-17",
-  "description": "Phase 0 requirement-to-implementation-to-test traceability. K-12 timers and K-13 files are excluded with documented reasons in tools/ci/traceability/required-ids.ts.",
+  "description": "Phase 0 requirement-to-implementation-to-test traceability. K-13 files and the deferred Saga steps are excluded with documented reasons in tools/ci/traceability/required-ids.ts.",
   "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
   "entries": [
     {
@@ -273,6 +273,40 @@
       ]
     },
     {
+      "id": "K-12",
+      "requirement": "Kernel timers publish due jobs through the kernel Outbox exactly once (Saga steps deferred to Phase 2)",
+      "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
+      "implementation": [
+        "db/migrations/0008_kernel_timers.sql",
+        "db/migrations/cluster/0002_kernel_roles.sql",
+        "libs/kernel/src/timers/scheduler.ts",
+        "apps/worker/src/runtime/timer-loop.service.ts",
+        "apps/worker/src/config.ts"
+      ],
+      "tests": [
+        {
+          "file": "tests/integration/k12-timers.int.spec.ts",
+          "name": "[K12-T01] the schedule persists module, type, time, payload and unique key"
+        },
+        {
+          "file": "tests/integration/k12-timers.int.spec.ts",
+          "name": "[K12-T02] a due job is published as kernel.job_due through the kernel Outbox"
+        },
+        {
+          "file": "tests/integration/k12-timers.int.spec.ts",
+          "name": "[K12-T03] a due job is published once even with two workers"
+        },
+        {
+          "file": "tests/integration/k12-timers.int.spec.ts",
+          "name": "[K12-T04] a recurring job reschedules itself after publication"
+        },
+        {
+          "file": "tests/integration/k12-timers.int.spec.ts",
+          "name": "[K12-T05] cancelling a scheduled job before its time publishes nothing"
+        }
+      ]
+    },
+    {
       "id": "K-14",
       "requirement": "Module generator with project invariants",
       "source": "docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md",
@@ -314,7 +348,7 @@
         },
         {
           "file": "tests/integration/k15-security-definer.int.spec.ts",
-          "name": "grants exactly the four application roles named by the migration"
+          "name": "grants exactly the application roles named by the migrations"
         },
         {
           "file": "tests/integration/k15-security-definer.int.spec.ts",

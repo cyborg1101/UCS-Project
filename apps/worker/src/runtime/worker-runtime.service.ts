@@ -5,6 +5,7 @@ import { WORKER_LOGGER, WorkerConfigService } from '../worker-config.service';
 import { AuditChainService } from './audit-chain.service';
 import { ConsumerRegistryService } from './consumer-registry.service';
 import { RelayLoopService } from './relay-loop.service';
+import { TimerLoopService } from './timer-loop.service';
 
 /**
  * Single start/stop owner for every background loop. Nest's application
@@ -17,6 +18,7 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
   readonly #relay: RelayLoopService;
   readonly #auditChain: AuditChainService;
   readonly #consumers: ConsumerRegistryService;
+  readonly #timer: TimerLoopService;
 
   constructor(
     @Inject(WorkerConfigService) config: WorkerConfigService,
@@ -24,12 +26,14 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
     @Inject(RelayLoopService) relay: RelayLoopService,
     @Inject(AuditChainService) auditChain: AuditChainService,
     @Inject(ConsumerRegistryService) consumers: ConsumerRegistryService,
+    @Inject(TimerLoopService) timer: TimerLoopService,
   ) {
     this.#config = config;
     this.#logger = logger.child({ component: 'runtime' });
     this.#relay = relay;
     this.#auditChain = auditChain;
     this.#consumers = consumers;
+    this.#timer = timer;
   }
 
   onApplicationBootstrap(): void {
@@ -38,6 +42,7 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
         relaySchemas: this.#config.value.relaySchemas,
         relayIntervalMs: this.#config.value.relayIntervalMs,
         auditChainIntervalMs: this.#config.value.auditChainIntervalMs,
+        kernelIntervalMs: this.#config.value.kernelIntervalMs,
         consumers: this.#consumers.count,
       },
       'worker starting',
@@ -45,6 +50,9 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
 
     this.#consumers.start();
     this.#auditChain.start();
+    // Publish due jobs before the first relay tick so a fresh kernel outbox row
+    // can be drained in the same cycle window.
+    this.#timer.start();
     this.#relay.start();
 
     this.#logger.info({ consumers: this.#consumers.count }, 'worker started');
@@ -54,6 +62,7 @@ export class WorkerRuntimeService implements OnApplicationBootstrap, OnApplicati
     this.#logger.info({ signal }, 'worker stopping');
     await this.#safeStop('consumers', () => this.#consumers.stop());
     await this.#safeStop('relay', () => this.#relay.stop());
+    await this.#safeStop('timer', () => this.#timer.stop());
     await this.#safeStop('audit-chain', () => this.#auditChain.stop());
     this.#logger.info('worker stopped');
   }

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import {
   contextStore,
   IdempotencyService,
@@ -12,6 +13,7 @@ import { buildAuthnProvider } from './auth/dev-auth';
 import { AuthnGuard } from './auth/authn.guard';
 import type { ApiConfig } from './config';
 import { IdempotencyAdapter } from './idempotency/idempotency.adapter';
+import { IdempotencyInterceptor } from './idempotency/idempotency.interceptor';
 import { SampleController } from './sample/sample.controller';
 import {
   APP_CONFIG,
@@ -67,6 +69,8 @@ export class AppModule {
         },
         AuthnGuard,
         IdempotencyAdapter,
+        // Global pass-through that activates only for `@Idempotent()` handlers.
+        { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
       ],
       exports: [TENANT_DATABASE, IdempotencyAdapter],
     };

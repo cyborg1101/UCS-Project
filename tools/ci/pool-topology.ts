@@ -99,6 +99,19 @@ export const POOL_TOPOLOGY: readonly RoleTopology[] = [
     note: 'Sample module API pool: 1 client × 3 api replicas = 3, exactly the limit.',
   },
   {
+    role: 'app_kernel',
+    connectionLimit: 4,
+    canLogin: true,
+    hot: false,
+    documentedRatio: 1.75,
+    pools: [
+      { process: 'api', perProcessMax: 1 },
+      { process: 'jobs', perProcessMax: 1 },
+      { process: 'scheduler', perProcessMax: 1 },
+    ],
+    note: 'Kernel timers: api 1×3 + jobs 1×2 + scheduler 1×2 = 7 clients; SAD §10.4 ratio 1.75.',
+  },
+  {
     role: 'reporting_reader',
     connectionLimit: 4,
     canLogin: true,
@@ -145,6 +158,15 @@ export const POOL_TOPOLOGY: readonly RoleTopology[] = [
     documentedRatio: 0,
     pools: [],
     note: 'NOLOGIN schema owner; no client connections by construction.',
+  },
+  {
+    role: 'owner_kernel',
+    connectionLimit: -1,
+    canLogin: false,
+    hot: false,
+    documentedRatio: 0,
+    pools: [],
+    note: 'NOLOGIN owner of kernel timer tables; no client connections by construction.',
   },
   {
     role: 'relay_reader',

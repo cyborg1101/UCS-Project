@@ -6,6 +6,7 @@ import {
   type ContractRegistry,
   type EventEnvelope,
 } from './envelope';
+import { getOutboxAdapter, type OutboxPersistenceAdapter } from './outbox-adapter';
 
 /**
  * Outbox append (K08-T01/T02/T04).
@@ -14,8 +15,10 @@ import {
  * commit or roll back together, so there is never an event without its effect
  * nor an effect without its event.
  *
- * aggregate_seq comes from sample.next_aggregate_seq(), which serialises on the
- * aggregate row, so two concurrent appends cannot collide or skip a value.
+ * ISSUE-007: the platform does not know any module schema. The module supplies
+ * an `OutboxPersistenceAdapter` (explicitly, or registered by its composition
+ * root), which owns the physical outbox table and the per-aggregate sequence.
+ * The platform owns the envelope and contract validation only.
  */
 export interface AppendEventInput {
   tenantId: string;
@@ -31,6 +34,8 @@ export interface AppendEventInput {
   occurredAt?: Date;
   /** Optional explicit sequence; otherwise taken from the aggregate counter. */
   aggregateSeq?: number;
+  /** Module-owned persistence. Falls back to the registered adapter by producer. */
+  adapter?: OutboxPersistenceAdapter;
   registry?: ContractRegistry;
 }
 
@@ -43,16 +48,22 @@ export async function appendEvent(tx: Executor, input: AppendEventInput): Promis
   const eventVersion = input.eventVersion ?? 1;
 
   // K08-T03: a bad contract must fail BEFORE the database is touched — not
-  // after next_aggregate_seq() has already consumed a sequence value.
+  // after the module's sequence has already advanced.
   registry.assertPayload(input.eventType, eventVersion, input.payload);
+
+  const adapter = input.adapter ?? getOutboxAdapter(input.producer);
+  if (!adapter) {
+    throw new Error(
+      `no OutboxPersistenceAdapter supplied or registered for producer '${input.producer}'`,
+    );
+  }
 
   let seq = input.aggregateSeq;
   if (seq === undefined) {
-    const rows = await tx.query<{ next_aggregate_seq: string }>(
-      `SELECT sample.next_aggregate_seq($1, $2) AS next_aggregate_seq`,
-      [input.aggregateId, input.tenantId],
-    );
-    seq = Number(rows[0]!.next_aggregate_seq);
+    seq = await adapter.nextAggregateSeq(tx, {
+      tenantId: input.tenantId,
+      aggregateId: input.aggregateId,
+    });
   }
 
   // K08-T02: correlation comes from the request context unless overridden, so a
@@ -79,26 +90,7 @@ export async function appendEvent(tx: Executor, input: AppendEventInput): Promis
   // Full envelope validation as well, so a malformed id/tenant cannot slip in.
   registry.validate(envelope);
 
-  await tx.execute(
-    `INSERT INTO sample.outbox
-       (id, tenant_id, aggregate_type, aggregate_id, aggregate_seq, event_type,
-        event_version, payload, metadata, correlation_id, causation_id, occurred_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12)`,
-    [
-      envelope.event_id,
-      envelope.tenant_id,
-      envelope.aggregate_type,
-      envelope.aggregate_id,
-      envelope.aggregate_seq,
-      envelope.event_type,
-      envelope.event_version,
-      JSON.stringify(envelope.payload),
-      JSON.stringify(envelope.metadata),
-      envelope.correlation_id,
-      envelope.causation_id,
-      envelope.occurred_at,
-    ],
-  );
+  await adapter.append(tx, envelope);
 
   return { ...envelope, outboxId: envelope.event_id };
 }

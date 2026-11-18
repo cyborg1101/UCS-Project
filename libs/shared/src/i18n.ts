@@ -9,6 +9,7 @@ export const MESSAGE_KEYS = {
   'errors.context_missing': { ar: 'سياق الطلب مفقود', en: 'Request context missing' },
   'errors.tx_boundary_violation': { ar: 'نداء خارجي داخل معاملة', en: 'External call inside transaction' },
   'errors.nested_transaction': { ar: 'معاملة متداخلة غير مسموحة', en: 'Nested transaction not allowed' },
+  'errors.tenant_override': { ar: 'لا يمكن اختيار مستأجر أو مستخدم مختلف للطلب', en: 'Tenant/user override is not allowed' },
   'errors.event_contract_violation': { ar: 'حدث لا يطابق العقده', en: 'Event contract violation' },
   'errors.idempotency_key_missing': { ar: 'مفتاح التكرار مطلوب', en: 'Idempotency-Key required' },
   'errors.idempotency_key_reused': { ar: 'مفتاح التكرار مستعمل بحمولة مختلفة', en: 'Idempotency key reused' },

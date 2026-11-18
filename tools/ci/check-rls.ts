@@ -28,7 +28,6 @@ export const MODULE_SCHEMAS = ['sample'];
 export const EXEMPT_TABLES: Array<{ schema: string; table: string; reason: string }> = [
   { schema: 'platform', table: 'tenant', reason: 'tenant registry is the root of isolation' },
   { schema: 'audit', table: 'audit_entry', reason: 'append-only triggers protect it' },
-  { schema: 'kernel', table: 'job_schedule', reason: 'kernel-global timer queue' },
   { schema: 'messaging', table: 'event_log', reason: 'global ordered log, relay-owned' },
   { schema: 'messaging', table: 'log_counter', reason: 'single global counter row' },
   { schema: 'messaging', table: 'writer_lease', reason: 'cluster-wide lease row' },
@@ -93,14 +92,17 @@ async function main(): Promise<void> {
   await client.connect();
   try {
     const moduleSchemas = (process.env.MODULE_SCHEMAS ?? MODULE_SCHEMAS.join(',')).split(',');
-    const findings = await findRlsViolations(client, ['sample', 'audit', ...moduleSchemas]);
+    // kernel is checked explicitly: kernel.job_schedule/outbox/aggregate_sequence
+    // are tenant-scoped and must carry the same ENABLE + FORCE + policy
+    // guarantees as a module schema.
+    const findings = await findRlsViolations(client, ['sample', 'kernel', 'audit', ...moduleSchemas]);
     if (findings.length > 0) {
       console.error('check:rls FAILED');
       for (const f of findings) console.error(`  ${f.schema}.${f.table}: ${f.problem}`);
       process.exitCode = 1;
       return;
     }
-    console.log(`check:rls OK (${moduleSchemas.join(', ')})`);
+    console.log(`check:rls OK (sample, kernel, audit, ${moduleSchemas.join(', ')})`);
   } finally {
     await client.end();
   }

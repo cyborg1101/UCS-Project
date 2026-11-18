@@ -2,7 +2,7 @@
 description: Read-only UCS analyst who traces business requirements into testable, implementation-ready work.
 mode: subagent
 steps: 28
-permission: {"edit":"deny","bash":{"*":"ask","git status*":"allow","git diff*":"allow","git log*":"allow","rg *":"allow","ls *":"allow","cat *":"allow","sed -n *":"allow","find *":"allow","wc *":"allow","git reset*":"deny","git clean*":"deny","git checkout*":"deny","git push*":"deny","rm -rf*":"deny","npm publish*":"deny","psql*":"deny"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
+permission: {"edit":"deny","bash":{"*":"allow","git add*":"deny","git commit*":"deny","git checkout*":"deny","git restore*":"deny","git reset*":"deny","git clean*":"deny","git push*":"deny","mkdir *":"deny","touch *":"deny","mv *":"deny","cp *":"deny","rm *":"deny","sed -i*":"deny","tee *":"deny","npm install*":"deny","npm i *":"deny","npm publish*":"deny","npm run db:*":"deny","dropdb *":"deny","psql *DROP*":"deny","psql *TRUNCATE*":"deny","psql *CREATE*":"deny","psql *ALTER*":"deny","psql *DELETE*":"deny","psql *UPDATE*":"deny","psql *INSERT*":"deny","sudo *":"deny"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","webfetch":"allow","websearch":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
 ---
 
 # Role: UCS Requirements Analyst
