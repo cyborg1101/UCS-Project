@@ -46,8 +46,9 @@ vi.mock('./role-preflight', () => ({
   },
 }));
 
-// Imported after vi.mock so the mocked module is what the service resolves.
-const { WorkerRuntimeService } = await import('./worker-runtime.service');
+// `vi.mock` is hoisted above the imports by Vitest's transform, so this static
+// import resolves the mocked `./role-preflight`.
+import { WorkerRuntimeService } from './worker-runtime.service';
 
 function sinkLogger(): Logger {
   const logger = {
