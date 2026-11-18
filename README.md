@@ -98,8 +98,8 @@ membership risk the second check exists to catch.
 
 | Project | Tests | Covers |
 |---|---|---|
-| `unit` | **111 / 11 files** (verified 2026-11-17) | Shared/kernel context, API config/auth/request context/idempotency adapter, module generator, dev-auth and traceability checks, i18n, toolchain smoke |
-| `integration` | **123 / 10 files** (earlier observation; not re-run in this pass) | K-02–K-10, K-15 and K-16 against real PostgreSQL |
+| `unit` | **159 / 18 files** (verified 2026-11-18) | Shared/kernel context, API config/auth/request context/idempotency adapter/**DI metadata**, worker config/**startup ordering**, consumer lifecycle, module generator, dev-auth and traceability checks, i18n, toolchain smoke |
+| `integration` | **220 / 13 files** (verified 2026-11-18) | K-02–K-10 (incl. HTTP idempotency), K-12 timers, K-15 and K-16 against real PostgreSQL |
 
 Integration tests never mock the database. Each file clones `ucs_template` and
 connects as the real application role (`app_sample`, `app_relay`,
@@ -279,9 +279,15 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
 
 1. **K-11 client generation.** Generate OpenAPI from the controllers, then the
    TypeScript web client and Dart Flutter client; add drift detection and a
-   breaking-change scenario. Keep `check:contracts` green.
-2. **K-12 kernel timers.** `kernel.job_schedule`, due-job publication through the
-   kernel outbox, exactly-once even with two workers (`SKIP LOCKED`).
+   breaking-change scenario. Keep `check:contracts` green. `K11-T01`, `K11-T02`
+   and `K11-T06` are already satisfied; `T03`/`T04`/`T05` are the missing ones.
+2. **K-12 recurrence owner decision.** Timers themselves are **implemented and
+   tested** (`0008_kernel_timers.sql`, `K12-T01…T08`). What is still open is the
+   *semantics* decision — today every missed occurrence is replayed; the owner
+   must choose between replay-all, coalesce-to-next-occurrence, a per-job
+   policy column (recommended) or a bounded cap. See
+   `docs/engineering/adr-0001-timer-recurrence-semantics.md`. Do not change the
+   behaviour before that decision is recorded.
 3. **K-13 files-lite.** Deferred to Phase 2 by the approved plan; do not
    implement it as part of Phase 0.
 4. **CI execution.** The workflow and the full `check` chain now exist; run them
