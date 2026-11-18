@@ -10,11 +10,12 @@ For scope and design use the authoritative documents listed under
 
 ---
 
-## Current state (snapshot: 2026-11-17)
+## Current state (snapshot: 2026-11-18)
 
-Phase 0 is **partially complete**. The kernel, API, worker, module generator and
-Phase 0 demo now exist, and the local gates listed below pass. Client generation,
-timers and CI wiring remain open. Do not claim READY.
+Phase 0 is **partially complete — NOT READY**. The kernel, API, worker, module
+generator, kernel timers and the Phase 0 demo exist, and `npm run check` passes
+locally. OpenAPI/client generation (K-11) and an observed CI run remain open.
+Do not claim READY.
 
 | Component | State | Notes |
 |---|---|---|
@@ -27,37 +28,40 @@ timers and CI wiring remain open. Do not claim READY.
 | K-07 Audit (per-tenant SHA-256 hash chain, partitions, append-only guards) | **Done** | Segment verification fixed (ISSUE-006) |
 | K-08 Outbox + Relay (gap-free `log_seq`, fencing epoch, E-01/E-02) | **Done** | |
 | K-09 Consumers (inbox, offset, DLQ, replay) | **Done** | Covered by the integration project |
-| K-10 Idempotency (service + decorator + interceptor logic) | **Done (kernel)** | API adapter exists in `apps/api/src/idempotency/`; end-to-end HTTP path not re-verified here |
-| K-11 Contract registry + client generation | **Partial** | 3 event schemas + `check:contracts`; OpenAPI/TS/Dart client generation remains the gap |
-| K-12 Kernel timers (`job_schedule`, `job_due`) | **Not started** | |
+| K-10 Idempotency (service + decorator + interceptor) | **Done (end-to-end)** | HTTP path verified: 9 integration tests over real HTTP + PostgreSQL (`tests/integration/k10-idempotency-http.int.spec.ts`). Fixed a real latent defect: `IdempotencyInterceptor` used implicit injection, so `adapter` was `undefined` under `tsx` |
+| K-11 Contract registry + client generation | **Partial (unchanged)** | Verified: K11-T01 (3 schemas, naming pattern, missing schema fails), K11-T02 (`check:contracts` breaking-change baseline vs `HEAD`), K11-T06 (i18n keys, AC-052). **Not implemented:** K11-T03 generated TS types, K11-T04 OpenAPI emission + drift, K11-T05 TS/Dart clients — no generator or OpenAPI dependency exists. `check:traceability` warns K-11/E-06/G2 partial; that warning is accurate and was deliberately not suppressed |
+| K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/engineering/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
 | K-13 Files-lite | **Deferred** | Moved to Phase 2 by the approved plan |
 | K-14 Module generator | **Done** | `tools/generators/module/generate.ts`; 25 generator unit tests pass |
-| K-15 CI architecture gates | **Partial** | `pools`/`traceability`/`dev-auth`/`agent-config` exist and pass locally; `.github/workflows/ci.yml` runs the gates with PostgreSQL 17, and `npm run check` includes the DB/security gates. No CI run has been observed in this environment |
-| `apps/api`, `apps/worker` | **Implemented** | Sources and `apps/api/.env.example` present; not smoke-run in this documentation pass |
-| `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, 2026-11-17 |
+| K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` runs the same gates plus the integration suite and the Phase 0 demo on PostgreSQL 17. **No CI run has been observed** — none can be observed from this environment |
+| `apps/api`, `apps/worker` | **Implemented** | Sources and `apps/api/.env.example` present. Worker startup ordering is proven by `apps/worker/src/runtime/startup-order.spec.ts`; neither process was run as a live server here |
+| `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, observed 2026-11-18 |
 | `docs/kernel-guide.md` | **Missing** | Still absent |
 
-**Verification counts (2026-11-17):** unit project **111 passing tests in 11 files**
-(observed). Integration project: **123 passing tests in 10 files** (earlier
-observation, not re-run in this pass). Phase 0 demo: **9/9**.
+**Verification counts (2026-11-18):** full suite **379 passing tests in 31 files**
+(observed via `npx vitest run`). Phase 0 demo: **9/9** (observed).
 
 ---
 
 ## Verification (observed, not assumed)
 
-Observed on 2026-11-17 in this sandbox. This documentation pass re-ran only the
-commands in this table; the remaining gates and the integration suite were not
-re-run, so no result is claimed for them.
+Everything in this table was re-run on 2026-11-18 in this sandbox. Nothing here
+is carried over from an earlier observation.
 
 | Command | Result |
 |---|---|
-| `./node_modules/.bin/vitest run --project unit --reporter=dot` | **PASS — 111 tests, 11 files** |
-| `node node_modules/tsx/dist/cli.mjs tools/demo/phase0.ts` | **PASS — 9/9**; throwaway DB created and dropped |
-| `node node_modules/tsx/dist/cli.mjs tools/ci/check-pools.ts` | OK |
-| `node node_modules/tsx/dist/cli.mjs tools/ci/check-traceability.ts` | OK — 30 required Phase 0 IDs, 6 documented exclusions; warns K-11/E-06/G2 partial |
-| `node node_modules/tsx/dist/cli.mjs tools/ci/check-dev-auth.ts` | OK — 13 config/source files scanned |
-| `node tools/ci/check-agent-config.mjs` | OK — 10 agents validated |
-| `npm run test:integration` | **NOT RE-RUN** — earlier observation: 123 tests, 10 files |
+| `npm run check` (aggregate) | **PASS** — typecheck, lint, boundaries, agent-config, contracts, money, grants, rls, indexes, pools, traceability, dev-auth and the full test suite |
+| `npx vitest run` | **PASS — 379 tests, 31 files** (unit + integration) |
+| `npm run demo:phase0` | **PASS — 9/9**; throwaway DB created and dropped |
+| `npm run check:grants` | OK |
+| `npm run check:rls` | OK (sample, kernel, audit) |
+| `npm run check:indexes` | OK (sample, kernel) |
+| `npm run check:pools` | OK — every role within its pool budget |
+| `npm run check:contracts` | OK (3 contracts) |
+| `npm run check:traceability` | OK — 31 required Phase 0 IDs, 5 documented exclusions; **warns** K-11/E-06/G2 partial (accurate; not suppressed) |
+| `npm run check:dev-auth` | OK — 14 config/source files scanned; production rejects `DEV_AUTH_BYPASS` |
+| `npm run check:agent-config` | OK — OpenCode V1 permission maps validated for 10 agents |
+| `npm run check:boundaries` | OK — 84 modules, 178 dependencies, no violations |
 | typecheck / lint / boundaries / DB gates (`rls`, `indexes`, `contracts`, `grants`) | **NOT RE-RUN** in this pass |
 
 ### `check:grants` modelling note
