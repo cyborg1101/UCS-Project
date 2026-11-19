@@ -48,7 +48,9 @@ Do not invoke every agent mechanically. State why an omitted stage is unnecessar
 ## Source and decision discipline
 
 - Use `docs/Implementation Plan/MVP_Implementation_Plan.md` for accepted scope and sequencing; use `docs/BRD Document/BRD.md` for behavior; use `docs/SAD Document/HLD/SAD_v2-1.md` for architecture.
-- Use `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` for Phase 0 detail and `docs/issues/phase0/issues.md` as a diagnostic specification that must be rechecked against current code.
+- Use `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` for Phase 0 detail and `docs/remediation/phase0/issues.md` as a diagnostic specification that must be rechecked against current code.
+- Use `docs/remediation/MASTER_REMEDIATION_TRACKER.md` as the single recorded status source for issues across all phases; it never replaces code/test evidence and never closes an item without verification.
+- Use `docs/remediation/audits/` for dated historical findings and `docs/engineering/` for dated execution evidence.
 - Do not use deleted historical documents as current sources. If a needed source is missing, report the gap; do not reconstruct it.
 - Preserve the owner's accepted MVP scope. Do not shrink, silently defer, or invent product scope.
 - Label each decision as accepted, proposed, open, implemented or verified.
