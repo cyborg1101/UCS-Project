@@ -17,10 +17,11 @@
 | — | typecheck بعد تعديل K09 | ناجح | `npm run typecheck` exit 0 |
 | — | lint بعد تعديل K09 | ناجح | `npm run lint` exit 0 |
 | BAS-02 | رقم تشغيل CI حقيقي | **غير متحقَّق** | يتطلب push (P-1) |
-| BAS-05 | تصنيف ISSUE-001..028 | لم يبدأ | — |
+| BAS-05 | تصنيف ISSUE-001..028 | ناجح (تصنيف بالدليل) | §7؛ `legacy-issue-register.md` |
 | OPT-01/02 | اختياريان | لم يبدأ | — |
-| REP-01..04 (M2) | حجر legacy وتخطيط الجذر | لم يبدأ | — |
-| RST/SPK/ENV (M3) | Rust workspace وأدوات | لم يبدأ | يعتمد على أدوات DEC-17 (§3) |
+| REP-01..04 (M2) | حجر legacy وتخطيط الجذر | ناجح؛ REP-02 جزئي (بلا LICENSE) | §7 |
+| RST-01 (M3) | Rust workspace skeleton | ناجح ضمن شروطه | §8 |
+| RST-02..11، SPK-01، ENV-01..02 (M3) | الصناديق والبوابات والبيئة | لم يبدأ | §8 (RST-02 هي التالية) |
 | DB-01..08 (M4) | قاعدة البيانات | لم يبدأ | — |
 | CON-01..04 (M5) | العقود | لم يبدأ | — |
 | WEB/MOB (M6) | الويب والموبايل | لم يبدأ | — |
@@ -61,11 +62,13 @@
 
 راجع `git log origin/main..main`. البيانات تُحدَّث بعد كل التزام. Push مؤجل بسبب P-1.
 
-## 6. الخطوة التالية عند رفع الإذن
+## 6. الخطوة التالية (محدَّثة 2026-12-04)
 
-1. `git push origin main` من بيئة المالك (أو منح الإذن).
-2. تسجيل رقم تشغيل CI (BAS-02) بعد أول تشغيل على `main`.
-3. متابعة BAS-05 ثم M2.
+1. **الدفع (خارجي — P-1):** `git push origin main` من بيئة المالك، دون force-push. قبل ذلك: `git log origin/main..main`.
+2. **التالي محلياً: RST-02** — 14 platform crate في `server/crates/platform/*` بحدود الاعتماد من §10.3 وبلا منطق (NI-05). معيار القبول: `cargo check --workspace` ينجح بعد إضافة الأعضاء، ويُسجَّل أي فشل بدل ادعائه.
+3. بعد RST-02: RST-03 (32 module crate) ثم RST-05 و RST-06 (xtask) مع fixtures مخالفة.
+4. عند رفع الإذن: تسجيل رقم أول تشغيل CI (BAS-02).
+5. قرارات مفتوحة تحتاج المالك: DEC-12..16، وLICENSE (DEC-14)، والتوقيع الكتابي على DEC-01/02/04/17، وتأكيد DEC-07 (الإصدار 1.100.1).
 
 ## 7. تحديث: M2 (REP-01..04) و BAS-05 — 2026-12-04
 
@@ -81,7 +84,7 @@
 
 **تعديلات بوابات legacy (منطق البوابة لم يُغيَّر):** `check:agent-config` و`check:traceability` يقرآن جذر المستودع عبر `UCS_REPO_ROOT`، بينما `package.json` يبقى في الحزمة. هذا تصحيح مسارات بعد النقل، وليس تخفيفاً.
 
-**الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (16 التزاماً حتى `78c1989`؛ الفهرس في §9).
+**الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (17 التزاماً حتى `cc932ed`؛ الفهرس في §9).
 
 **المتبقي:** M3 (Rust workspace، ويحتاج تثبيت Rust الذي نجح)، M4..M8، و LICENSE بعد DEC-14، وإعادة تشغيل `check:agent-config` ضمن CI بعد الدفع.
 
@@ -120,5 +123,6 @@
 | 14 | `d4c70ad` | docs(readme): repository layout points at legacy/ts-kernel and target folders (REP-04) |
 | 15 | `2bd86fe` | docs(phase0): record M2 evidence (REP-01..04, BAS-05, EC-06) in execution log |
 | 16 | `78c1989` | build(server): add Rust workspace skeleton and tool configs (RST-01) |
+| 17 | `cc932ed` | docs(phase0): add unpushed-commit index to execution log and correct count (§9) |
 
 المصدر الموثوق للفهرس هو `git log origin/main..main`. يُحدَّث هذا الجدول عند كل التزام جديد.
