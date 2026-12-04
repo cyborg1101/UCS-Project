@@ -81,7 +81,7 @@
 
 **تعديلات بوابات legacy (منطق البوابة لم يُغيَّر):** `check:agent-config` و`check:traceability` يقرآن جذر المستودع عبر `UCS_REPO_ROOT`، بينما `package.json` يبقى في الحزمة. هذا تصحيح مسارات بعد النقل، وليس تخفيفاً.
 
-**الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (14 التزاماً حتى `d4c70ad`).
+**الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (16 التزاماً حتى `78c1989`؛ الفهرس في §9).
 
 **المتبقي:** M3 (Rust workspace، ويحتاج تثبيت Rust الذي نجح)، M4..M8، و LICENSE بعد DEC-14، وإعادة تشغيل `check:agent-config` ضمن CI بعد الدفع.
 
@@ -99,3 +99,26 @@
 **ملاحظة:** `cargo check --workspace` يفشل بـ «virtual manifest ... no members» وهذا متوقع قبل RST-02؛ لم يُدَّع نجاحه. تشغيل `cargo check` كبوابة يبدأ بعد إضافة الأعضاء.
 
 **المتبقي:** RST-02 (14 platform crate)، ثم RST-03..11، SPK-01، ENV-01..02، ثم M4..M8 وG0-EXIT.
+
+## 9. فهرس الالتزامات غير المدفوعة (تحقق 2026-12-04)
+
+| # | الالتزام | الموضوع |
+|---|---|---|
+| 1 | `18304b0` | docs(architecture): add SAD v3.2 migration & remediation plan (Phase 0) |
+| 2 | `f50d542` | test(k09): make E-08 replica assertion deterministic (BAS-01) |
+| 3 | `c131106` | docs(plan): add execution protocol and record BAS-01 root cause (v1.1) |
+| 4 | `0258e97` | docs(arch): add SAD v3.2 copy and DB baseline snapshot (BAS-04, DOC-01) |
+| 5 | `fedb9e4` | docs(governance): BAS-03 authority banners, v3.2 references, decisions log (GOV-01..05) |
+| 6 | `22a1487` | docs(phase0): execution log with toolchain evidence and blockers (DEC-17, P-1..P-5) |
+| 7 | `37655d4` | docs(plan): add owner-only push refusal rule to §0 (agent protocol) |
+| 8 | `26e2546` | docs(bas-05): classify ISSUE-001..028 against current code (evidence-based, unverified marked) |
+| 9 | `c3d1b7f` | refactor(repo): quarantine TS kernel in legacy/ts-kernel (REP-01, MP-08) and point CI at it |
+| 10 | `7a53257` | fix(legacy): agent-config gate resolves agent config at repo root after REP-01 (gate logic unchanged) |
+| 11 | `a135272` | fix(legacy): traceability gate resolves docs/ at repo root after REP-01 (gate logic unchanged) |
+| 12 | `3218cf6` | docs(repo): root governance files CONTRIBUTING, SECURITY, editorconfig, gitattributes, CODEOWNERS, PR template (REP-02 partial; LICENSE pending DEC-14) |
+| 13 | `5291ee2` | docs(repo): create SAD §10.2 top-level folders with owner-task READMEs (REP-03; no empty placeholders) |
+| 14 | `d4c70ad` | docs(readme): repository layout points at legacy/ts-kernel and target folders (REP-04) |
+| 15 | `2bd86fe` | docs(phase0): record M2 evidence (REP-01..04, BAS-05, EC-06) in execution log |
+| 16 | `78c1989` | build(server): add Rust workspace skeleton and tool configs (RST-01) |
+
+المصدر الموثوق للفهرس هو `git log origin/main..main`. يُحدَّث هذا الجدول عند كل التزام جديد.
