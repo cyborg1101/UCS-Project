@@ -66,3 +66,21 @@
 1. `git push origin main` من بيئة المالك (أو منح الإذن).
 2. تسجيل رقم تشغيل CI (BAS-02) بعد أول تشغيل على `main`.
 3. متابعة BAS-05 ثم M2.
+
+## 7. تحديث: M2 (REP-01..04) و BAS-05 — 2026-12-04
+
+| المعرّف | الحالة | الدليل |
+|---|---|---|
+| BAS-05 | ناجح (تصنيف بالدليل) | `docs/architecture/legacy-issue-register.md`؛ ادعاءات قديمة صُحّحت، والمشكلات غير المختبرة «غير متحقَّق» |
+| REP-01 | ناجح | `git mv` إلى `legacy/ts-kernel/`؛ 12 ملف SQL، hashes قبل/بعد متطابقة (`docs/architecture/baseline/sql-pre-move.sha256`) |
+| REP-02 | جزئي | CONTRIBUTING، SECURITY، .editorconfig، .gitattributes، CODEOWNERS، قالب PR بمحتوى؛ **LICENSE غير موجود** لأن DEC-14 مفتوح |
+| REP-03 | ناجح | مجلدات §10.2 بـREADME يذكر مالك المهمة؛ لا `.gitkeep` وحيد |
+| REP-04 | ناجح | صفر مرجع مكسور في `.github` و`.opencode` و`AGENTS.md` و`README.md` (grep)؛ CI يعمل من `legacy/ts-kernel` |
+| EC-06 | ناجح | `npm run check` داخل `legacy/ts-kernel`: exit 0، 31 ملف، 380 اختباراً ناجحاً |
+| EC-07 | غير متحقَّق كاملاً | الملفات بمحتوى ما عدا LICENSE (ينتظر DEC-14) |
+
+**تعديلات بوابات legacy (منطق البوابة لم يُغيَّر):** `check:agent-config` و`check:traceability` يقرآن جذر المستودع عبر `UCS_REPO_ROOT`، بينما `package.json` يبقى في الحزمة. هذا تصحيح مسارات بعد النقل، وليس تخفيفاً.
+
+**الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (14 التزاماً حتى `d4c70ad`).
+
+**المتبقي:** M3 (Rust workspace، ويحتاج تثبيت Rust الذي نجح)، M4..M8، و LICENSE بعد DEC-14، وإعادة تشغيل `check:agent-config` ضمن CI بعد الدفع.
