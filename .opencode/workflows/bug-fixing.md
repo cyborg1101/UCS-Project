@@ -9,6 +9,6 @@
 7. Obtain independent read-only Code Review; add Security review when a trust boundary is involved.
 8. Run Implementation Verification against the intended behavior and adjacent acceptance criteria.
 9. Update docs/traceability only if verified behavior or requirement mapping changed.
-10. Report reproduction, root cause, fix, files, exact tests/checks, residual risk and blocked work using `.opencode/templates/task-handoff.md`.
+10. Report reproduction, root cause, fix, files, exact legacy/ts-kernel/tests/checks, residual risk and blocked work using `.opencode/templates/task-handoff.md`.
 
 Never delete, skip or weaken a failing test; silently change expected behavior; claim an unrun test passed; or reset/drop a database to make the bug disappear.

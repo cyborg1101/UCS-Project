@@ -33,13 +33,13 @@ Do not claim READY.
 | K-07 Audit (per-tenant SHA-256 hash chain, partitions, append-only guards) | **Done** | Segment verification fixed (ISSUE-006) |
 | K-08 Outbox + Relay (gap-free `log_seq`, fencing epoch, E-01/E-02) | **Done** | |
 | K-09 Consumers (inbox, offset, DLQ, replay) | **Done** | Covered by the integration project |
-| K-10 Idempotency (service + decorator + interceptor) | **Done (end-to-end)** | HTTP path verified: 9 integration tests over real HTTP + PostgreSQL (`tests/integration/k10-idempotency-http.int.spec.ts`). Fixed a real latent defect: `IdempotencyInterceptor` used implicit injection, so `adapter` was `undefined` under `tsx` |
+| K-10 Idempotency (service + decorator + interceptor) | **Done (end-to-end)** | HTTP path verified: 9 integration tests over real HTTP + PostgreSQL (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). Fixed a real latent defect: `IdempotencyInterceptor` used implicit injection, so `adapter` was `undefined` under `tsx` |
 | K-11 Contract registry + client generation | **Partial (unchanged)** | Verified: K11-T01 (3 schemas, naming pattern, missing schema fails), K11-T02 (`check:contracts` breaking-change baseline vs `HEAD`), K11-T06 (i18n keys, AC-052). **Not implemented:** K11-T03 generated TS types, K11-T04 OpenAPI emission + drift, K11-T05 TS/Dart clients — no generator or OpenAPI dependency exists. `check:traceability` warns K-11/E-06/G2 partial; that warning is accurate and was deliberately not suppressed |
-| K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/engineering/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
+| K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/engineering/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
 | K-13 Files-lite | **Deferred** | Moved to Phase 2 by the approved plan |
-| K-14 Module generator | **Done** | `tools/generators/module/generate.ts`; 25 generator unit tests pass |
+| K-14 Module generator | **Done** | `legacy/ts-kernel/tools/generators/module/generate.ts`; 25 generator unit tests pass |
 | K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` runs the same gates plus the integration suite and the Phase 0 demo on PostgreSQL 17. **No CI run has been observed** — none can be observed from this environment |
-| `apps/api`, `apps/worker` | **Implemented** | Sources and `apps/api/.env.example` present. Worker startup ordering is proven by `apps/worker/src/runtime/startup-order.spec.ts`; neither process was run as a live server here |
+| `legacy/ts-kernel/apps/api`, `legacy/ts-kernel/apps/worker` | **Implemented** | Sources and `legacy/ts-kernel/apps/api/.env.example` present. Worker startup ordering is proven by `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts`; neither process was run as a live server here |
 | `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, observed 2026-11-18 |
 | `docs/kernel-guide.md` | **Missing** | Still absent |
 
@@ -116,30 +116,33 @@ ones PostgreSQL actually enforces.
 ## Repository layout
 
 ```
-apps/
-  api/                    NestJS API: bootstrap, context, dev auth, sample route, idempotency adapter
-  worker/                 Worker: relay loop, consumer registry, audit chain, runtime
-libs/
-  kernel/                 context, tenant transaction, idempotency
-  platform/audit/         audit append + chain verification
-  platform/messaging/     outbox, relay, consumer
-  modules/sample/         demo module used by the Phase 0 exit criteria
-  shared/                 ids, public ids, Money, time, errors, i18n
-db/
-  migrations/             0002..0007, cluster/ roles, superuser/ guards
-  schemas-contract/       <module>.<event>.v<N>.json
-tools/
-  ci/                     checks: rls, indexes, contracts, grants, pools, traceability, dev-auth, agent-config
-  contracts/              schema comparison and breaking-change helpers
-  db/                     migrate.ts, test-db.ts
-  demo/                   phase0.ts
-  generators/module/      generate.ts
-  eslint-rules/           no-number-money
-tests/
-  integration/            real-PostgreSQL suites
-  unit/                   generator, check and i18n unit suites
+legacy/ts-kernel/        TypeScript oracle (read-only, MP-08). Everything below lives here:
+  apps/
+    api/                  NestJS API: bootstrap, context, dev auth, sample route, idempotency adapter
+    worker/               Worker: relay loop, consumer registry, audit chain, runtime
+  libs/
+    kernel/               context, tenant transaction, idempotency
+    platform/audit/       audit append + chain verification
+    platform/messaging/   outbox, relay, consumer
+    modules/sample/       demo module used by the Phase 0 exit criteria
+    shared/               ids, public ids, Money, time, errors, i18n
+  db/
+    migrations/           0002..0009, cluster/ roles, superuser/ guards (baseline for DB-05)
+    schemas-contract/     <module>.<event>.v<N>.json
+  tools/
+    ci/                   checks: rls, indexes, contracts, grants, pools, traceability, dev-auth, agent-config
+    contracts/            schema comparison and breaking-change helpers
+    db/                   migrate.ts, test-db.ts
+    demo/                 phase0.ts
+    generators/module/    generate.ts
+    eslint-rules/         no-number-money
+  tests/
+    integration/          real-PostgreSQL suites
+    unit/                 generator, check and i18n unit suites
+  vitest.workspace.ts     named `unit` and `integration` projects
+server/ web/ mobile/ contracts/ deploy/   target layout (SAD §10.2); see each folder's README for owner task
 docs/                     authoritative product/architecture documents + traceability.json
-vitest.workspace.ts       named `unit` and `integration` projects
+```
 ```
 
 ---
@@ -199,10 +202,10 @@ pg_isready -h 127.0.0.1 -p 5432
 
 node node_modules/typescript/bin/tsc --noEmit
 node node_modules/vitest/vitest.mjs run
-node node_modules/eslint/bin/eslint.js . --rulesdir tools/eslint-rules
+node node_modules/eslint/bin/eslint.js . --rulesdir legacy/ts-kernel/tools/eslint-rules
 node node_modules/dependency-cruiser/bin/dependency-cruise.mjs \
   --config .dependency-cruiser.cjs apps libs tools
-node node_modules/tsx/dist/cli.mjs tools/ci/check-rls.ts
+node node_modules/tsx/dist/cli.mjs legacy/ts-kernel/tools/ci/check-rls.ts
 ```
 
 Unit-only run without a database, using the named `unit` project:
@@ -236,13 +239,13 @@ If the wrappers are not on `PATH`, the same commands work through
 
 The security/remediation batch is committed as **`9dc01ee`**. It contains:
 
-- `db/migrations/0007_security_hardening.sql`
-- `db/migrations/superuser/0002_revoke_public_execute.sql`
-- `tools/ci/check-grants.ts` (explicit ACL vs inherited membership; green, negative-tested)
-- `tests/integration/k15-security-definer.int.spec.ts`
-- `tests/integration/k16-audit-verify-segments.int.spec.ts`
-- `libs/shared/src/public-id.ts` + `money.ts` + `shared.spec.ts` (ISSUE-013/014/015)
-- `libs/modules/sample/src/items.ts` (minor cleanup)
+- `legacy/ts-kernel/db/migrations/0007_security_hardening.sql`
+- `legacy/ts-kernel/db/migrations/superuser/0002_revoke_public_execute.sql`
+- `legacy/ts-kernel/tools/ci/check-grants.ts` (explicit ACL vs inherited membership; green, negative-tested)
+- `legacy/ts-kernel/tests/integration/k15-security-definer.int.spec.ts`
+- `legacy/ts-kernel/tests/integration/k16-audit-verify-segments.int.spec.ts`
+- `legacy/ts-kernel/libs/shared/src/public-id.ts` + `money.ts` + `shared.spec.ts` (ISSUE-013/014/015)
+- `legacy/ts-kernel/libs/modules/sample/src/items.ts` (minor cleanup)
 - `.eslintrc.cjs` (lint override for the ESLint rule file)
 - `docs/` document move (renames)
 - `docs/issues/phase0/issues.md` (remediation spec)
@@ -264,12 +267,12 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
 | ISSUE-009 backoff classification | **Partial** — `backoffDelayMs()` exists but is unused |
 | ISSUE-010 consumer reconnect | **Open** |
 | ISSUE-011 dynamic schema identifiers | **Open** |
-| ISSUE-012 missing `*.public.ts` facades | **Partial** — `libs/modules/sample/src/sample.public.ts` exists; other module facades not verified |
+| ISSUE-012 missing `*.public.ts` facades | **Partial** — `legacy/ts-kernel/libs/modules/sample/src/sample.public.ts` exists; other module facades not verified |
 | ISSUE-013/014 public-id HMAC/canonical base32 | Fixed in working tree (v2 codec) |
 | ISSUE-015 Money edge cases | Fixed in working tree |
-| ISSUE-016 idempotency HTTP adapter | **Partial** — `apps/api/src/idempotency/idempotency.adapter.ts` exists; end-to-end HTTP replay not re-verified |
-| ISSUE-017/018 no API/worker app | **Implemented** — `apps/api` and `apps/worker` sources present; runtime not smoke-run in this pass |
-| ISSUE-019 no module generator | **Implemented** — `tools/generators/module/generate.ts` + 25 unit tests |
+| ISSUE-016 idempotency HTTP adapter | **Partial** — `legacy/ts-kernel/apps/api/src/idempotency/idempotency.adapter.ts` exists; end-to-end HTTP replay not re-verified |
+| ISSUE-017/018 no API/worker app | **Implemented** — `legacy/ts-kernel/apps/api` and `legacy/ts-kernel/apps/worker` sources present; runtime not smoke-run in this pass |
+| ISSUE-019 no module generator | **Implemented** — `legacy/ts-kernel/tools/generators/module/generate.ts` + 25 unit tests |
 | ISSUE-020 missing check scripts | **Implemented** — `pools`, `traceability`, `dev-auth` exist and pass locally |
 | ISSUE-021 Vitest projects | **Fixed** — `vitest.workspace.ts` defines `unit` and `integration` |
 | ISSUE-022 CI gates | **Fixed (definition)** — `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the DB/security gates. CI execution not yet observed |
@@ -314,7 +317,7 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
    green in CI.
 2. Full test suite green against real PostgreSQL, including the AC-039 HTTP
    route and the all-routes sweep.
-3. `apps/api` + `apps/worker` runnable, and `demo:phase0` demonstrates the
+3. `legacy/ts-kernel/apps/api` + `legacy/ts-kernel/apps/worker` runnable, and `demo:phase0` demonstrates the
    single-transaction write + event + audit + idempotent replay end to end.
 4. A second generated module passes all gates unchanged.
 5. No known open P0/P1 remediation issue without a written, owner-approved

@@ -10,7 +10,7 @@ Trigger for a new module, cross-module interaction, Kernel/Platform change, data
 6. Compare at least one viable alternative for consequential decisions; include complexity and operational cost.
 7. Classify each statement as accepted, proposed, open, implemented or verified. Identify the decision owner.
 8. Create/update an ADR only after the owner approves the decision. Use `.opencode/templates/adr-template.md`.
-9. Identify enforceable rules and propose tests/checks rather than relying only on prompt instructions.
+9. Identify enforceable rules and propose legacy/ts-kernel/tests/checks rather than relying only on prompt instructions.
 10. Return a read-only report with exact source references and unresolved questions.
 
 No implementation starts while a material owner decision is unresolved. Do not relax existing dependency/security checks to make a proposal convenient.

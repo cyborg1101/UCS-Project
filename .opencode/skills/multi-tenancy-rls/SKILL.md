@@ -12,10 +12,10 @@ metadata:
 Treat PostgreSQL as the final data-isolation boundary. Inspect the current migration and tests before changing policies.
 
 Useful starting points in the supplied snapshot:
-- Tenant transaction helper: `libs/kernel/src/db/tenant-database.ts`
-- Context: `libs/kernel/src/context/request-context.ts` and `libs/kernel/src/context/authn.ts`
-- Migrations: `db/migrations/0002_platform_schemas.sql` through the current latest migration
-- Integration tests: `tests/integration/k04-transactions.int.spec.ts`, `k05-rls.int.spec.ts`, `k05-ac039-cross-tenant.int.spec.ts`, and security-definer tests
+- Tenant transaction helper: `legacy/ts-kernel/libs/kernel/src/db/tenant-database.ts`
+- Context: `legacy/ts-kernel/libs/kernel/src/context/request-context.ts` and `legacy/ts-kernel/libs/kernel/src/context/authn.ts`
+- Migrations: `legacy/ts-kernel/db/migrations/0002_platform_schemas.sql` through the current latest migration
+- Integration tests: `legacy/ts-kernel/tests/integration/k04-transactions.int.spec.ts`, `k05-rls.int.spec.ts`, `k05-ac039-cross-tenant.int.spec.ts`, and security-definer tests
 
 Rules:
 - Every tenant-scoped table must follow the accepted ENABLE + FORCE ROW LEVEL SECURITY pattern and have correct USING/WITH CHECK policies.

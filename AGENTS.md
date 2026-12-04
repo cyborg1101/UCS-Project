@@ -51,8 +51,8 @@ The supplied snapshot is a TypeScript/NestJS modular-monolith codebase using Pos
 Important known snapshot caveats (re-check before acting):
 
 - The README's 2026-11-17 status describes Phase 0 as partially complete; it is a dated snapshot, not a live status service.
-- `apps/api/` and `apps/worker/` source trees now exist. Verify their entry points and tests before claiming they are runnable or production-ready.
-- `tools/ci/check-pools.ts`, `tools/ci/check-traceability.ts`, `tools/ci/check-dev-auth.ts`, `tools/generators/module/generate.ts`, and `tools/demo/phase0.ts` now exist. Inspect the target and run it before reporting PASS.
+- `legacy/ts-kernel/apps/api/` and `legacy/ts-kernel/apps/worker/` source trees now exist. Verify their entry points and tests before claiming they are runnable or production-ready.
+- `legacy/ts-kernel/tools/ci/check-pools.ts`, `legacy/ts-kernel/tools/ci/check-traceability.ts`, `legacy/ts-kernel/tools/ci/check-dev-auth.ts`, `legacy/ts-kernel/tools/generators/module/generate.ts`, and `legacy/ts-kernel/tools/demo/phase0.ts` now exist. Inspect the target and run it before reporting PASS.
 - `vitest.workspace.ts` defines named `unit` and `integration` projects; both extend `vitest.config.ts`. Verify the live config before using the split scripts.
 - The dependency-cruiser rule currently permits `src/index.ts` as an exception in addition to the intended public facade pattern. Do not claim the `*.public.ts`-only rule is fully enforced until the executable rule is corrected and verified.
 - Existing module structure and tests are the implementation evidence. Do not assume planned modules, routes, schemas, generated clients, or tools exist because they appear in a plan.

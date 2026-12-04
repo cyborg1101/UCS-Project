@@ -12,12 +12,12 @@ metadata:
 Follow the accepted local Outbox + Relay + central event log + Inbox/offset approach. Delivery is at-least-once; consumers must be idempotent and deduplicate. Never claim exactly-once delivery.
 
 Useful starting points in the supplied snapshot:
-- `libs/platform/messaging/src/outbox.ts`
-- `libs/platform/messaging/src/relay.ts`
-- `libs/platform/messaging/src/consumer.ts`
-- `libs/platform/messaging/src/envelope.ts`
-- `db/schemas-contract/`
-- `tests/integration/k08-relay.int.spec.ts` and `tests/integration/k09-consumer.int.spec.ts`
+- `legacy/ts-kernel/libs/platform/messaging/src/outbox.ts`
+- `legacy/ts-kernel/libs/platform/messaging/src/relay.ts`
+- `legacy/ts-kernel/libs/platform/messaging/src/consumer.ts`
+- `legacy/ts-kernel/libs/platform/messaging/src/envelope.ts`
+- `legacy/ts-kernel/db/schemas-contract/`
+- `legacy/ts-kernel/tests/integration/k08-relay.int.spec.ts` and `legacy/ts-kernel/tests/integration/k09-consumer.int.spec.ts`
 
 A business state change and its Outbox record must commit atomically. Preserve tenant context, correlation, stable event identity, schema version and payload validation. Review retry/backoff, deduplication, offset advancement, dead-letter/replay and crash windows.
 

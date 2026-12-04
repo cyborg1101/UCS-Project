@@ -9,7 +9,7 @@ metadata:
 
 # PostgreSQL Integration Testing
 
-Inspect `vitest.config.ts`, `tests/integration/`, `tools/db/test-db.ts`, migration tooling and environment variables before running tests.
+Inspect `vitest.config.ts`, `legacy/ts-kernel/tests/integration/`, `legacy/ts-kernel/tools/db/test-db.ts`, migration tooling and environment variables before running tests.
 
 Use the repository's integration harness, template cloning and real application roles. Verify database names and connection URLs before running. Cover FORCE RLS, missing/empty tenant context, cross-tenant read/write denial, grants, transaction-local settings, rollback, connection reuse, Outbox/Inbox and failure windows as relevant.
 

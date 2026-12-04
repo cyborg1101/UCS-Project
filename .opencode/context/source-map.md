@@ -11,11 +11,11 @@ This file is a navigation aid. It does not replace the referenced documents and 
 | Architecture/module boundary | `docs/architecture/SAD_v3.2.md` | `.dependency-cruiser.cjs`, current module tree, public entry points, tests |
 | Phase 0 task | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | `docs/issues/phase0/issues.md`, implementation, tests, package scripts |
 | Security/database issue | `docs/issues/phase0/issues.md` | Current migrations, DB tools, affected implementation and real-PostgreSQL tests |
-| API/event contract | Accepted SAD and relevant BRD requirements | `db/schemas-contract/`, `tools/contracts/`, producer/consumer code and tests |
-| API application | `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/.env.example` | Request-context middleware, auth guard, controller, idempotency adapter, tests |
-| Worker application | `apps/worker/src/main.ts`, `apps/worker/src/worker.module.ts` | Runtime services, relay/consumer wiring, config, tests |
-| Test/CI/release task | `package.json`, `vitest.workspace.ts`, `vitest.config.ts`, `.dependency-cruiser.cjs` | `tools/ci/` scripts, `docs/traceability.json`, actual CI files (see .github/workflows/ci.yml (CI exists; no observed run, see README)) |
-| Module generation/demo | `tools/generators/module/generate.ts`, `tools/demo/phase0.ts` | `tests/unit/module-generator.spec.ts`, `tools/db/test-db.ts`, current module structure |
+| API/event contract | Accepted SAD and relevant BRD requirements | `legacy/ts-kernel/db/schemas-contract/`, `legacy/ts-kernel/tools/contracts/`, producer/consumer code and tests |
+| API application | `legacy/ts-kernel/apps/api/src/main.ts`, `legacy/ts-kernel/apps/api/src/app.module.ts`, `legacy/ts-kernel/apps/api/.env.example` | Request-context middleware, auth guard, controller, idempotency adapter, tests |
+| Worker application | `legacy/ts-kernel/apps/worker/src/main.ts`, `legacy/ts-kernel/apps/worker/src/worker.module.ts` | Runtime services, relay/consumer wiring, config, tests |
+| Test/CI/release task | `package.json`, `vitest.workspace.ts`, `vitest.config.ts`, `.dependency-cruiser.cjs` | `legacy/ts-kernel/tools/ci/` scripts, `docs/traceability.json`, actual CI files (see .github/workflows/ci.yml (CI exists; no observed run, see README)) |
+| Module generation/demo | `legacy/ts-kernel/tools/generators/module/generate.ts`, `legacy/ts-kernel/tools/demo/phase0.ts` | `legacy/ts-kernel/tests/unit/module-generator.spec.ts`, `legacy/ts-kernel/tools/db/test-db.ts`, current module structure |
 | OpenCode configuration | `opencode.json`, `.opencode/agents/`, `.opencode/commands/`, `.opencode/skills/`, `.opencode/workflows/` | `.opencode/context/`, `docs/engineering/agent-environment.md`, installed OpenCode version |
 
 ## Authority rules
@@ -34,11 +34,11 @@ The repository README says the old SAD v3 and the separate SSD file were removed
 ## Current implementation gaps (navigation only)
 
 - K-11 contract registry/client generation is partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does not. Verified 2026-11-18: `K11-T01`, `K11-T02`, `K11-T06` are satisfied; `K11-T03`, `K11-T04`, `K11-T05` are genuinely absent (no `json-schema-to-typescript`, no openapi dependency, no `db/openapi*`).
-- K-12 kernel timers **are implemented** (`db/migrations/0008_kernel_timers.sql` → `kernel.schedule_job` / `kernel.publish_due_jobs`, `libs/kernel/src/timers/scheduler.ts`, `apps/worker/src/runtime/timer-loop.ts`). Verified by `tests/integration/k12-timers.int.spec.ts` (11 passing, incl. `K12-T06`–`T08`) and `apps/worker/src/runtime/startup-order.spec.ts` (5 passing). Recurrence semantics are **replay-all** and pinned by those tests; the semantics decision remains open per `docs/engineering/adr-0001-timer-recurrence-semantics.md`.
+- K-12 kernel timers **are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql` → `kernel.schedule_job` / `kernel.publish_due_jobs`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.ts`). Verified by `legacy/ts-kernel/tests/integration/k12-timers.int.spec.ts` (11 passing, incl. `K12-T06`–`T08`) and `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts` (5 passing). Recurrence semantics are **replay-all** and pinned by those tests; the semantics decision remains open per `docs/engineering/adr-0001-timer-recurrence-semantics.md`.
 - K-13 files-lite is deferred to Phase 2 by the approved plan.
 - `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the database/security gates. `npm run check` was executed and passed in this environment on 2026-11-18 (379 tests / 31 files). CI execution itself has **not** been observed.
 - `docs/kernel-guide.md` is absent.
-- `libs/modules/` contains only the `sample` module.
+- `legacy/ts-kernel/libs/modules/` contains only the `sample` module.
 
 Confirm each statement against the live tree before relying on it.
 
