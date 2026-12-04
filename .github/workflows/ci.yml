@@ -37,6 +37,11 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+    # The TypeScript oracle is quarantined in legacy/ts-kernel (REP-01, MP-08).
+    defaults:
+      run:
+        working-directory: legacy/ts-kernel
+
     env:
       CI: true
       NODE_ENV: test
@@ -54,6 +59,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: legacy/ts-kernel/package-lock.json
 
       - name: Install dependencies
         run: npm ci
