@@ -1,0 +1,9 @@
+# Role Pools file — role `relay` (SAD v3.2 §10.2, §13.4).
+# The relay is the single event writer (SAD §17.2) and needs no module Pool except
+# its own app_relay role.
+[role]
+name = "relay"
+instances = 2
+
+[modules]
+relay = 1

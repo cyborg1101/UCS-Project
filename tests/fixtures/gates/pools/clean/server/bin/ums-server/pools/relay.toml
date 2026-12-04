@@ -1,0 +1,6 @@
+[role]
+name = "relay"
+instances = 2
+
+[modules]
+relay = 1

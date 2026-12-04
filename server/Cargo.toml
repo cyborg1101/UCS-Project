@@ -1,13 +1,82 @@
-# UCS Rust workspace (RST-01). Member crates are added by RST-02..RST-04 per SAD v3.2 §10.2.
+# UCS Rust workspace (SAD v3.2 §10.2). Members are owned by RST-02..RST-04.
 [workspace]
 resolver = "2"
-members = []
+members = [
+    "crates/platform/problem",
+    "crates/platform/config",
+    "crates/platform/observability",
+    "crates/platform/crypto",
+    "crates/platform/public-id",
+    "crates/platform/db",
+    "crates/platform/cache",
+    "crates/platform/object-store",
+    "crates/platform/idempotency",
+    "crates/platform/audit",
+    "crates/platform/messaging",
+    "crates/platform/authn",
+    "crates/platform/realtime",
+    "crates/platform/test-kit",
+    "crates/modules/identity-api",
+    "crates/modules/identity",
+    "crates/modules/tenancy-api",
+    "crates/modules/tenancy",
+    "crates/modules/academic-api",
+    "crates/modules/academic",
+    "crates/modules/cohorts-api",
+    "crates/modules/cohorts",
+    "crates/modules/facilities-api",
+    "crates/modules/facilities",
+    "crates/modules/attendance-api",
+    "crates/modules/attendance",
+    "crates/modules/qbank-api",
+    "crates/modules/qbank",
+    "crates/modules/exam-api",
+    "crates/modules/exam",
+    "crates/modules/aigrading-api",
+    "crates/modules/aigrading",
+    "crates/modules/integrity-api",
+    "crates/modules/integrity",
+    "crates/modules/payment-api",
+    "crates/modules/payment",
+    "crates/modules/conversations-api",
+    "crates/modules/conversations",
+    "crates/modules/files-api",
+    "crates/modules/files",
+    "crates/modules/notifications-api",
+    "crates/modules/notifications",
+    "crates/modules/reporting-api",
+    "crates/modules/reporting",
+    "crates/modules/kernel-api",
+    "crates/modules/kernel",
+    "bin/ums-server",
+    "tests",
+    "xtask",
+]
 
 [workspace.package]
+version = "0.0.0"
 edition = "2021"
 publish = false
 
 [workspace.dependencies]
+
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# Phase 0 crates exist to encode the dependency graph of SAD §10.3/§10.5 and carry no
+# logic (plan RST-02/RST-03, NI-05). A declared-but-unreferenced path dependency is
+# therefore intentional and is asserted by `xtask check-arch`; the manifest lint is
+# silenced so that stage 1 ("zero warnings") measures real warnings only.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
 
 # SAD v3.2 §10.4 / §13: unwinding is required so that panics are caught at task boundaries.
 [profile.release]

@@ -1,0 +1,7 @@
+[role]
+name = "scheduler"
+instances = 2
+
+[modules]
+kernel = 1
+audit = 1

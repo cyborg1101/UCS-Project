@@ -1,0 +1,11 @@
+[package]
+name = "ums-problem"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# (no internal dependencies: this is the lowest tier)

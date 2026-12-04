@@ -1,0 +1,15 @@
+# SECURITY DEFINER search_path policy — gate input for `cargo xtask check-sql`.
+#
+# DEC-13 is OPEN (plan §9.2, SAD defect SD-01). SAD v3.2 §12.2 literally says
+#   SET search_path = pg_catalog, {schema}
+# while the legacy repository used
+#   SET search_path = {schema}, public, pg_temp
+# and the plan records that applying §12.2 literally can reopen temporary-table
+# shadowing. The plan forbids guessing a value, so this file records UNDECIDED and
+# `check-sql` refuses with SQL-SECDEF-POLICY-UNDECIDED instead of choosing.
+#
+# To activate a decision, the owner records it in docs/architecture/decisions-log.md
+# and changes search_path_mode to REQUIRE with the exact literal below.
+[security_definer]
+search_path_mode = "UNDECIDED"
+# search_path = "pg_catalog, {schema}"

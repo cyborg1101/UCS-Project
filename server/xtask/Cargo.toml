@@ -1,0 +1,18 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Repository tools: check-arch, check-pools, check-sql, check-doc, check-trace, gen, migrate, new-module (SAD v3.2 §10.2)."
+
+[lints]
+workspace = true
+
+[dependencies]
+cargo_metadata = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+sha2 = "0.10"
+postgres = "0.19"
+walkdir = "2"

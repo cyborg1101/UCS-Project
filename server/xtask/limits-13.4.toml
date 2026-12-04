@@ -1,0 +1,125 @@
+# Sizing table of SAD v3.2 §13.4 — the gate's data source (`cargo xtask check-pools`).
+#
+# Transcribed from §13.4 (Principle Approved; values Proposed, gate G-POOL). The gate
+# re-derives the arithmetic instead of trusting these numbers: Σpool_size must equal
+# `sad.pool_total`, the ΣClients derived from the role Pools files must equal
+# `sad.clients_total`, and every ratio must respect its ceiling. Changing a value here
+# without a matching change in SAD fails the gate.
+[budget]
+max_connections = 100
+superuser_reserved = 3
+patroni_and_monitoing = 4
+backup_and_maintenance = 4
+ops_operator_and_emergency = 3
+unallocated = 17
+
+[sad]
+pool_total = 69
+clients_total = 101
+
+# ceiling: 1.25 for the exam-critical modules (exam, integrity, identity); 2.0 otherwise.
+[roles.app_exam]
+pool_size = 14
+clients = 16
+ceiling = 1.25
+
+[roles.app_integrity]
+pool_size = 7
+clients = 8
+ceiling = 1.25
+
+[roles.app_identity]
+pool_size = 7
+clients = 8
+ceiling = 1.25
+
+[roles.app_attendance]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_payment]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_cohort]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_notification]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_tenancy]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_facilities]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_qbank]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_conversation]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_aigrading]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_files]
+pool_size = 3
+clients = 5
+ceiling = 2.0
+
+[roles.app_kernel]
+pool_size = 4
+clients = 7
+ceiling = 2.0
+
+[roles.app_academic]
+pool_size = 2
+clients = 3
+ceiling = 2.0
+
+[roles.app_reporting]
+pool_size = 1
+clients = 2
+ceiling = 2.0
+
+[roles.app_platform]
+pool_size = 2
+clients = 3
+ceiling = 2.0
+
+[roles.app_relay]
+pool_size = 1
+clients = 2
+ceiling = 2.0
+
+[roles.app_audit_chainer]
+pool_size = 1
+clients = 2
+ceiling = 2.0
+
+# The pilot profile adds these on the same server (6 connections, inside "unallocated").
+[roles.reporting_reader]
+pool_size = 3
+clients = 3
+ceiling = 2.0
+
+[roles.audit_reader]
+pool_size = 3
+clients = 3
+ceiling = 2.0

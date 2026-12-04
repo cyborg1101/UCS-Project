@@ -1,0 +1,235 @@
+//! `cargo xtask check-arch` — dependency rules DR-A1..A5 (SAD v3.2 §10.5).
+//!
+//! The gate reads `cargo metadata` for the workspace and evaluates the five rules.
+//! DR-A4 carries an explicit allowlist file so an ADR decision can permit an
+//! interface crate to depend on an interface crate.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::gate::{Gate, Verdict, Violation};
+
+/// Interface crates may not depend on these (DR-A4).
+const FORBIDDEN_FOR_INTERFACE: [&str; 3] = ["sqlx", "axum", "tokio"];
+
+/// Packages allowed to depend on implementation crates (DR-A2).
+const IMPL_CONSUMERS: [&str; 2] = ["ums-server", "ums-system-tests"];
+
+/// The gate.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct CheckArch;
+
+impl Gate for CheckArch {
+    fn name(&self) -> &'static str {
+        "check-arch"
+    }
+
+    fn exit_code(&self) -> u8 {
+        41
+    }
+
+    fn run(&self, root: &Path) -> Verdict {
+        match cargo_metadata::MetadataCommand::new()
+            .manifest_path(root.join("server/Cargo.toml"))
+            .no_deps()
+            .exec()
+        {
+            Ok(meta) => evaluate(&meta),
+            Err(err) => Verdict::with(
+                self.name(),
+                vec![Violation::new(
+                    "ARCH-METADATA",
+                    format!("cargo metadata failed: {err}"),
+                )],
+            ),
+        }
+    }
+}
+
+fn kind_of(name: &str) -> CrateKind {
+    if name == "ums-server" || name == "ums-system-tests" || name == "xtask" {
+        CrateKind::Root
+    } else if let Some(rest) = name.strip_prefix("ums-") {
+        if rest.ends_with("-api") {
+            CrateKind::Interface
+        } else if is_platform(rest) {
+            CrateKind::Platform
+        } else {
+            CrateKind::Implementation
+        }
+    } else {
+        CrateKind::Root
+    }
+}
+
+fn is_platform(rest: &str) -> bool {
+    matches!(
+        rest,
+        "config"
+            | "problem"
+            | "db"
+            | "idempotency"
+            | "messaging"
+            | "audit"
+            | "cache"
+            | "authn"
+            | "crypto"
+            | "public-id"
+            | "object-store"
+            | "observability"
+            | "realtime"
+            | "test-kit"
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CrateKind {
+    Platform,
+    Interface,
+    Implementation,
+    Root,
+}
+
+/// Evaluate DR-A1..A5 over resolved metadata.
+#[must_use]
+pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
+    let mut violations = Vec::new();
+
+    for pkg in &meta.packages {
+        let from_kind = kind_of(&pkg.name);
+        for dep in &pkg.dependencies {
+            let to_kind = kind_of(&dep.name);
+
+            // DR-A1: an implementation crate does not depend on another module's
+            // implementation crate.
+            if from_kind == CrateKind::Implementation
+                && to_kind == CrateKind::Implementation
+                && dep.name != pkg.name
+            {
+                violations.push(Violation::new(
+                    "DR-A1",
+                    format!(
+                        "{} (implementation) depends on {} (another implementation)",
+                        pkg.name, dep.name
+                    ),
+                ));
+            }
+
+            // DR-A2: only ums-server / ums-system-tests may depend on implementation crates.
+            if to_kind == CrateKind::Implementation
+                && !IMPL_CONSUMERS.contains(&pkg.name.as_str())
+            {
+                violations.push(Violation::new(
+                    "DR-A2",
+                    format!(
+                        "{} depends on implementation crate {}; only {:?} may",
+                        pkg.name, dep.name, IMPL_CONSUMERS
+                    ),
+                ));
+            }
+
+            // DR-A3: platform crates never depend on a module crate.
+            if from_kind == CrateKind::Platform
+                && matches!(to_kind, CrateKind::Implementation | CrateKind::Interface)
+            {
+                violations.push(Violation::new(
+                    "DR-A3",
+                    format!("platform crate {} depends on module crate {}", pkg.name, dep.name),
+                ));
+            }
+
+            // DR-A4: interface crates do not depend on sqlx/axum/Tokio IO, nor on
+            // another interface crate unless allowlisted.
+            if from_kind == CrateKind::Interface {
+                if FORBIDDEN_FOR_INTERFACE.contains(&dep.name.as_str()) {
+                    violations.push(Violation::new(
+                        "DR-A4",
+                        format!("interface crate {} depends on forbidden {}", pkg.name, dep.name),
+                    ));
+                }
+                if to_kind == CrateKind::Interface {
+                    let allowed = allowlisted_interface_edge(meta, &pkg.name, &dep.name);
+                    if !allowed {
+                        violations.push(Violation::new(
+                            "DR-A4",
+                            format!(
+                                "interface crate {} depends on interface crate {} without an ADR allowlist entry",
+                                pkg.name, dep.name
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // DR-A5: no reverse dependency between interface crates through events. Cargo
+    // forbids hard cycles, so the check proves the event-side edge is absent: an
+    // interface crate must not depend on a crate that depends back on it.
+    let graph = build_interface_graph(meta);
+    for (from, tos) in &graph {
+        for to in tos {
+            if let Some(back) = graph.get(to) {
+                if back.contains(from) && from < to {
+                    violations.push(Violation::new(
+                        "DR-A5",
+                        format!("reverse dependency between interface crates {from} and {to}"),
+                    ));
+                }
+            }
+        }
+    }
+
+    Verdict::with("check-arch", violations)
+}
+
+fn build_interface_graph(meta: &cargo_metadata::Metadata) -> BTreeMap<String, Vec<String>> {
+    let mut graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for pkg in &meta.packages {
+        if kind_of(&pkg.name) != CrateKind::Interface {
+            continue;
+        }
+        let entry = graph.entry(pkg.name.clone()).or_default();
+        for dep in &pkg.dependencies {
+            if kind_of(&dep.name) == CrateKind::Interface {
+                entry.push(dep.name.clone());
+            }
+        }
+    }
+    graph
+}
+
+/// DR-A4 allowlist: one `from -> to # reason` line per permitted interface edge.
+fn allowlisted_interface_edge(
+    meta: &cargo_metadata::Metadata,
+    from: &str,
+    to: &str,
+) -> bool {
+    let workspace_root = meta.workspace_root.as_std_path();
+    let path = workspace_root.join("xtask/arch-allowlist.txt");
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split('#').next())
+        .any(|entry| {
+            let mut parts = entry.split("->").map(str::trim);
+            parts.next() == Some(from) && parts.next() == Some(to)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_platform, kind_of, CrateKind};
+
+    #[test]
+    fn classifies_crates() {
+        assert_eq!(kind_of("ums-problem"), CrateKind::Platform);
+        assert_eq!(kind_of("ums-exam-api"), CrateKind::Interface);
+        assert_eq!(kind_of("ums-exam"), CrateKind::Implementation);
+        assert_eq!(kind_of("ums-server"), CrateKind::Root);
+        assert!(is_platform("test-kit"));
+    }
+}

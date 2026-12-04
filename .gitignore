@@ -29,3 +29,7 @@ pgdata/
 *.tar.gz
 *.zip
 *.bak
+
+# Rust build artefacts (server/ workspace)
+server/target/
+**/target/

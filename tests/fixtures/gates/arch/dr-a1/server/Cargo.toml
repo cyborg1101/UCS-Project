@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/modules/exam",
+    "crates/modules/attendance",
+]

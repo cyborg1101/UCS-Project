@@ -1,0 +1,5 @@
+[role]
+name = "api"
+instances = 3
+[modules]
+exam = 6

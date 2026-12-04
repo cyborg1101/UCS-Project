@@ -1,0 +1,9 @@
+# Role Pools file — role `scheduler` (SAD v3.2 §10.2, §13.4).
+# The scheduler publishes due kernel jobs and drives audit chaining.
+[role]
+name = "scheduler"
+instances = 2
+
+[modules]
+kernel = 1
+audit = 1

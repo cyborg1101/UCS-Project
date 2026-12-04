@@ -1,0 +1,20 @@
+[role]
+name = "jobs"
+instances = 2
+
+[modules]
+exam = 2
+integrity = 1
+identity = 1
+attendance = 1
+payment = 1
+cohort = 1
+notification = 1
+tenancy = 1
+facilities = 1
+qbank = 1
+conversation = 1
+aigrading = 1
+files = 1
+kernel = 1
+reporting = 1

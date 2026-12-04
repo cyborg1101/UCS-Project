@@ -1,0 +1,13 @@
+[package]
+name = "ums-integrity-api"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ums-problem = { path = "../../platform/problem"  }
+ums-public-id = { path = "../../platform/public-id"  }
+ums-messaging = { path = "../../platform/messaging"  }

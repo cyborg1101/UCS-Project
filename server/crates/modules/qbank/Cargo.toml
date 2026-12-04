@@ -1,0 +1,16 @@
+[package]
+name = "ums-qbank"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ums-problem = { path = "../../platform/problem"  }
+ums-db = { path = "../../platform/db"  }
+ums-messaging = { path = "../../platform/messaging"  }
+ums-audit = { path = "../../platform/audit"  }
+ums-idempotency = { path = "../../platform/idempotency"  }
+ums-qbank-api = { path = "../qbank-api"  }

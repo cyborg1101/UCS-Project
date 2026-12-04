@@ -1,0 +1,11 @@
+[package]
+name = "ums-system-tests"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Cross-module test crate (SAD v3.2 §10.2). Not published."
+
+[lints]
+workspace = true
+
+[dependencies]

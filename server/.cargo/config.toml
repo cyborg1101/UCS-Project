@@ -1,0 +1,9 @@
+# Cargo alias so that `cargo xtask ...` runs the repository tool (SAD v3.2 §10.2).
+# `cargo xtask` is the documented entry point (10.2, 12.9, 23.1); without this alias
+# the tool would only be reachable as `cargo run -p xtask --`.
+[alias]
+xtask = "run --quiet --package xtask --"
+
+# The workspace is self-contained: no dev-only registry overrides.
+[net]
+offline = false

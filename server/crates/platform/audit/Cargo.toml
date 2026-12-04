@@ -1,0 +1,13 @@
+[package]
+name = "ums-audit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ums-problem = { path = "../problem"  }
+ums-db = { path = "../db"  }
+ums-observability = { path = "../observability"  }

@@ -1,0 +1,9 @@
+[package]
+name = "ums-exam-api"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+
+[dev-dependencies]
+ums-qbank-api = { path = "../qbank-api" }

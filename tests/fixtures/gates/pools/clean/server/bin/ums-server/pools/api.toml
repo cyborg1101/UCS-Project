@@ -1,0 +1,21 @@
+[role]
+name = "api"
+instances = 3
+
+[modules]
+exam = 4
+integrity = 2
+identity = 2
+attendance = 1
+payment = 1
+cohort = 1
+notification = 1
+tenancy = 1
+facilities = 1
+qbank = 1
+conversation = 1
+aigrading = 1
+files = 1
+kernel = 1
+academic = 1
+platform = 1

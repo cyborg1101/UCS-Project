@@ -126,3 +126,45 @@
 | 17 | `cc932ed` | docs(phase0): add unpushed-commit index to execution log and correct count (§9) |
 
 المصدر الموثوق للفهرس هو `git log origin/main..main`. يُحدَّث هذا الجدول عند كل التزام جديد.
+
+## 10. تحديث: M3 / RST-02..RST-08 + ENF-01 — 2026-12-04 (دور التنفيذ الحالي)
+
+**الدفع:** لم يُنفَّذ أي `push` في هذا الدور (انظر P-1 و§11 أدناه). العمل محلي بالكامل.
+
+### 10.1 ما أُنجز بدليل قابل للتكرار
+
+| المعرّف | الحالة | الدليل (أمر + ناتج) |
+|---|---|---|
+| RST-02 | **ناجح** | 14 platform crate في `server/crates/platform/{problem,config,observability,crypto,public-id,db,cache,object-store,idempotency,audit,messaging,authn,realtime,test-kit}`؛ `cargo build --workspace` exit 0 بلا تحذير. الحدود حسب ترتيب §10.3 (لا crate أدنى يعتمد على أعلى) |
+| RST-03 | **ناجح** | 32 module crate (16 زوج `ums-{m}-api` + `ums-{m}`) بأسماء §10.2 وملاحظة §10.6 (`ums-cohorts` ← schema `cohort`، `ums-conversations` ← `conversation`، `ums-notifications` ← `notification`) |
+| EC-08 (49 عضواً) | **ناجح** | `cargo metadata --no-deps --format-version 1 \| jq '.workspace_members\|length'` = **49**؛ `cargo build --workspace` = Finished, 0 warning |
+| RST-04 | **ناجح** | `server/bin/ums-server` يقرأ `UMS_ROLE`، يقبل `{api,jobs,scheduler,relay,realtime,migrate}` ويرفض غيرها بـ exit **64**؛ كل دور مقبول يعلن "NOT IMPLEMENTED in Phase 0" بـ exit **78**؛ `pools/{api,jobs,scheduler,relay}.toml` بالقيم الفعلية |
+| RST-05 | **ناجح** | `cargo xtask check-arch` = PASS على الشجرة الحقيقية؛ DR-A1..A5 + allowlist DR-A4 (`server/xtask/arch-allowlist.txt`)؛ exit 41 عند المخالفة |
+| RST-06 / EC-10 | **ناجح** | `cargo xtask check-pools` = PASS؛ البيانات من `server/xtask/limits-13.4.toml` (69 / 101 / 100 / السقوف 1.25 و2.0) والبواية **تعيد اشتقاق الحساب** ولا تثق بالملف؛ exit 42 |
+| RST-07 / EC-11 | **جزئي مقصود** | `cargo xtask check-sql` = FAIL على الشجرة بـ `SQL-WALK` لأن `db/migrations/` غير موجودة بعد (M4 لم تبدأ). البوابة نفسها مُثبتة على fixtures: FORCE-RLS, LISTEN, SET-SESSION, SECDEF-SEARCHPATH, SECDEF-PUBLIC كلها تفشل بالسبب المتوقع. سياسة `search_path` = `UNDECIDED` (DEC-13 مفتوح) فترفض بـ `SQL-SECDEF-POLICY-UNDECIDED` بدل التخمين |
+| RST-08 / EC-12 | **منفَّذ مُثبَت جزئياً** | `cargo xtask migrate` يرفض: `MIGRATE-DUPLICATE-TIMESTAMP`, `MIGRATE-NAME`, `MIGRATE-NO-LOCK-TIMEOUT`, `MIGRATE-CHECKSUM-CHANGED`, `MIGRATE-INSERTED-BEFORE-APPLIED` (كلها مُثبتة على fixtures). التطبيق الحقيقي في `server/xtask/src/migrate_apply.rs` (معاملة لكل ترحيل + `SET LOCAL lock_timeout` + جدول تتبّع `platform.schema_migration` بتجزئة). **غير متحقَّق:** التشغيل الفعلي على PostgreSQL في نهاية M3، لأن `db/migrations/` تُنشأ في M4 |
+| DOC-03 / EC-24 | **أداة موجودة، المعيار غير متحقَّق** | `cargo xtask check-doc` يرفض SAD v3.2 الحالي بـ 98 مخالفة `DOC-0.6-VS-28` و`DOC-UNDEFINED-ID` — وهذا **هو SD-02 المتوقع**، وDEC-15 مفتوح (allowlist فارغ `server/xtask/doc-allowlist.txt`). البوابة تُثبت سلبيًا على ثلاثة fixtures |
+| ENF-01 | **ناجح** | `python3 tools/dev/prove_gates.py` → **26/26 proofs hold**: 21 مخالفة مزروعة تفشل بالرمز والقاعدة المتوقعين + 5 ضوابط سليمة تنجح. المولّد: `tools/dev/make_gate_fixtures.py` (74 ملفاً) |
+| اختبارات Rust | **ناجح** | `cargo test --workspace` → 27 اختباراً ناجحاً (unit داخل `xtask`, `ums-server`, `ums-test-kits`) |
+
+### 10.2 عيوب اكتُشفتها البراهين السلبية وأُصلحت (دليل على أن ENF-01 يعمل)
+
+1. `check-sql` كان يمرّر `SET search_path = ...` (غير محلي) — أُصلح ليسمح `SET LOCAL` فقط (§13.2).
+2. `check-doc` كان يقصّ §0.6 عند `Section 1` فيبتلع §22/§26/§28 — أُصلح القصّ عند `Section `.
+3. `check-pools` كان يقارن ملفات الدور بالجدول بلا اشتقاق — أُعيد بناؤه ليقرأ `limits-13.4.toml` ويعيد الحساب.
+4. `check-sql` كان يقرأ سياسة `search_path` من مسار المستودع لا من `server/xtask/` — أُصلح.
+
+### 10.3 ما لم يُنجز في هذا الدور (ولم يُدَّعَ)
+
+| المتبقي | السبب | الأثر على G0-EXIT |
+|---|---|---|
+| RST-09 (test-kit/nextest/مجلدات `server/tests/*`) | الحزمة موجودة بإعلان المجموعات الخمسة، لكن لا اختبارات تكامل فعلية بعد (لا شيء لاختباره قبل M4) | EC-17 غير متحقَّق |
+| RST-10 (`new-module` مُنفَّذ ومعطَّل على 17) | منفَّذ ومُختبَر (يرفض الوحدة السابعة عشرة بإشارة §10.7) | ناجح |
+| RST-11 (DR-A6/A7) | ينتظر DEC-12 (آلية custom lint لم تُحسم) | EC-13 غير متحقَّق |
+| SPK-01 | يحتاج PgBouncer ≥1.23 غير مثبّت، وDocker غير متوفر | EC-14 غير متحقَّق |
+| ENV-01/ENV-02 | `just`/`docker` غير مثبتين في هذه البيئة؛ Termux لم يُزل بعد | EC-15 غير متحقَّق |
+| M4..M8 | خارج ما نُفّذ في هذا الدور | EC-16..EC-26 غير متحقَّق |
+
+## 11. الالتزامات غير المدفوعة — الفهرس بعد دور M3
+
+`git log origin/main..main` هو المصدر الموثوق. آخر التزامات هذا الدور معرّفة في القسم التالي بعد الالتزام.

@@ -1,0 +1,5 @@
+[role]
+name = "jobs"
+instances = 2
+[modules]
+exam = 4
