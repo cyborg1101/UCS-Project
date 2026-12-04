@@ -29,7 +29,7 @@
     "check:indexes": "tsx tools/ci/check-indexes.ts",
     "check:pools": "tsx tools/ci/check-pools.ts",
     "check:money": "eslint --rulesdir tools/eslint-rules libs --ext .ts",
-    "check:traceability": "tsx tools/ci/check-traceability.ts",
+    "check:traceability": "UCS_REPO_ROOT=../.. tsx tools/ci/check-traceability.ts",
     "check:dev-auth": "tsx tools/ci/check-dev-auth.ts",
     "check:contracts": "tsx tools/ci/check-contracts.ts",
     "check:agent-config": "UCS_REPO_ROOT=../.. node tools/ci/check-agent-config.mjs",

@@ -45,6 +45,9 @@ export function validateTraceability(
   rootDir: string,
   doc: TraceabilityDoc,
   required: readonly string[],
+  // Root against which `source` documents are resolved. After REP-01 the docs stay at
+  // the repository root while test/implementation files live in legacy/ts-kernel.
+  sourceRoot: string = rootDir,
 ): ValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -76,7 +79,7 @@ export function validateTraceability(
     }
     if (typeof entry.source !== 'string' || entry.source.trim() === '') {
       errors.push(`${where}: missing source document`);
-    } else if (!exists(rootDir, entry.source.split('#')[0]!)) {
+    } else if (!exists(sourceRoot, entry.source.split('#')[0]!)) {
       errors.push(`${where}: source document does not exist: ${entry.source}`);
     }
 
@@ -123,8 +126,12 @@ export function validateTraceability(
 
 function main(): void {
   const rootDir = process.cwd();
-  const required = loadRequiredIds(rootDir);
-  const file = path.join(rootDir, 'docs/traceability.json');
+  // UCS_REPO_ROOT points at the repository root that owns docs/ (see check-agent-config).
+  const docsRoot = process.env.UCS_REPO_ROOT
+    ? path.resolve(rootDir, process.env.UCS_REPO_ROOT)
+    : rootDir;
+  const required = loadRequiredIds(docsRoot);
+  const file = path.join(docsRoot, 'docs/traceability.json');
   if (!fs.existsSync(file)) {
     console.error('check:traceability FAILED: docs/traceability.json is missing');
     process.exit(1);
@@ -138,7 +145,7 @@ function main(): void {
     process.exit(1);
   }
 
-  const { errors, warnings } = validateTraceability(rootDir, doc, required.required);
+  const { errors, warnings } = validateTraceability(rootDir, doc, required.required, docsRoot);
   for (const warning of warnings) console.warn(`WARN: ${warning}`);
   if (errors.length > 0) {
     for (const error of errors) console.error(`FAIL: ${error}`);
