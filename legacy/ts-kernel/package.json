@@ -32,7 +32,7 @@
     "check:traceability": "tsx tools/ci/check-traceability.ts",
     "check:dev-auth": "tsx tools/ci/check-dev-auth.ts",
     "check:contracts": "tsx tools/ci/check-contracts.ts",
-    "check:agent-config": "node tools/ci/check-agent-config.mjs",
+    "check:agent-config": "UCS_REPO_ROOT=../.. node tools/ci/check-agent-config.mjs",
     "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:agent-config && npm run check:contracts && npm run check:money && npm run check:grants && npm run check:rls && npm run check:indexes && npm run check:pools && npm run check:traceability && npm run check:dev-auth && npm test",
     "g:module": "tsx tools/generators/module/generate.ts",
     "demo:phase0": "tsx tools/demo/phase0.ts",

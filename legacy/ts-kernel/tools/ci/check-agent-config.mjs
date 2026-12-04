@@ -13,7 +13,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// Repository root that owns the agent configuration (opencode.json, .opencode/, AGENTS.md).
+// Defaults to two levels above this script. After REP-01 the TS tree lives in
+// legacy/ts-kernel while the agent configuration stays at the repository root, so
+// that package sets UCS_REPO_ROOT=../.. explicitly. The gate itself is unchanged.
+// Two roots: the agent configuration (opencode.json, .opencode/, AGENTS.md) and the
+// package whose scripts are validated. Both default to the package root; after REP-01
+// the agent configuration lives at the repository root, so UCS_REPO_ROOT overrides it.
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const root = process.env.UCS_REPO_ROOT
+  ? path.resolve(process.cwd(), process.env.UCS_REPO_ROOT)
+  : packageRoot;
+const readPackage = (rel) => fs.readFileSync(path.resolve(packageRoot, rel), 'utf8');
+const packageExists = (rel) => fs.existsSync(path.resolve(packageRoot, rel));
 const errors = [];
 const warnings = [];
 const fail = (m) => errors.push(m);
@@ -207,7 +219,7 @@ try {
 }
 let pkg = null;
 try {
-  pkg = JSON.parse(read('package.json'));
+  pkg = JSON.parse(readPackage('package.json'));
 } catch (error) {
   fail(`package.json: invalid JSON (${error.message})`);
 }
@@ -222,7 +234,7 @@ if (pkg) {
       }
       for (const match of command.matchAll(/(?:^|\s)((?:tools|apps|libs|scripts)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|mjs|js))/g)) {
         const target = match[1];
-        if (exists(target)) {
+        if (packageExists(target)) {
           if (knownMissing.has(target)) warn(`${target}: remove stale known-missing manifest entry; target now exists`);
         } else if (knownMissing.has(target)) {
           warn(`${name} -> ${target}: documented missing target in supplied snapshot`);
