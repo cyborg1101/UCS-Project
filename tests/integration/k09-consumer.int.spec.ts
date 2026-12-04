@@ -337,11 +337,51 @@ describe('[K09-T04] E-08: نسختان على الاشتراك نفسه — وا
       const outcomes = await Promise.all([a.pollOnce(), b.pollOnce()]);
       const kinds = outcomes.map((o) => o.kind);
 
-      // Exactly one replica did the work; the other was excluded by the lock.
+      // Exactly one replica did the work. The other did none: it either found
+      // the lock held (`lost-lock`) or, if it ran after the first replica had
+      // already committed and released the lock, found nothing left (`idle`).
+      // Both are correct E-08 outcomes; the invariant is the single effect.
+      // The deterministic `lost-lock` path is covered by the next test.
       expect(kinds.filter((k) => k === 'processed')).toHaveLength(1);
-      expect(kinds.filter((k) => k === 'lost-lock')).toHaveLength(1);
+      expect(kinds.filter((k) => k === 'lost-lock' || k === 'idle')).toHaveLength(1);
       expect(await results(name)).toHaveLength(1);
     });
+  });
+
+  it('a replica that finds the batch lock held reports lost-lock and does no work', async () => {
+    const name = 'k09-t04-held';
+    const seen: ConsumedEvent[] = [];
+    const consumer = makeConsumer(name, seen);
+    await consumer.subscribe();
+
+    await publish([{ tenant_id: TENANT_A, aggregate_seq: 1 }]);
+
+    // Hold the same session-scoped advisory lock the consumer takes per batch
+    // (libs/platform/messaging: `<schema>.consumer.<name>` hashed by
+    // hashtextextended). The lock is taken on this holder's own session, so
+    // the consumer's try-lock must fail deterministically.
+    const holder = new Client({ connectionString: urlFor('app_sample', db.name) });
+    await holder.connect();
+    try {
+      await holder.query(
+        `SELECT pg_advisory_lock(hashtextextended($1, 0))`,
+        [`sample.consumer.${name}`],
+      );
+      const blocked = await consumer.pollOnce();
+      expect(blocked).toEqual({ kind: 'lost-lock' });
+      expect(await results(name)).toEqual([]);
+      expect(seen).toEqual([]);
+    } finally {
+      await holder.query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [
+        `sample.consumer.${name}`,
+      ]);
+      await holder.end();
+    }
+
+    // Once released, the same event is processed exactly once.
+    const after = await consumer.pollOnce();
+    expect(after.kind).toBe('processed');
+    expect(await results(name)).toHaveLength(1);
   });
 });
 
