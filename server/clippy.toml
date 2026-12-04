@@ -1,0 +1,2 @@
+# Clippy thresholds (workspace-wide). Lints are enforced via [workspace.lints] once member crates exist.
+msrv = "1.100.1"

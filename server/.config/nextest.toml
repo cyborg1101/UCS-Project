@@ -1,0 +1,4 @@
+# cargo-nextest profile (RST-09 will add test groups).
+[profile.default]
+fail-fast = true
+slow-timeout = { period = "60s", terminate-after = 2 }

@@ -84,3 +84,18 @@
 **الدفع:** فشل مجدداً (`could not read Username`). الالتزامات غير المدفوعة: `git log origin/main..main` (14 التزاماً حتى `d4c70ad`).
 
 **المتبقي:** M3 (Rust workspace، ويحتاج تثبيت Rust الذي نجح)، M4..M8، و LICENSE بعد DEC-14، وإعادة تشغيل `check:agent-config` ضمن CI بعد الدفع.
+
+## 8. تحديث: M3 / RST-01 — 2026-12-04
+
+**الدفع:** أُعيد `setup_github_environment` فردّ بأن عمليات GitHub **للمالك فقط** في هذا المشروع؛ لا يُعاد المحاولة ولا تُنفَّذ أوامر GitHub موثّقة. وفق §0 بند 5 يُسجَّل الرفض ويُواصَل محلياً. الالتزامات غير المدفوعة: `git log origin/main..main`.
+
+| المعرّف | الحالة | الدليل |
+|---|---|---|
+| RST-01 | ناجح (الشروط الواردة في §7.2) | `server/Cargo.toml` (workspace بلا أعضاء بعد)، `rust-toolchain.toml` (1.100.1)، `rustfmt.toml`، `clippy.toml`، `deny.toml`، `.config/nextest.toml`؛ `cargo metadata --no-deps` exit 0؛ `panic = "unwind"` في `[profile.release]` |
+| RST-02..RST-11، SPK-01، ENV-01..02 | لم تُنفَّذ | — |
+
+**قرارات:** DEC-07 يبقى `PENDING-CONFIRM` (القيمة العاملة 1.100.1 المثبّتة فعلياً). `license-file` أُزيل من `server/Cargo.toml` لأن `LICENSE` غير موجود بانتظار DEC-14.
+
+**ملاحظة:** `cargo check --workspace` يفشل بـ «virtual manifest ... no members» وهذا متوقع قبل RST-02؛ لم يُدَّع نجاحه. تشغيل `cargo check` كبوابة يبدأ بعد إضافة الأعضاء.
+
+**المتبقي:** RST-02 (14 platform crate)، ثم RST-03..11، SPK-01، ENV-01..02، ثم M4..M8 وG0-EXIT.

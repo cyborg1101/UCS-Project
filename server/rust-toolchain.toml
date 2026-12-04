@@ -1,0 +1,5 @@
+# Version pinned per DEC-07 (working value: installed stable 1.100.1; owner confirmation PENDING-CONFIRM).
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

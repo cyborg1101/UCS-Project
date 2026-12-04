@@ -1,0 +1,14 @@
+# UCS Rust workspace (RST-01). Member crates are added by RST-02..RST-04 per SAD v3.2 §10.2.
+[workspace]
+resolver = "2"
+members = []
+
+[workspace.package]
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+
+# SAD v3.2 §10.4 / §13: unwinding is required so that panics are caught at task boundaries.
+[profile.release]
+panic = "unwind"
