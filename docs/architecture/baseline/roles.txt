@@ -1,0 +1,11 @@
+app_audit_chainer login=true bypassrls=false
+app_kernel login=true bypassrls=false
+app_relay login=true bypassrls=false
+app_sample login=true bypassrls=false
+consumer_reader login=false bypassrls=false
+migrator login=true bypassrls=false
+owner_kernel login=false bypassrls=false
+owner_sample login=false bypassrls=false
+postgres login=true bypassrls=true
+relay_reader login=false bypassrls=false
+reporting_reader login=true bypassrls=false

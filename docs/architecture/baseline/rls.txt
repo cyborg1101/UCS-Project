@@ -1,0 +1,12 @@
+kernel.aggregate_sequence rls=on force=true
+kernel.job_schedule rls=on force=true
+kernel.outbox rls=on force=true
+platform.tenant rls=on force=false
+sample.aggregate_sequence rls=on force=true
+sample.dead_letter rls=on force=true
+sample.idempotency_key rls=on force=true
+sample.inbox rls=on force=true
+sample.item rls=on force=true
+sample.offset rls=on force=true
+sample.outbox rls=on force=true
+sample.parked_event rls=on force=true
