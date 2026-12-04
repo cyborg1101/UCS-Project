@@ -1,5 +1,10 @@
 # UMS — Phase 0 Kernel
 
+> **Authority notice (BAS-03, 2026-12-04):** The binding architecture source is
+> `docs/architecture/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
+> used as binding. The execution plan is `docs/architecture/Migration_Remediation_Plan_Phase0.md`.
+> Working authority values are recorded as `PENDING-CONFIRM` in `docs/architecture/decisions-log.md`.
+
 Integrated University Management System. Phase 0 builds the kernel and platform
 components every later module depends on: tenant isolation, transactions, audit,
 messaging, idempotency, contracts, and the module generator.
@@ -147,7 +152,7 @@ Documents were moved under `docs/`. Use these paths:
 |---|---|
 | Accepted MVP scope and sequencing | `docs/Implementation Plan/MVP_Implementation_Plan.md` |
 | Functional/business requirements | `docs/BRD Document/BRD.md` |
-| Target architecture (authoritative SAD) | `docs/SAD Document/HLD/SAD_v2-1.md` |
+| Target architecture (binding SAD v3.2) | `docs/architecture/SAD_v3.2.md` |
 | Phase 0 execution detail | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` |
 | Technical remediation spec (ISSUE-001..028) | `docs/issues/phase0/issues.md` |
 
@@ -223,7 +228,7 @@ If the wrappers are not on `PATH`, the same commands work through
 - Money is `numeric`/decimal-string only; never JS `number` on a money path.
 - Events go through the transactional outbox; consumers are at-least-once with
   inbox deduplication.
-- `SAD_v2-1.md` is the approved architecture; `SAD_v3.md` is not.
+- `SAD_v3.2.md` is the approved architecture; `SAD_v3.md` is not.
 
 ---
 
@@ -317,7 +322,7 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
 
 ### Guardrails for the next agent
 
-- Use `SAD_v2-1.md`, the accepted MVP plan, and the BRD; never `SAD_v3.md`.
+- Use `SAD_v3.2.md`, the accepted MVP plan, and the BRD; never `SAD_v3.md`.
 - Do not weaken RLS, grants, tests, or architecture checks to get green.
 - Do not use superuser/owner connections to prove application tenant isolation.
 - Do not edit applied migrations; add corrective ones.

@@ -26,7 +26,7 @@ This map describes the current repository snapshot, not a permanent architecture
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
 | `docs/engineering/` | Agent-environment and evaluation documentation. |
 | `docs/BRD Document/` | Business requirements and supporting source material. |
-| `docs/SAD Document/HLD/` | Accepted SAD v2.1 architecture document. |
+| `docs/SAD Document/HLD/` | Binding SAD v3.2 architecture document (`docs/architecture/SAD_v3.2.md`). |
 | `docs/Implementation Plan/` | Accepted MVP and Phase 0 execution plans. |
 | `docs/issues/phase0/` | Technical remediation specification. |
 | `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |

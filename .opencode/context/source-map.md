@@ -6,15 +6,15 @@ This file is a navigation aid. It does not replace the referenced documents and 
 
 | Task | Read first | Then inspect |
 |---|---|---|
-| New product feature | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Exact BRD sections/FR/BR/AC in `docs/BRD Document/BRD.md`; relevant SAD sections in `docs/SAD Document/HLD/SAD_v2-1.md` |
+| New product feature | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Exact BRD sections/FR/BR/AC in `docs/BRD Document/BRD.md`; relevant SAD sections in `docs/architecture/SAD_v3.2.md` |
 | Requirement clarification | `docs/BRD Document/BRD.md` | MVP plan scope/decision table; identify open issues and contradictions |
-| Architecture/module boundary | `docs/SAD Document/HLD/SAD_v2-1.md` | `.dependency-cruiser.cjs`, current module tree, public entry points, tests |
+| Architecture/module boundary | `docs/architecture/SAD_v3.2.md` | `.dependency-cruiser.cjs`, current module tree, public entry points, tests |
 | Phase 0 task | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | `docs/issues/phase0/issues.md`, implementation, tests, package scripts |
 | Security/database issue | `docs/issues/phase0/issues.md` | Current migrations, DB tools, affected implementation and real-PostgreSQL tests |
 | API/event contract | Accepted SAD and relevant BRD requirements | `db/schemas-contract/`, `tools/contracts/`, producer/consumer code and tests |
 | API application | `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/.env.example` | Request-context middleware, auth guard, controller, idempotency adapter, tests |
 | Worker application | `apps/worker/src/main.ts`, `apps/worker/src/worker.module.ts` | Runtime services, relay/consumer wiring, config, tests |
-| Test/CI/release task | `package.json`, `vitest.workspace.ts`, `vitest.config.ts`, `.dependency-cruiser.cjs` | `tools/ci/` scripts, `docs/traceability.json`, actual CI files (currently absent) |
+| Test/CI/release task | `package.json`, `vitest.workspace.ts`, `vitest.config.ts`, `.dependency-cruiser.cjs` | `tools/ci/` scripts, `docs/traceability.json`, actual CI files (see .github/workflows/ci.yml (CI exists; no observed run, see README)) |
 | Module generation/demo | `tools/generators/module/generate.ts`, `tools/demo/phase0.ts` | `tests/unit/module-generator.spec.ts`, `tools/db/test-db.ts`, current module structure |
 | OpenCode configuration | `opencode.json`, `.opencode/agents/`, `.opencode/commands/`, `.opencode/skills/`, `.opencode/workflows/` | `.opencode/context/`, `docs/engineering/agent-environment.md`, installed OpenCode version |
 
@@ -22,7 +22,7 @@ This file is a navigation aid. It does not replace the referenced documents and 
 
 1. The accepted MVP plan controls accepted MVP scope and sequencing. Never shrink the owner's accepted scope based on an agent's preference.
 2. The BRD controls business behavior and acceptance criteria, subject to explicit later owner decisions recorded in the accepted plan or an approved change.
-3. SAD v2.1 is the accepted architecture source.
+3. SAD v3.2 is the binding architecture source (working authority per Migration_Remediation_Plan_Phase0.md §0, DEC-02 PENDING-CONFIRM).
 4. The Phase 0 plan controls Phase 0 execution detail, not product scope outside its remit.
 5. The remediation issue file is a diagnostic specification. Verify each issue against the current code before calling it open, fixed, or not applicable.
 6. README is a dated status/handoff snapshot. It is not a substitute for code/test evidence.

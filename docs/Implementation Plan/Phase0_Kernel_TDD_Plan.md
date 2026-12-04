@@ -1,5 +1,9 @@
 # خطة المرحلة 0: الأساس وهيكل Kernel (بأسلوب TDD)
 
+> **تنبيه سلطة (BAS-03، 2026-12-04):** هذه الوثيقة تشير إلى SAD v2.1 بوصفه مرجعاً معمارياً. **SAD v2.1 لم يعد ملزماً.** المرجع الملزم هو `docs/architecture/SAD_v3.2.md`. محتوى هذه الوثيقة لم يُعدَّل (DEC-03، قيمة عاملة `PENDING-CONFIRM`).
+
+> **Authority notice (BAS-03):** This document cites SAD v2.1 as binding. SAD v2.1 is no longer binding; the binding source is `docs/architecture/SAD_v3.2.md`. Content unchanged (DEC-03, working value `PENDING-CONFIRM`).
+
 الحالة: مسودة للمراجعة. تسبق أي كود.
 المراجع: SAD v2.1 (§7 Kernel، §8 الاتصال، §9 البيانات، §12 الأحداث، §14.5 التدقيق، §22 الاختبار، §24 القوالب)، BRD (BR-007، AC-039، AC-054)، الخطة الرئيسية `MVP_Implementation_Plan.md` §5 المرحلة 0.
 المدة: **4 أسابيع** (رُفعت من 3، انظر §5). مطوّر واحد.

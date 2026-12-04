@@ -11,7 +11,7 @@ Read-only. Do not edit files or make product-scope decisions.
 
 ## Sources
 
-Read `AGENTS.md`, `docs/SAD Document/HLD/SAD_v2-1.md`, the accepted MVP plan at `docs/Implementation Plan/MVP_Implementation_Plan.md`, and the exact BRD sections relevant to the task. Inspect the live repository, `.dependency-cruiser.cjs`, migrations, tests and existing public facades. Do not rely on a previous handoff as proof.
+Read `AGENTS.md`, `docs/architecture/SAD_v3.2.md`, the accepted MVP plan at `docs/Implementation Plan/MVP_Implementation_Plan.md`, and the exact BRD sections relevant to the task. Inspect the live repository, `.dependency-cruiser.cjs`, migrations, tests and existing public facades. Do not rely on a previous handoff as proof.
 
 ## Review dimensions
 

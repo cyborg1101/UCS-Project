@@ -1,5 +1,9 @@
 # خطة تنفيذ MVP: نظام الإدارة الجامعية المتكامل
 
+> **تنبيه سلطة (BAS-03، 2026-12-04):** هذه الوثيقة تشير إلى SAD v2.1 بوصفه مرجعاً معمارياً. **SAD v2.1 لم يعد ملزماً.** المرجع الملزم هو `docs/architecture/SAD_v3.2.md`. محتوى هذه الوثيقة لم يُعدَّل (DEC-03، قيمة عاملة `PENDING-CONFIRM`).
+
+> **Authority notice (BAS-03):** This document cites SAD v2.1 as binding. SAD v2.1 is no longer binding; the binding source is `docs/architecture/SAD_v3.2.md`. Content unchanged (DEC-03, working value `PENDING-CONFIRM`).
+
 الحالة: **معتمدة من مالك المنتج (التعديل 2).** تسبق أي كود.
 المراجع: BRD (1.0، الموقّع 28/9/2026)، SAD v2.1، SSD 1.0، ملخص التسليم المعماري.
 النطاق: الخلفية والبيانات والبنية، **وتطبيق ويب للإدارة (React) وتطبيق موبايل Flutter** (أندرويد)، ووحدة **الإشعارات**.

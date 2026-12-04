@@ -1,5 +1,10 @@
 # UCS — Repository Instructions for AI Agents and Contributors
 
+> **Authority notice (BAS-03, 2026-12-04):** The binding architecture source is
+> `docs/architecture/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
+> used as binding. The execution plan is `docs/architecture/Migration_Remediation_Plan_Phase0.md`.
+> Working authority values are recorded as `PENDING-CONFIRM` in `docs/architecture/decisions-log.md`.
+
 These rules apply repository-wide unless a deeper `AGENTS.md` overrides them. They govern engineering work; they do not replace the product requirements or approved architecture.
 
 ## 1. Mission and non-negotiable principles
@@ -23,7 +28,7 @@ All paths below are repository-root-relative. Start with the concern-specific so
 |---|---|---|
 | Accepted MVP scope, decisions, and delivery sequence | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
 | Functional/business requirements and acceptance criteria | `docs/BRD Document/BRD.md` | Trace behavior to exact FR/BR/AC identifiers and sections. Follow references to supporting material only when the BRD or task requires them. |
-| Target system architecture | `docs/SAD Document/HLD/SAD_v2-1.md` | This is the accepted SAD. Follow accepted decisions and record unresolved conflicts. |
+| Target system architecture | `docs/architecture/SAD_v3.2.md` | This is the binding SAD (v3.2). Follow accepted decisions and record unresolved conflicts. |
 | Phase 0 execution details | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | Use for Phase 0 task sequencing and its test-first acceptance criteria. Verify status in code and tests. |
 | Technical remediation findings and requested remediation | `docs/issues/phase0/issues.md` | Treat as a diagnostic/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
 | Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
@@ -31,7 +36,7 @@ All paths below are repository-root-relative. Start with the concern-specific so
 
 ### Document conflicts and missing references
 
-- The accepted architecture source is `docs/SAD Document/HLD/SAD_v2-1.md`.
+- The binding architecture source is `docs/architecture/SAD_v3.2.md`.
 - The repository README records that the old SAD v3 and the separate SSD file were removed. The MVP plan still contains historical references to SSD. **Do not assume those deleted files exist, do not recreate their content from memory, and do not silently substitute another resource file.** If a task depends on missing SSD material, report the exact gap and request an owner decision or a supplied source.
 - The BRD's MVP wording and the accepted MVP plan have a documented history of scope decisions. Use the accepted MVP plan and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP.
 - If two current authoritative sources conflict on behavior, scope, security, data ownership, or architecture, quote the exact paths/sections and stop for an owner decision.

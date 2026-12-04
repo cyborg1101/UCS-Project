@@ -1,5 +1,9 @@
 # Phase 0 Hardening & Repository Hygiene — Final Report
 
+> **تنبيه سلطة (BAS-03، 2026-12-04):** هذه الوثيقة تشير إلى SAD v2.1 بوصفه مرجعاً معمارياً. **SAD v2.1 لم يعد ملزماً.** المرجع الملزم هو `docs/architecture/SAD_v3.2.md`. محتوى هذه الوثيقة لم يُعدَّل (DEC-03، قيمة عاملة `PENDING-CONFIRM`).
+
+> **Authority notice (BAS-03):** This document cites SAD v2.1 as binding. SAD v2.1 is no longer binding; the binding source is `docs/architecture/SAD_v3.2.md`. Content unchanged (DEC-03, working value `PENDING-CONFIRM`).
+
 **Date:** 2026-11-18
 **Status:** COMPLETE — items 3.1–3.10 and §4.1–§4.3 executed and verified; §4.2 recorded NOT APPLICABLE.
 **Verdict:** **NOT READY** for the next MVP phase (see §8). The remaining gap is K-11 client/OpenAPI

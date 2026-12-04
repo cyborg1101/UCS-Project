@@ -3,7 +3,7 @@
 Trigger for a new module, cross-module interaction, Kernel/Platform change, database ownership change, auth/tenant model change, event/API contract change, infrastructure proposal or significant dependency.
 
 1. Collect the exact proposal, business driver and requested decision.
-2. Read `AGENTS.md`, accepted SAD v2.1, accepted MVP plan and relevant BRD requirements.
+2. Read `AGENTS.md`, binding SAD v3.2, accepted MVP plan and relevant BRD requirements.
 3. Inspect current code, module tree, public facades, migrations, tests and `.dependency-cruiser.cjs`.
 4. Map module ownership, dependency direction, data ownership, trust boundaries and transaction boundaries.
 5. Analyze security, consistency, retries/failure windows, observability, deployment, migration and backward-compatibility implications.

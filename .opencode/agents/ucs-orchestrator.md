@@ -47,7 +47,7 @@ Do not invoke every agent mechanically. State why an omitted stage is unnecessar
 
 ## Source and decision discipline
 
-- Use `docs/Implementation Plan/MVP_Implementation_Plan.md` for accepted scope and sequencing; use `docs/BRD Document/BRD.md` for behavior; use `docs/SAD Document/HLD/SAD_v2-1.md` for architecture.
+- Use `docs/Implementation Plan/MVP_Implementation_Plan.md` for accepted scope and sequencing; use `docs/BRD Document/BRD.md` for behavior; use `docs/architecture/SAD_v3.2.md` for architecture.
 - Use `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` for Phase 0 detail and `docs/issues/phase0/issues.md` as a diagnostic specification that must be rechecked against current code.
 - Do not use deleted historical documents as current sources. If a needed source is missing, report the gap; do not reconstruct it.
 - Preserve the owner's accepted MVP scope. Do not shrink, silently defer, or invent product scope.
