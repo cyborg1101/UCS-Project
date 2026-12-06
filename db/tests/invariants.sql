@@ -107,6 +107,69 @@ BEGIN
 END $$;
 
 -- =====================================================================
+-- I-3b  A runtime-created partition is guarded too (defect D-1 found by the
+--       first DB-06 run: ensure_month_partition() mints one partition per
+--       month, and a TRUNCATE trigger is NOT inherited from the parent).
+--
+--       Runs in an explicit transaction and ROLLBACKs: the partition is a
+--       fixture that must not survive, and DROP is correctly refused by the
+--       audit sql_drop guard (I-4 proves that guard separately).
+-- =====================================================================
+BEGIN;
+DO $$
+DECLARE
+  n int;
+  refused boolean := false;
+BEGIN
+  PERFORM audit.ensure_month_partition('2028-02-10'::timestamptz);
+
+  SELECT count(*) INTO n
+    FROM pg_trigger t
+   WHERE t.tgrelid = 'audit.audit_entry_202802'::regclass
+     AND t.tgname = 'audit_entry_no_truncate'
+     AND (t.tgtype & 32) = 32;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'I-3b: a freshly created audit partition has no TRUNCATE guard';
+  END IF;
+
+  -- negative case: the guard must actually refuse the statement
+  BEGIN
+    EXECUTE 'TRUNCATE audit.audit_entry_202802';
+  EXCEPTION WHEN insufficient_privilege THEN
+    refused := true;
+  END;
+  IF NOT refused THEN
+    RAISE EXCEPTION 'I-3b negative: TRUNCATE on a new partition was accepted';
+  END IF;
+
+  RAISE NOTICE 'I-3b new partitions are guarded and TRUNCATE is refused';
+END $$;
+ROLLBACK;
+
+-- =====================================================================
+-- I-3c  The guard cannot be disarmed quietly (defect D-2). A superuser can
+--       still disable an event trigger — no in-database control prevents
+--       that; the WORM anchor (SAD §15.5) is the detective control.
+-- =====================================================================
+DO $$
+DECLARE
+  caught boolean := false;
+BEGIN
+  BEGIN
+    EXECUTE 'SET LOCAL ROLE migrator';
+    EXECUTE 'ALTER TABLE audit.audit_entry DISABLE TRIGGER audit_entry_immutable';
+    EXECUTE 'RESET ROLE';
+  EXCEPTION WHEN insufficient_privilege THEN
+    caught := true;
+    BEGIN EXECUTE 'RESET ROLE'; EXCEPTION WHEN OTHERS THEN NULL; END;
+  END;
+  IF NOT caught THEN
+    RAISE EXCEPTION 'I-3c negative: migrator disarmed the append-only trigger';
+  END IF;
+  RAISE NOTICE 'I-3c disarming the audit guard is refused';
+END $$;
+
+-- =====================================================================
 -- I-4  Append-only: the audit log refuses UPDATE, DELETE and TRUNCATE even
 --      for the table owner, and one negative case is proven per verb.
 -- =====================================================================
