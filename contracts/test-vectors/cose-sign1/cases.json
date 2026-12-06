@@ -1,0 +1,10 @@
+{
+  "family": "cose-sign1",
+  "implemented": false,
+  "decisions_pending": [],
+  "blocked_by": "SP-03",
+  "subject": "COSE_Sign1 (ES256) over deterministic CBOR",
+  "reason": "Depends on cbor-deterministic AND on the device key material SP-04 provisions. Synthesising a signature would require inventing a key that no source defines.",
+  "cases": [],
+  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+}

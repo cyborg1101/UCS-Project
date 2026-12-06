@@ -1,0 +1,171 @@
+{
+  "family": "money",
+  "implemented": true,
+  "decisions_pending": [],
+  "source": "SAD v3.2 §6.5 row 'Money numeric(14,2)': rust_decimal, sent as a string; TS uses decimal.js and Number is prohibited; Dart uses Decimal. MONEY_SCALE=2, half-up rounding (away from zero), from legacy/ts-kernel/libs/shared/src/money.ts (K06-T05/T06, ISSUE-015).",
+  "rule": "Every amount is a decimal STRING (never a number, never exponent form). Arithmetic is exact at unlimited precision. `raw` is the exact result with trailing zeros removed; `display` is the same value quantised to 2 decimals with half-up rounding, which is how a value is persisted and serialised (toJSON).",
+  "cases": [
+    {
+      "id": "money-add-0.1-0.2",
+      "op": "add",
+      "a": "0.1",
+      "b": "0.2",
+      "expect": {
+        "raw": "0.3",
+        "display": "0.30"
+      },
+      "why": "The canonical float trap: 0.1+0.2 is 0.30000000000000004 in binary floating point. A vector that passes with f64 is not testing what the contract requires."
+    },
+    {
+      "id": "money-add-12.50-7.50",
+      "op": "add",
+      "a": "12.50",
+      "b": "7.50",
+      "expect": {
+        "raw": "20",
+        "display": "20.00"
+      }
+    },
+    {
+      "id": "money-sub-0.00-5.00",
+      "op": "sub",
+      "a": "0.00",
+      "b": "5.00",
+      "expect": {
+        "raw": "-5",
+        "display": "-5.00"
+      }
+    },
+    {
+      "id": "money-mul-10.00-2.5",
+      "op": "mul",
+      "a": "10.00",
+      "b": "2.5",
+      "expect": {
+        "raw": "25",
+        "display": "25.00"
+      }
+    },
+    {
+      "id": "money-mul-10.00-0",
+      "op": "mul",
+      "a": "10.00",
+      "b": "0",
+      "expect": {
+        "raw": "0",
+        "display": "0.00"
+      }
+    },
+    {
+      "id": "money-mul-neg-10.00-2",
+      "op": "mul",
+      "a": "-10.00",
+      "b": "2",
+      "expect": {
+        "raw": "-20",
+        "display": "-20.00"
+      }
+    },
+    {
+      "id": "money-div-10.00-4",
+      "op": "div",
+      "a": "10.00",
+      "b": "4",
+      "expect": {
+        "raw": "2.5",
+        "display": "2.50"
+      }
+    },
+    {
+      "id": "money-div-10.00--4",
+      "op": "div",
+      "a": "10.00",
+      "b": "-4",
+      "expect": {
+        "raw": "-2.5",
+        "display": "-2.50"
+      }
+    },
+    {
+      "id": "money-div-by-zero",
+      "op": "div",
+      "a": "10.00",
+      "b": "0",
+      "expect": {
+        "error": "division_by_zero"
+      },
+      "why": "Division by zero must be refused before any arithmetic library sees it (ISSUE-015)."
+    },
+    {
+      "id": "money-round-1.005",
+      "op": "round",
+      "a": "1.005",
+      "b": null,
+      "expect": {
+        "raw": "1.005",
+        "display": "1.01"
+      },
+      "why": "Half-up, not banker's rounding: 1.005 rounds away from zero to 1.01."
+    },
+    {
+      "id": "money-round-1.004",
+      "op": "round",
+      "a": "1.004",
+      "b": null,
+      "expect": {
+        "raw": "1.004",
+        "display": "1.00"
+      }
+    },
+    {
+      "id": "money-round-2.675",
+      "op": "round",
+      "a": "2.675",
+      "b": null,
+      "expect": {
+        "raw": "2.675",
+        "display": "2.68"
+      },
+      "why": "2.675 in binary floating point is 2.67499999999999982..., so an f64 implementation yields 2.67 and fails this vector."
+    },
+    {
+      "id": "money-max-numeric-14-2",
+      "op": "round",
+      "a": "999999999999.99",
+      "b": null,
+      "expect": {
+        "raw": "999999999999.99",
+        "display": "999999999999.99"
+      },
+      "why": "numeric(14,2) upper bound: 12 integer digits and 2 decimals."
+    },
+    {
+      "id": "money-reject-number-input",
+      "op": "add",
+      "a": 0.1,
+      "b": 0.2,
+      "expect": {
+        "error": "not_a_string"
+      },
+      "why": "A JSON number is rejected outright: Number/double is prohibited for money in TS and Dart (§6.5)."
+    },
+    {
+      "id": "money-reject-exponent",
+      "op": "round",
+      "a": "1e5",
+      "b": null,
+      "expect": {
+        "error": "not_a_decimal_string"
+      }
+    },
+    {
+      "id": "money-reject-nan",
+      "op": "round",
+      "a": "NaN",
+      "b": null,
+      "expect": {
+        "error": "not_a_decimal_string"
+      }
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "family": "public-id",
+  "implemented": true,
+  "decisions_pending": [
+    "DEC-08"
+  ],
+  "source": "SAD v3.2 §12.3 rule 3 (AC-039): the public identifier is {tenantCode}{base32(UUIDv7)}{hmac8}. §10.6: the tenant code is a two-letter registry code (tenancy.tenant.code, char(2)).",
+  "rule": "DEC-08 (MAC width and the exact MAC input) is PENDING-CONFIRM, so this family asserts ONLY the part both readings share: RFC 4648 base32 of the 16 UUID bytes, 26 characters, no padding, canonical (no non-zero unused tail bits). The MAC is NOT asserted here; see NOTES.md.",
+  "blocked_partially_by": "DEC-08",
+  "cases": [
+    {
+      "id": "public-id-b32-uuidv7",
+      "uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104",
+      "expect": {
+        "base32": "AGNG6C34GF6S5G2BH4WIUXLBAQ"
+      }
+    },
+    {
+      "id": "public-id-b32-zero",
+      "uuid": "00000000-0000-7000-8000-000000000000",
+      "expect": {
+        "base32": "AAAAAAAAABYABAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "id": "public-id-b32-max",
+      "uuid": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      "expect": {
+        "base32": "77777777777777777777777774"
+      },
+      "why": "The last character carries 2 pad bits set to zero, which is what makes the encoding canonical."
+    },
+    {
+      "id": "public-id-b32-tenant-a",
+      "uuid": "00000000-0000-7000-8000-0000000000aa",
+      "expect": {
+        "base32": "AAAAAAAAABYABAAAAAAAAAAAVI"
+      }
+    },
+    {
+      "id": "public-id-decode-canonical",
+      "decode": "AGNG6C34GF6S5G2BH4WIUXLBAQ",
+      "expect": {
+        "uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      }
+    },
+    {
+      "id": "public-id-reject-short",
+      "decode": "AGNG6C34GF6S5G2BH4WIUXLBA",
+      "expect": {
+        "error": "bad_length"
+      }
+    },
+    {
+      "id": "public-id-reject-noncanonical-tail",
+      "decode": "AAAAAAAAABYABAAAAAAAAAAAAB",
+      "expect": {
+        "error": "non_canonical_padding"
+      },
+      "why": "A non-zero unused tail bit means a second textual spelling for the same bytes (ISSUE-014)."
+    },
+    {
+      "id": "public-id-reject-lowercase",
+      "decode": "agng6c34gf6s5g2bh4wiuxlbaq",
+      "expect": {
+        "error": "bad_base32_char"
+      }
+    }
+  ]
+}

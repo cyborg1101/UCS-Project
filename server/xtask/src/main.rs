@@ -2,18 +2,21 @@
 //!
 //! Usage:
 //! ```text
-//! cargo xtask check-arch  [--root PATH] [--print-root]
-//! cargo xtask check-pools [--root PATH]
-//! cargo xtask check-sql   [--root PATH]
-//! cargo xtask check-doc   [--root PATH]
-//! cargo xtask check-trace [--root PATH]
-//! cargo xtask gen         [--root PATH]
-//! cargo xtask migrate     [--root PATH] [--dry-run] [--status]
-//! cargo xtask new-module  <name> --stamp <yyyymmddHHMM> [--root PATH]
-//! cargo xtask all         [--root PATH]
+//! cargo xtask check-arch     [--root PATH] [--print-root]
+//! cargo xtask check-pools    [--root PATH]
+//! cargo xtask check-sql      [--root PATH]
+//! cargo xtask check-doc      [--root PATH]
+//! cargo xtask check-trace    [--root PATH]
+//! cargo xtask check-contracts [--root PATH]
+//! cargo xtask gen            [--root PATH] [--write]
+//! cargo xtask vectors        [--root PATH] [--json]
+//! cargo xtask migrate        [--root PATH] [--dry-run] [--status]
+//! cargo xtask new-module     <name> --stamp <yyyymmddHHMM> [--root PATH]
+//! cargo xtask all            [--root PATH]
 //! ```
 //!
-//! Exit codes: 0 clean, otherwise the gate's own code (41..47) or 64 for usage.
+//! Exit codes: 0 clean, otherwise the gate's own code (41..47 for the gates, 50
+//! for a vector failure, 51 for a contract violation) or 64 for usage.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -25,7 +28,7 @@ const EXIT_USAGE: u8 = 64;
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if argv.is_empty() {
-        eprintln!("usage: cargo xtask <check-arch|check-pools|check-sql|check-doc|check-trace|gen|migrate|new-module|all> [args]");
+        eprintln!("usage: cargo xtask <check-arch|check-pools|check-sql|check-doc|check-trace|check-contracts|gen|vectors|migrate|new-module|all> [args]");
         return ExitCode::from(EXIT_USAGE);
     }
 
@@ -37,6 +40,8 @@ fn main() -> ExitCode {
     let mut dry_run = false;
     let mut status = false;
     let mut apply_now = false;
+    let mut write_now = false;
+    let mut as_json = false;
     let mut stamp = String::new();
     let mut positional: Vec<&str> = Vec::new();
 
@@ -68,6 +73,14 @@ fn main() -> ExitCode {
                 apply_now = true;
                 i += 1;
             }
+            "--write" => {
+                write_now = true;
+                i += 1;
+            }
+            "--json" => {
+                as_json = true;
+                i += 1;
+            }
             "--stamp" => {
                 let Some(value) = rest.get(i + 1) else {
                     eprintln!("--stamp needs a yyyymmddHHMM value");
@@ -94,7 +107,9 @@ fn main() -> ExitCode {
         "check-sql" => run_gate(&xtask::check_sql::CheckSql, &root),
         "check-doc" => run_gate(&xtask::check_doc::CheckDoc, &root),
         "check-trace" => run_gate(&xtask::check_trace::CheckTrace, &root),
-        "gen" => run_gate(&xtask::gen::GenCheck, &root),
+        "check-contracts" => run_check_contracts(&root),
+        "gen" => run_gen(&root, write_now),
+        "vectors" => run_vectors(&root, as_json),
         "migrate" => run_migrate(&root, dry_run, status, apply_now),
         "new-module" => run_new_module(&root, positional.first().copied(), &stamp),
         "all" => run_all(&root),
@@ -112,6 +127,112 @@ fn run_gate<G: Gate>(gate: &G, root: &std::path::Path) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(gate.exit_code())
+    }
+}
+
+/// Exit code for "the contracts tree violates the sources".
+const EXIT_CONTRACT_VIOLATION: u8 = 51;
+/// Exit code for "a vector did not match".
+const EXIT_VECTOR_FAILURE: u8 = 50;
+
+/// `cargo xtask check-contracts` — EC-18: every example validates against the
+/// schema that owns it, and no contract lives in two places.
+fn run_check_contracts(root: &std::path::Path) -> ExitCode {
+    let violations = xtask::contracts::validate(root);
+    let verdict = xtask::Verdict::with("check-contracts", violations);
+    print!("{}", verdict.render(root));
+    if verdict.is_pass() {
+        println!(
+            "check-contracts: PASS ({} envelope field(s), {} module producer(s) checked)",
+            xtask::contracts::ENVELOPE_FIELDS.len(),
+            xtask::contracts::MODULE_SCHEMAS.len()
+        );
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(EXIT_CONTRACT_VIOLATION)
+    }
+}
+
+/// `cargo xtask gen` — CON-04. Generate in memory, then either write (`--write`)
+/// or compare with the tree. A hand-edited snapshot is a violation.
+fn run_gen(root: &std::path::Path, write: bool) -> ExitCode {
+    let generated = match xtask::contracts::generate(root) {
+        Ok(files) => files,
+        Err(v) => {
+            let verdict = xtask::Verdict::with("gen", vec![v]);
+            print!("{}", verdict.render(root));
+            return ExitCode::from(EXIT_CONTRACT_VIOLATION);
+        }
+    };
+
+    if write {
+        return match xtask::contracts::write(root, &generated) {
+            Ok(paths) => {
+                println!("gen: wrote {} generated file(s)", paths.len());
+                for path in &paths {
+                    println!("  {path}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(v) => {
+                let verdict = xtask::Verdict::with("gen", vec![v]);
+                print!("{}", verdict.render(root));
+                ExitCode::from(EXIT_CONTRACT_VIOLATION)
+            }
+        };
+    }
+
+    let mut violations = xtask::contracts::compare(root, &generated);
+
+    // The pre-M5 `gen` gate validated the OpenAPI shell of every snapshot. Keep
+    // that check: a snapshot can only be valid if it is also well-formed.
+    for file in &generated {
+        if !file.path.starts_with("contracts/openapi/") {
+            continue;
+        }
+        if let Err(v) = xtask::gen::describe(&file.content) {
+            violations.push(v);
+        }
+    }
+
+    let verdict = xtask::Verdict::with("gen", violations);
+    print!("{}", verdict.render(root));
+    if verdict.is_pass() {
+        println!(
+            "gen: PASS ({} generated artefact(s) match the contracts)",
+            generated.len()
+        );
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(xtask::gen::GenCheck.exit_code())
+    }
+}
+
+/// `cargo xtask vectors` — EC-19: the vectors run in Rust with an exact match,
+/// and the declared families are reported as not implemented.
+fn run_vectors(root: &std::path::Path, as_json: bool) -> ExitCode {
+    match xtask::vectors::run(root) {
+        Ok(report) => {
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&xtask::vectors::report_json(&report))
+                        .unwrap_or_else(|_| "{}".to_string())
+                );
+            } else {
+                print!("{}", xtask::vectors::render(&report));
+            }
+            if report.all_implemented_passed() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(EXIT_VECTOR_FAILURE)
+            }
+        }
+        Err(violations) => {
+            let verdict = xtask::Verdict::with("vectors", violations);
+            print!("{}", verdict.render(root));
+            ExitCode::from(EXIT_VECTOR_FAILURE)
+        }
     }
 }
 

@@ -1,0 +1,10 @@
+{
+  "family": "ble-rotating-token",
+  "implemented": false,
+  "decisions_pending": [],
+  "blocked_by": "SP-04",
+  "subject": "Trunc16(HMAC(K_ble, nonce || slot)) rotating attendance token, 30-second slot",
+  "reason": "The construction is named in SAD §16.3, but K_ble provisioning is SP-04 and the slot epoch is not stated in the sources. The truncation length is 16 bytes (N-07) and is the only part that can be fixed today.",
+  "cases": [],
+  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+}

@@ -1,0 +1,10 @@
+{
+  "family": "close-code",
+  "implemented": false,
+  "decisions_pending": [],
+  "blocked_by": "—",
+  "subject": "The closing-code QR payload and its verification",
+  "reason": "SAD §16.2 says the app displays a closing code in QR format and the proctor scans it, and §15.3 names the application close codes 4001/4003 for the WebSocket. Neither section states the QR payload structure or any other close-code value, so a vector here would be invention.",
+  "cases": [],
+  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+}

@@ -1,0 +1,10 @@
+{
+  "family": "kek-off",
+  "implemented": false,
+  "decisions_pending": [],
+  "blocked_by": "SP-04",
+  "subject": "KEK_off = HMAC_keystore(K_dev, hall_code || paper_id)",
+  "reason": "The HMAC input is named in SAD §16.2, but K_dev comes from the keystore provisioning of SP-04 and the digest truncation is not stated. Writing a vector would fix both by accident.",
+  "cases": [],
+  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+}

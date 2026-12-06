@@ -1,0 +1,78 @@
+{
+  "family": "bigint",
+  "implemented": true,
+  "decisions_pending": [],
+  "source": "SAD v3.2 §6.5 row 'bigint': i64 in Rust, sent as a string; TS uses BigInt or a string; Dart uses a 64-bit int parsed from a string.",
+  "rule": "A bigint travels as a decimal string in [-2^63, 2^63-1]. `js_safe` reports whether the value also survives an IEEE-754 double, which is what makes the string transport mandatory rather than optional.",
+  "cases": [
+    {
+      "id": "bigint-i64-max",
+      "input": "9223372036854775807",
+      "expect": {
+        "i64": "9223372036854775807",
+        "js_safe": false
+      }
+    },
+    {
+      "id": "bigint-i64-min",
+      "input": "-9223372036854775808",
+      "expect": {
+        "i64": "-9223372036854775808",
+        "js_safe": false
+      }
+    },
+    {
+      "id": "bigint-2-53-plus-1",
+      "input": "9007199254740993",
+      "expect": {
+        "i64": "9007199254740993",
+        "js_safe": false
+      },
+      "why": "2^53+1 is the smallest integer a double cannot represent; a JSON number round-trip silently yields 9007199254740992."
+    },
+    {
+      "id": "bigint-2-53-minus-1",
+      "input": "9007199254740991",
+      "expect": {
+        "i64": "9007199254740991",
+        "js_safe": true
+      }
+    },
+    {
+      "id": "bigint-zero",
+      "input": "0",
+      "expect": {
+        "i64": "0",
+        "js_safe": true
+      }
+    },
+    {
+      "id": "bigint-overflow",
+      "input": "9223372036854775808",
+      "expect": {
+        "error": "out_of_range"
+      }
+    },
+    {
+      "id": "bigint-underflow",
+      "input": "-9223372036854775809",
+      "expect": {
+        "error": "out_of_range"
+      }
+    },
+    {
+      "id": "bigint-reject-number",
+      "input": 9007199254740993,
+      "expect": {
+        "error": "not_a_string"
+      }
+    },
+    {
+      "id": "bigint-reject-leading-zero",
+      "input": "007",
+      "expect": {
+        "error": "not_canonical"
+      }
+    }
+  ]
+}

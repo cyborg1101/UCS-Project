@@ -1,0 +1,10 @@
+{
+  "family": "cbor-deterministic",
+  "implemented": false,
+  "decisions_pending": [],
+  "blocked_by": "SP-03",
+  "subject": "Deterministic CBOR encoding (RFC 8949 §4.2) in Dart and Rust",
+  "reason": "The encoding is fixed by RFC 8949, but the artefact that must match is a Dart encoder, and SP-03 has not been run. A vector written only from the RFC would prove the Rust side against itself, which is not what the family exists for.",
+  "cases": [],
+  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+}
