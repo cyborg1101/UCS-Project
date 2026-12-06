@@ -342,3 +342,49 @@ cargo xtask check-sql        # exit 43 — 22 × SQL-SECDEF-POLICY-UNDECIDED ف�
   (لا علاقة لها بقاعدة البيانات، ولم أغيّر ما يمسّها).
 - WORM anchor (ISSUE-005) لم يُنفَّذ: Phase 1.
 - الدفع مستحيل (P-1)؛ الحزمة البديلة أدناه.
+
+### 13.7 إصلاح أداة كشفه DB-07، وملاحظة نزاهة على رسالة التزام
+
+**عيب الأداة (أُصلح في `cfc74f3`):** `postgres::Error`'s `Display` يطبع `db error`
+فقط؛ الرسالة الحقيقية وSQLSTATE في `DbError`. لذلك كان كل فشل `MIGRATE-SQL`
+يظهر كسطر غير قابل للتشخيص، ولا يمكن تمييز تصادم مخطط عن انقطاع اتصال. أضفت
+`describe()` التي تُخرج `message (SQLSTATE code)`. قبل الإصلاح كان سكربت DB-07
+يعيد `UNEXPECTED` لأن الشرط يبحث عن نص لا يُطبع أصلاً.
+
+**سكربت DB-07 (أُصلح في نفس الالتزام):** كان ينفّذ `cargo xtask` من جذر
+المستودع حيث لا ينطبق alias المعرَّف في `server/.cargo/config.toml` (exit 101)،
+ويمرّر `CARGO_TARGET_DIR` ككلمة أمر (exit 127). صار يعمل من `server/` مع
+`--root`، ويتحقق أن اللقطة هي الإصدار السابق (≥5 ترحيلات) حتى لا ينجح نسخ فارغ.
+
+**نتيجة نهائية بعد الإصلاح:**
+
+```
+stage6: cloned ucs_baseline_a -> ucs_m4_compat
+stage6: previous-release migrations already applied = 10
+stage6: cargo xtask migrate --apply exit=44
+stage6: first failing file = V202612061020__expand_platform_audit.sql failed
+  [MIGRATE-SQL] … failed: relation "audit_entry" already exists (SQLSTATE 42P07)
+stage6: PASS — recorded incompatibility reproduced
+```
+
+**ملاحظة نزاهة على `cfc74f3`:** رسالة الالتزام أُنشئت عبر صدفة فسّرت الشرائط
+المائلة العكسية (`backticks`) كأوامر، فسقطت أجزاء من نصها (عبارات بين قوسين
+فارغة). **محتوى الالتزام البرمجي سليم ومختبَر**؛ العيب في نص الرسالة فقط.
+لم أُصلحها بـ`--amend` لأن البروتوكول يمنع إعادة كتابة التاريخ. النص الصحيح هو
+هذا القسم، ويُقرأ معه.
+
+### 13.8 نتيجة التحقق النهائية (كل أمر ونتيجته)
+
+| الأمر | النتيجة |
+|---|---|
+| `cargo xtask migrate --apply` على `ucs_m4_final` | **7/7**، exit 0 |
+| `db/hardening/0001` + `0002` | exit 0، التأكيدات تمرّ |
+| `db/tests/invariants.sql` (إعادة تشغيل نهائية) | **exit 0** — I-1، I-2، I-3، I-3b، I-3c، I-4، I-5، I-6 |
+| `db/tests/stage6-compat.sh` | **exit 0** (الرفض المتوقَّع مُعاد إنتاجه) |
+| `cargo xtask migrate` (تحقق) | exit 0 |
+| `cargo xtask check-pools` | **PASS** |
+| `cargo xtask check-arch` | **PASS** |
+| `cargo test -p xtask` | **21 passed**، 0 failed |
+| `cargo xtask check-sql` | exit 43 — 22 × `SQL-SECDEF-POLICY-UNDECIDED` فقط (DEC-13 مفتوح) |
+| `git diff --check` | نظيف |
+| فحص الأسرار في الالتزامات | لا `.env`/credentials/`*.pem` |
