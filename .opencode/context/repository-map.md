@@ -23,12 +23,17 @@ This map describes the current repository snapshot, not a permanent architecture
 | `legacy/ts-kernel/tools/db/` | Migration and test-database tooling. |
 | `legacy/ts-kernel/tools/contracts/` | Contract conversion and compatibility helpers. |
 | `legacy/ts-kernel/tools/eslint-rules/` | Local lint rules, including the money-number guard. |
+| `docs/README.md` | Documentation navigation guide: directory ownership, source-by-question, document classes and naming rules. |
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
-| `docs/engineering/` | Agent-environment and evaluation documentation. |
-| `docs/BRD Document/` | Business requirements and supporting source material. |
-| `docs/SAD Document/HLD/` | Binding SAD v3.2 architecture document (`docs/architecture/SAD_v3.2.md`). |
+| `docs/engineering/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
+| `docs/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
+| `docs/BRD Document/` | Business requirements, the BRD writing guide and supporting source material. |
+| `docs/architecture/` | Binding SAD v3.2 (`SAD_v3.2.md`), decisions log, baselines and Phase 0 execution log. |
+| `docs/SAD Document/HLD/` | Historical SAD v2.1 architecture document (superseded by `docs/architecture/SAD_v3.2.md`); `Resource/` holds supporting material. |
 | `docs/Implementation Plan/` | Accepted MVP and Phase 0 execution plans. |
-| `docs/issues/phase0/` | Technical remediation specification. |
+| `docs/remediation/` | Central issue management: `MASTER_REMEDIATION_TRACKER.md`, `audits/` and `phase0/`. |
+| `docs/remediation/audits/` | Dated independent audit and reconciliation reports. |
+| `docs/remediation/phase0/` | Detailed Phase 0 technical issue specification (ISSUE-001..028). |
 | `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |
 | `.opencode/agents/` | One primary orchestrator and specialist subagents. |
 | `.opencode/skills/` | Reusable engineering skills, loaded on demand. |
@@ -54,6 +59,7 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - **Idempotency is verified end to end over HTTP** (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). There is still **no production write route**, so no product endpoint is claimed idempotent; the suite drives a test-only Nest module.
 - Nest DI in this repo is **explicit-token only**: `tsx`/esbuild does not emit `design:paramtypes`, so an implicit `constructor(private x: Type)` yields `undefined`. Guards: `legacy/ts-kernel/apps/worker/src/worker.module.spec.ts`, `legacy/ts-kernel/apps/api/src/dependency-injection.spec.ts`.
 - Repository hygiene pass removed a committed chat transcript, a stale duplicate snapshot (`Ai/`), a prompt dump and `legacy/ts-kernel/apps/.gitkeep`. Do not reintroduce transcripts or duplicate trees.
+- Documentation reorganization (2026-11-19) moved `docs/issues/phase0/issues.md` to `docs/remediation/phase0/issues.md`, placed the audit under `docs/remediation/audits/`, and kept `MASTER_REMEDIATION_TRACKER.md` at `docs/remediation/`. Old `docs/issues/` and `docs/audits/` directories no longer exist. See `docs/engineering/documentation-reorganization-report.md`.
 
 These are snapshot observations. If files or scripts have changed, update this map only after verifying the current tree and tests.
 

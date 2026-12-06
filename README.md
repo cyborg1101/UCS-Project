@@ -141,8 +141,7 @@ legacy/ts-kernel/        TypeScript oracle (read-only, MP-08). Everything below 
     unit/                 generator, check and i18n unit suites
   vitest.workspace.ts     named `unit` and `integration` projects
 server/ web/ mobile/ contracts/ deploy/   target layout (SAD §10.2); see each folder's README for owner task
-docs/                     authoritative product/architecture documents + traceability.json
-```
+docs/                     authoritative product/architecture documents, engineering records, remediation records + traceability.json
 ```
 
 ---
@@ -153,11 +152,15 @@ Documents were moved under `docs/`. Use these paths:
 
 | Concern | Path |
 |---|---|
+| Documentation navigation | `docs/README.md` |
 | Accepted MVP scope and sequencing | `docs/Implementation Plan/MVP_Implementation_Plan.md` |
 | Functional/business requirements | `docs/BRD Document/BRD.md` |
 | Target architecture (binding SAD v3.2) | `docs/architecture/SAD_v3.2.md` |
 | Phase 0 execution detail | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` |
-| Technical remediation spec (ISSUE-001..028) | `docs/issues/phase0/issues.md` |
+| Central remediation status (all phases) | `docs/remediation/MASTER_REMEDIATION_TRACKER.md` |
+| Technical remediation spec (ISSUE-001..028) | `docs/remediation/phase0/issues.md` |
+| Historical audits | `docs/remediation/audits/` |
+| Engineering execution evidence | `docs/engineering/` |
 
 `SAD_v3.md` and `SSD.md` were deleted by commit `0a89d0b` as superseded. Do not
 reintroduce them as target sources.
@@ -248,11 +251,11 @@ The security/remediation batch is committed as **`9dc01ee`**. It contains:
 - `legacy/ts-kernel/libs/modules/sample/src/items.ts` (minor cleanup)
 - `.eslintrc.cjs` (lint override for the ESLint rule file)
 - `docs/` document move (renames)
-- `docs/issues/phase0/issues.md` (remediation spec)
+- `docs/remediation/phase0/issues.md` (remediation spec)
 
 The supplied snapshot also includes the repository-local OpenCode environment. Agent permissions use the OpenCode **V1** schema; see `docs/engineering/agent-environment.md` and `.opencode/README.md`. Validate with `npm run check:agent-config`. Check `git status` before committing so that existing user changes are preserved.
 
-### Remediation status (from `docs/issues/phase0/issues.md`)
+### Remediation status (from `docs/remediation/phase0/issues.md`)
 
 | Issue | Status |
 |---|---|
@@ -307,8 +310,9 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
    behavior.
 7. **Runtime smoke checks.** `npm run api` and `npm run worker` were not run in
    this pass; verify startup and configuration before calling them runnable.
-8. **Remaining remediation issues.** Re-check `docs/issues/phase0/issues.md`
-   against current code; do not rely on the status table above.
+8. **Remaining remediation issues.** Re-check `docs/remediation/phase0/issues.md`
+   against current code and consult `docs/remediation/MASTER_REMEDIATION_TRACKER.md`
+   for recorded status; do not rely on the status table above.
 
 ### Phase 0 exit criteria (do not declare Phase 0 done without all of these)
 

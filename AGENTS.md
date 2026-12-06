@@ -26,13 +26,32 @@ All paths below are repository-root-relative. Start with the concern-specific so
 
 | Concern | Authoritative source | Rules |
 |---|---|---|
-| Accepted MVP scope, decisions, and delivery sequence | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
-| Functional/business requirements and acceptance criteria | `docs/BRD Document/BRD.md` | Trace behavior to exact FR/BR/AC identifiers and sections. Follow references to supporting material only when the BRD or task requires them. |
-| Target system architecture | `docs/architecture/SAD_v3.2.md` | This is the binding SAD (v3.2). Follow accepted decisions and record unresolved conflicts. |
+| Functional/business requirements and acceptance criteria | `docs/BRD Document/BRD.md` | Defines what the system must do: actors, flows, business rules and functional AC. Trace behavior to exact FR/BR/AC identifiers and sections. |
+| Target system architecture | `docs/architecture/SAD_v3.2.md` | Defines how the architecture must be shaped: module boundaries, contracts, dependency direction and architecture decisions. This is the binding SAD (v3.2); SAD v2.1 is historical context only. Record unresolved conflicts. |
+| Accepted MVP scope, decisions, and delivery sequence | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Defines what is delivered and when. Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
 | Phase 0 execution details | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | Use for Phase 0 task sequencing and its test-first acceptance criteria. Verify status in code and tests. |
-| Technical remediation findings and requested remediation | `docs/issues/phase0/issues.md` | Treat as a diagnostic/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
+| General remediation status (all phases) | `docs/remediation/MASTER_REMEDIATION_TRACKER.md` | The single central record of issue status and IDs for every phase. It records status; it does not prove a fix and cannot close an item without verification evidence. |
+| Phase 0 technical issue details | `docs/remediation/phase0/issues.md` | Treat as a detailed technical/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
+| Historical independent audits | `docs/remediation/audits/` | Dated review findings. Preserve each audit's history; verify current code before treating a finding as open or closed. |
+| Engineering execution evidence | `docs/engineering/` | Dated environment guides, ADRs, verification/hardening reports and observed command results. An ADR's own status controls whether a decision is accepted. |
+| Documentation navigation | `docs/README.md` | Explains directory ownership, document classes and naming rules. It is navigation, not authority. |
 | Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
 | Executable engineering policy | Source, migrations, tests, `package.json`, `opencode.json`, `.dependency-cruiser.cjs`, and CI configuration | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. |
+
+Use the BRD for behavior, the SAD for architecture, the Implementation Plan for scope and sequencing, the Master Tracker for recorded issue status, the audits for historical findings, and the engineering reports for dated execution evidence. Source, migrations, tests and observed command output establish what was actually implemented.
+
+### Decision precedence
+
+When sources disagree, use this order and stop for an owner decision if the conflict is material:
+
+1. **Verified implementation evidence:** current source, migrations, tests and observed command output establish what exists and works.
+2. **Explicit product-owner decisions:** an accepted decision recorded in the MVP plan, an accepted ADR, or a dated owner decision.
+3. **Approved requirements and architecture:** BRD behavior and accepted SAD structure, subject to later owner decisions.
+4. **Accepted implementation plans:** scope, sequencing and phase acceptance criteria.
+5. **Master Remediation Tracker:** recorded issue status and IDs. It never overrides code/test evidence and never closes an item by itself.
+6. **Audits and engineering reports:** dated historical findings and execution evidence. Re-verify before relying on them.
+
+Do not resolve a conflict by silently shrinking or expanding MVP scope, reinterpreting a requirement, or treating a document's existence as proof of implementation.
 
 ### Document conflicts and missing references
 
@@ -40,9 +59,11 @@ All paths below are repository-root-relative. Start with the concern-specific so
 - The repository README records that the old SAD v3 and the separate SSD file were removed. The MVP plan still contains historical references to SSD. **Do not assume those deleted files exist, do not recreate their content from memory, and do not silently substitute another resource file.** If a task depends on missing SSD material, report the exact gap and request an owner decision or a supplied source.
 - The BRD's MVP wording and the accepted MVP plan have a documented history of scope decisions. Use the accepted MVP plan and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP.
 - If two current authoritative sources conflict on behavior, scope, security, data ownership, or architecture, quote the exact paths/sections and stop for an owner decision.
+- `docs/remediation/MASTER_REMEDIATION_TRACKER.md` is the single central issue-status record for all phases. Do not create a per-phase tracker. Its status is recorded state, not automatic proof of closure.
+- Files in `docs/remediation/audits/` are dated historical reviews. Preserve their content; reconciliation belongs in the tracker or a separate dated reconciliation audit.
 - Re-open source documents when starting substantial work. Do not rely on a prior chat, generated summary, agent handoff, or cached context as the sole authority.
 
-For a fast starting point, load `.opencode/skills/ucs-project-context/SKILL.md` and consult `.opencode/context/source-map.md` and `.opencode/context/repository-map.md`.
+For a fast starting point, read `docs/README.md`, load `.opencode/skills/ucs-project-context/SKILL.md`, and consult `.opencode/context/source-map.md` and `.opencode/context/repository-map.md`.
 
 ## 3. Repository and implementation reality
 

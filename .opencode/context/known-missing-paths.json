@@ -1,7 +1,8 @@
 {
-  "snapshotDate": "2026-11-18",
+  "snapshotDate": "2026-11-19",
   "description": "Explicitly known missing targets in the current repository snapshot. Remove an entry as soon as the target is implemented or no longer referenced.",
   "paths": {
-    "docs/kernel-guide.md": "README mentions a future kernel guide; it is not present in this snapshot."
+    "docs/kernel-guide.md": "README mentions a future kernel guide; it is not present in this snapshot.",
+    "docs/remediation/audits/reconciliation-audit-2026-11-19.md": "Listed in the target documentation layout but not present in the repository. Its content was not invented; record the reconciliation in the Master Tracker or add a dated audit when available."
   }
 }
