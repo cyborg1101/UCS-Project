@@ -78,7 +78,7 @@
         "title": "UCS event envelope",
         "type": "object",
         "x-decision": "DEC-09",
-        "x-decision-note": "DEC-09 has no signed owner approval yet. The working value is SAD §17.3's eight fields. The fields the legacy Zod envelope added (event_version, aggregate_type, aggregate_id, aggregate_seq, metadata, causation_id) are excluded because DEC-09 does not list them. This file must be re-reviewed when DEC-09 is confirmed; excluding aggregate_seq while E-09 (SAD §17.5) orders by it is a recorded open tension (see contracts/README.md, risk R-M5-01).",
+        "x-decision-note": "DEC-09 has no signed owner approval yet; the working value is SAD §17.3's eight fields. R-M5-01 is RESOLVED and needs no envelope change: §17.2 states ordering is by log_seq, and log_seq is assigned by the log at append time, so it can never be a producer-side wire field; §17.4 G3 (ordering per aggregate) and §17.5 E-09 (aggregate_seq ahead) are therefore satisfied by columns on messaging.event_log, exactly as the legacy table already had them. The legacy Zod envelope was wrong only in putting aggregate_type/aggregate_id/aggregate_seq on the wire. Those, plus event_version, metadata and causation_id, stay excluded because §17.3 does not name them. DEC-09 still requires the owner's signature to close formally; see docs/architecture/m5-exit-audit.md §2-3.",
         "x-decision-status": "PENDING-CONFIRM",
         "x-owner-task": "CON-02",
         "x-source": "SAD v3.2 §17.3 (\"The Envelope carries the fields: event_id, event_type, schema_version, tenant_id, occurred_at, correlation_id, producer, and payload\")"
