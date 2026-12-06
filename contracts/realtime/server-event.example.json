@@ -1,0 +1,9 @@
+{
+  "type": "event",
+  "correlation_id": "01JB7QK4M2XR9T3N8V5CDGFH0P",
+  "event_type": "exam.paper_finalized",
+  "channel": "exam:019a6f0a-1b22-7c55-8d10-6a0e4b77c9aa",
+  "payload": {
+    "paper_id": "019a6f0a-1b22-7c55-8d10-6a0e4b77c9aa"
+  }
+}

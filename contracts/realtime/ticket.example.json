@@ -1,0 +1,7 @@
+{
+  "format": "JWS",
+  "alg": "ES256",
+  "ttl_seconds": 30,
+  "single_use": true,
+  "max_connection_seconds": 900
+}

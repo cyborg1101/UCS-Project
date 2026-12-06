@@ -1,0 +1,15 @@
+{
+  "event_id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104",
+  "event_type": "kernel.job_due",
+  "schema_version": 1,
+  "tenant_id": "00000000-0000-7000-8000-0000000000aa",
+  "occurred_at": "2026-12-06T09:15:42.123456Z",
+  "correlation_id": "01JB7QK4M2XR9T3N8V5CDGFH0P",
+  "producer": "kernel",
+  "payload": {
+    "jobId": "019a6f0a-1b22-7c55-8d10-6a0e4b77c9aa",
+    "module": "kernel",
+    "jobType": "retention_sweep",
+    "payload": {}
+  }
+}

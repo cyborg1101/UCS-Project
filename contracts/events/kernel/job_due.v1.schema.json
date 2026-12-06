@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ucs.local/contracts/events/kernel/job_due.v1.schema.json",
+  "title": "kernel.job_due v1 payload",
+  "description": "A scheduled kernel job became due. The timer lives in kernel.job_schedule and the Kernel emits this event; it does not execute module work (SAD \u00a77.4.1, \u00a77.4.2). This file describes the PAYLOAD only: the event as it travels is this object inside the envelope of contracts/events/envelope.schema.json.",
+  "x-owner-task": "CON-02",
+  "x-source": "SAD v3.2 \u00a717.4 (catalogue entry kernel.job_due), \u00a77.4.1",
+  "x-event-type": "kernel.job_due",
+  "x-schema-version": 1,
+  "x-envelope": "../envelope.schema.json",
+  "x-migrated-from": "legacy/ts-kernel/db/schemas-contract/kernel.job_due.v1.json",
+  "x-migration-note": "Faithful move, not a redesign: field names and required-ness are copied from the legacy oracle unchanged so the contract has exactly one home. No field was renamed to snake_case and no constraint was tightened here, because either would be a breaking change that needs its own schema_version (SAD \u00a711.6) and an owner decision. The camelCase/snake_case inconsistency between these payload fields and SAD \u00a77.4.3's snake_case JSON is recorded as risk R-M5-02 in contracts/README.md, not silently fixed.",
+  "type": "object",
+  "required": [
+    "jobId",
+    "module",
+    "jobType"
+  ],
+  "properties": {
+    "jobId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifier of the row in kernel.job_schedule that became due."
+    },
+    "module": {
+      "type": "string",
+      "description": "The module that owns the job. SAD \u00a76.1 names the sixteen schema names, but the legacy contract accepts any string and tightening it to an enum would be a breaking change, so the set is documented and not enforced at v1."
+    },
+    "jobType": {
+      "type": "string",
+      "description": "The job kind within the module (SAD \u00a77.6)."
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true,
+      "default": {},
+      "description": "Opaque per-job parameters. Nested inside the envelope's payload, which is the legacy shape and is preserved."
+    }
+  }
+}

@@ -1,0 +1,52 @@
+; contracts/sync/sync-item.cddl
+;
+; The signed sync item of SAD v3.2 §6.5 and §16.1.
+;
+; Declared structural schema (CON-02): this file states the wire structure that
+; Rust and Dart must both encode identically. It is NOT a binding, not a
+; generated artefact, and not evidence that CBOR/COSE works — SP-03 (deterministic
+; CBOR and COSE in Dart) decides that, and contracts/test-vectors/cose-sign1/ is
+; declared NOT IMPLEMENTED until SP-03 lands.
+;
+; Source: §6.5 "the payload is deterministic CBOR containing op_id, op_type,
+; op_version, tenant_id, paper_id or session_id, client_monotonic_ms, boot_count,
+; and prev_hash. The protected header contains alg = ES256 and kid = jkt."
+; Encoding: RFC 8949 §4.2 deterministic encoding (shortest form, definite lengths,
+; map keys sorted bytewise).
+
+sync-item = {
+  ; COSE_Sign1 structure (RFC 9052 §4.2), CBOR tag 18.
+  ;   protected : bstr  — the serialised protected header below
+  ;   unprotected : map — empty in this contract
+  ;   payload     : bstr — the deterministic CBOR of sync-payload
+  ;   signature   : bstr — 64 bytes, ES256 over Sig_structure
+  18 => [
+    protected : bstr .cbor protected-header,
+    unprotected : {},
+    payload : bstr .cbor sync-payload,
+    signature : bstr .size 64
+  ]
+}
+
+protected-header = {
+  1 => -7,        ; alg: ES256 (COSE algorithm label 1, value -7)
+  4 => tstr,      ; kid: the JWK thumbprint (jkt) of the device key
+}
+
+sync-payload = {
+  "op_id" : tstr,               ; UUIDv7 of the operation, the idempotency arbiter
+  "op_type" : tstr,             ; the operation kind, e.g. "answer.upsert"
+  "op_version" : uint,          ; the server accepts the current and the two previous (§16.1)
+  "tenant_id" : tstr,           ; UUIDv7
+  ? "paper_id" : tstr,          ; exactly one of paper_id / session_id (see constraint)
+  ? "session_id" : tstr,
+  "client_monotonic_ms" : uint, ; elapsedRealtime, never the wall clock (§16.2 T-01)
+  "boot_count" : uint,          ; restart detection (§16.2 T-02)
+  "prev_hash" : bstr .size 32   ; SHA-256 of the previous item's payload
+}
+
+; Constraint recorded from §6.5 ("paper_id or session_id"): every payload carries
+; at least one of the two. CDDL cannot express "at least one of", so the rule is
+; asserted by the Rust runner in contracts/test-vectors/ and, from Phase 1, by the
+; Sync Gateway. A payload with neither is rejected with SYN-... once that code is
+; assigned (see contracts/errors/error-codes.json, required_future_assignments).

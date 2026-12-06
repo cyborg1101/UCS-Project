@@ -10,10 +10,13 @@ pub mod check_doc;
 pub mod check_pools;
 pub mod check_sql;
 pub mod check_trace;
+pub mod contracts;
 pub mod gate;
 pub mod gen;
+pub mod json_schema;
 pub mod migrate;
 pub mod migrate_apply;
 pub mod new_module;
+pub mod vectors;
 
 pub use gate::{Gate, Verdict, Violation};

@@ -1,0 +1,4 @@
+{
+  "4001": "connection lifetime ended; reconnect with a new ticket",
+  "4003": "unauthorized channel requested"
+}

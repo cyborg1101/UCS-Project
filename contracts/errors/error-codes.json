@@ -1,0 +1,89 @@
+{
+  "$comment": "The single source of truth for UCS error codes (SAD v3.2 §11.6 row 'Error codes': 'contracts/errors/error-codes.json | Constants in Rust, TS, and Dart | A removed code is not reused'). Rust/TS/Dart constants are generated from this file by `cargo xtask gen`; do not hand-write them.",
+  "schema": "ucs.error-codes/1",
+  "owner_task": "CON-02",
+  "sources": [
+    "SAD v3.2 §11.6 (error codes contract; a removed code is not reused)",
+    "SAD v3.2 §10.6 (the {MODULE}-{nnn} convention, exemplar EXAM-012)",
+    "SAD v3.2 §7.5 (each module has an errors enum; ums-problem converts to application/problem+json)",
+    "SAD v3.2 §11.1 (application/problem+json, RFC 9457: type, title, status, detail, instance, code, correlation_id)"
+  ],
+  "format": {
+    "pattern": "^[A-Z][A-Z0-9]{2,15}-[0-9]{3}$",
+    "template": "{MODULE}-{nnn}",
+    "numbering": "Three digits, per module, starting at 001, monotonically increasing. A number is never reused after its code is retired, and a retired code never returns with a new meaning (§11.6).",
+    "modules": {
+      "IDENTITY": "identity",
+      "TENANCY": "tenancy",
+      "ACADEMIC": "academic",
+      "COHORT": "cohort",
+      "FACILITIES": "facilities",
+      "ATTENDANCE": "attendance",
+      "QBANK": "qbank",
+      "EXAM": "exam",
+      "AIGRADING": "aigrading",
+      "INTEGRITY": "integrity",
+      "PAYMENT": "payment",
+      "CONVERSATION": "conversation",
+      "FILES": "files",
+      "NOTIFICATION": "notification",
+      "REPORTING": "reporting",
+      "KERNEL": "kernel"
+    },
+    "modules_note": "The prefix is the uppercase form of the module's *schema* name from SAD §6.1/§10.6, not the crate name: cohort/conversation/notification are the schemas of ums-cohorts/ums-conversations/ums-notifications. KERNEL covers the seven kernel-owned components of §7.4.1 (routing, BFF, sync gateway, authn context, WS ticket issuer, saga orchestrator, timers)."
+  },
+  "problem_json": {
+    "media_type": "application/problem+json",
+    "rfc": 9457,
+    "fields": {
+      "type": "string (URI reference) — a stable documentation anchor, not the code",
+      "title": "string — short, non-technical, localised",
+      "status": "integer — the HTTP status, repeated in the body",
+      "detail": "string — the Arabic message selected by the code (NFR-USE-005); never an internal message or SQL text (§7.5, S-09)",
+      "instance": "string — the Correlation-ID of the request",
+      "code": "string — the {MODULE}-{nnn} value from this registry",
+      "correlation_id": "string — ULID (SAD §12.4)"
+    },
+    "forbidden": "Internal messages, stack traces, and SQL error text are never placed in `detail` (SAD §7.5, §22 S-09)."
+  },
+  "codes": [
+    {
+      "code": "EXAM-012",
+      "module": "EXAM",
+      "http_status": null,
+      "title_ar": null,
+      "title_en": null,
+      "binding": "format-exemplar",
+      "source": "SAD v3.2 §10.6 and §7.5 both cite EXAM-012 purely as the shape of the convention ('such as EXAM-012'); neither assigns it a condition, a status, or a message.",
+      "note": "Kept in the registry so the format has a live exemplar that the validator can check. It carries no semantics and MUST NOT be emitted by any handler until Phase 1 assigns it through an ADR-free change to this file. Because it has no recorded meaning, the Arabic-message rule below does not apply to it."
+    }
+  ],
+  "required_future_assignments": [
+    {
+      "requirement": "AC-039",
+      "source": "SAD v3.2 §12.3 rule 3",
+      "condition": "A public identifier fails to decode or its HMAC does not verify (including a valid identifier minted for another tenant).",
+      "http_status": 403,
+      "must_record": "A SECURITY.CROSS_TENANT_ACCESS entry in the audit chain.",
+      "blocked_by": "DEC-08 (MAC width and encoding of the public identifier) is PENDING-CONFIRM, so the module that owns this code and its number cannot be fixed yet.",
+      "status": "UNASSIGNED"
+    },
+    {
+      "requirement": "SAD §11.1",
+      "source": "SAD v3.2 §11.1 (Errors row), §7.5",
+      "condition": "Any request rejected for a reason the module can name.",
+      "http_status": null,
+      "must_record": "Each module's thiserror enum maps to exactly one code here; `ums-problem` renders problem+json from it.",
+      "blocked_by": "NI-02: Phase 0 has no business endpoints, so no module has an errors enum to map yet.",
+      "status": "UNASSIGNED"
+    }
+  ],
+  "retired_codes": [],
+  "rules": [
+    "A code matches format.pattern and its prefix is a key of format.modules.",
+    "A code appears once; duplicates are a contract error.",
+    "A number, once retired, is listed in retired_codes and never reissued.",
+    "A code with binding = 'assigned' carries a non-null http_status and title_ar.",
+    "A removed code is not reused (§11.6)."
+  ]
+}

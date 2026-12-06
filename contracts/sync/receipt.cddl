@@ -1,0 +1,43 @@
+; contracts/sync/receipt.cddl
+;
+; The signed per-item receipt of SAD v3.2 §7.4.1 (Sync Gateway: "returns a
+; signed receipt for each item") and §16.1 ("A signed receipt for each item").
+;
+; Declared structural schema (CON-02). Same status as sync-item.cddl: it states
+; the wire structure Rust and Dart must agree on, and is not evidence that COSE
+; works. contracts/test-vectors/cose-sign1/ is NOT IMPLEMENTED until SP-03.
+;
+; The status vocabulary is fixed by the sources and is closed:
+;   ACCEPTED  — SAD §18.2 ("the response ACCEPTED or DUPLICATE")
+;   DUPLICATE — SAD §18.2, §22 QS-05, §16.2 T-07
+; A receipt that carries any other status is a contract violation, which is what
+; the Rust runner in contracts/test-vectors/ asserts.
+
+receipt = {
+  ; COSE_Sign1 over the receipt payload, signed by the server's sync key.
+  18 => [
+    protected : bstr .cbor receipt-protected,
+    unprotected : {},
+    payload : bstr .cbor receipt-payload,
+    signature : bstr .size 64
+  ]
+}
+
+receipt-protected = {
+  1 => -7,        ; alg: ES256
+  4 => tstr       ; kid: the server sync key id, so a client can pick the rotation window
+}
+
+receipt-payload = {
+  "op_id" : tstr,                      ; echoes sync-payload.op_id; the join key
+  "status" : "ACCEPTED" / "DUPLICATE",
+  "log_seq" : uint,                    ; the event log position the item landed at (§17.2 orders by log_seq)
+  "server_time" : tstr,                ; UTC ISO-8601, so the client can recompute server_time_offset (§16.1)
+  "tenant_id" : tstr,
+  ? "reason" : tstr                    ; required only for a rejection; v1 has no rejection status (see note)
+}
+
+; Note: v1 of this contract has no REJECTED status, because neither §16.1 nor
+; §18.2 names one for a per-item receipt — a rejected item is refused at the batch
+; level before items are parsed. Adding a third status therefore requires a new
+; receipt schema_version (§11.6), not a silent extension of this union.
