@@ -1,0 +1,38 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ums/api-client": [
+        "packages/api-client/src/index.ts"
+      ],
+      "@ums/http": [
+        "packages/http/src/index.ts"
+      ],
+      "@ums/ui": [
+        "packages/ui/src/index.ts"
+      ],
+      "@ums/i18n": [
+        "packages/i18n/src/index.ts"
+      ],
+      "@ums/realtime": [
+        "packages/realtime/src/index.ts"
+      ],
+      "@ums/money-time": [
+        "packages/money-time/src/index.ts"
+      ],
+      "@ums/tooling": [
+        "packages/tooling/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "packages/**/*.ts"
+  ],
+  "exclude": [
+    "**/fixtures/**",
+    "**/dist/**"
+  ]
+}
