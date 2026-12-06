@@ -54,3 +54,21 @@ cargo xtask check-contracts --root /home/user/webapp   # 51 on violation
 cargo xtask vectors --root /home/user/webapp           # 50 on a mismatched case
 cargo xtask gen --root /home/user/webapp               # 51 on snapshot drift
 ```
+
+## Decisions and the M5 exit audit
+
+`docs/architecture/m5-exit-audit.md` records the exit audit. Two outcomes concern this
+tree:
+
+- **R-M5-01 resolved, no envelope change.** §17.2 orders events by `log_seq`, which the log
+  assigns at append time and no producer can know, so it can never be a wire field. §17.4
+  G3 and §17.5 E-09 (`aggregate_seq`) are therefore satisfied by **columns on
+  `messaging.event_log`**, exactly as the legacy table already had them. The legacy Zod
+  envelope was wrong only in putting `aggregate_*` on the wire. Carried forward as **D-01**
+  (an event-store column obligation for Phase 1), not a contract defect.
+- **DEC-09** is implemented to §17.3's eight fields and fully verified, but formal closure
+  is an owner act and stays `PENDING-CONFIRM`. Nothing else about it is unsettled.
+- **DEC-08** still blocks the MAC. The public-id vectors assert only the undisputed
+  `tenantCode` + `base32(UUIDv7)` parts, and **no MAC or cryptographic guarantee is
+  claimed anywhere** until width, encoding and input are decided.
+
