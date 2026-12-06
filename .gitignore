@@ -33,3 +33,6 @@ pgdata/
 # Rust build artefacts (server/ workspace)
 server/target/
 **/target/
+
+# CON-01 client generation output (see docs/architecture/spikes/SP-08.md)
+tools/codegen/out/
