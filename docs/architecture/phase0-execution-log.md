@@ -305,3 +305,40 @@ RLS+FORCE: kernel.* (3/3)، tenancy.tenant
 ### 13.5 الالتزامات غير المدفوعة (محدَّث)
 
 لا دفع. P-1 قائم. الالتزامات الجديدة أدناه.
+
+### 13.6 فهرس الالتزامات غير المدفوعة بعد دور M4 المكمِّل
+
+`main` = `0eda095` (قبل سجل هذا الفهرس)، `origin/main` = `d43d2cb`،
+**ahead 4 / behind 0**. لا دفع، ولا `--force`، ولا إعادة كتابة تاريخ.
+
+| # | Commit | المهمة | الملخص |
+|---|---|---|---|
+| 1 | `1a53435` | DB-01..04، DB-08 | إعادة بناء سلسلة الترحيل في تخطيط ADR-38 |
+| 2 | `67a7a27` | **DB-05** | `db-parity-report.md` + `parity-catalogue.sql` (EC-16) |
+| 3 | `3b25832` | **DB-06** | إغلاق D-1/D-2 + إصلاح تأكيدين لا يمكن أن يفشلا (EC-17) |
+| 4 | `0eda095` | **DB-07** | `stage6-compat.sh` + نتيجة المرحلة 6 الموثَّقة |
+
+**أوامر التحقق المنفَّذة في هذا الدور:**
+
+```
+createdb -O migrator ucs_m4_final
+psql -v ON_ERROR_STOP=1 -d ucs_m4_final -f db/bootstrap/0001_roles.sql
+DATABASE_URL=postgres://migrator@127.0.0.1:5432/ucs_m4_final cargo xtask migrate --apply   # 7/7 OK
+psql -v ON_ERROR_STOP=1 -d ucs_m4_final -f db/hardening/0001_audit_event_trigger.sql       # OK
+psql -v ON_ERROR_STOP=1 -d ucs_m4_final -f db/hardening/0002_audit_guard_repair.sql        # OK
+psql -X -v ON_ERROR_STOP=1 -d ucs_m4_final -f db/tests/invariants.sql                      # exit 0
+psql -X -q -d ucs_baseline_a -f db/tests/parity-catalogue.sql > baseline.catalogue
+psql -X -q -d ucs_m4_final    -f db/tests/parity-catalogue.sql > final.catalogue
+cargo xtask migrate          # exit 0 (تحقق فقط)
+cargo xtask check-pools      # PASS
+cargo xtask check-sql        # exit 43 — 22 × SQL-SECDEF-POLICY-UNDECIDED فقط (DEC-13 مفتوح)
+```
+
+**حدود معلنة (لم أدّعِ إنجازها):**
+
+- `check-sql` لا يزال يفشل **بالتصميم** بـ`SQL-SECDEF-POLICY-UNDECIDED` ما دام
+  DEC-13 مفتوحاً؛ BR-11 في الخطة يسمح بذلك صراحةً. لم أخفض البوابة.
+- `cargo xtask check-arch` و`check-doc`/`check-trace`/`gen` لم تُعَد في هذا الدور
+  (لا علاقة لها بقاعدة البيانات، ولم أغيّر ما يمسّها).
+- WORM anchor (ISSUE-005) لم يُنفَّذ: Phase 1.
+- الدفع مستحيل (P-1)؛ الحزمة البديلة أدناه.
