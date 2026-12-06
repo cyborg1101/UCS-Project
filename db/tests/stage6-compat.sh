@@ -1,16 +1,70 @@
 #!/usr/bin/env bash
 # DB-07 (stage 6) — migration compatibility against the previous release.
 #
-# Applies the branch chain to a clone of the frozen previous-release snapshot
-# (docs/architecture/baseline, EC-05) and reports whether it applies.
-# Expected and recorded result: it does NOT — see docs/architecture/db-parity-report.md.
-# The chain is a rebuild for an empty database, not a delta on the legacy schema.
+# Clones the frozen previous-release snapshot (docs/architecture/baseline,
+# EC-05 snapshot database) and applies the branch chain to it.
+#
+# RECORDED RESULT: it does NOT apply. The first collision is
+# V202612061020 with `relation "audit_entry" already exists` (exit 44),
+# because the new chain is a rebuild for an empty database and not a delta
+# over the legacy schema. See docs/architecture/db-parity-report.md (DB-07).
+#
+# This script asserts that outcome rather than pretending it succeeds: a
+# "pass" here means "the recorded incompatibility still reproduces".
+#
+# Usage:  bash db/tests/stage6-compat.sh
+#   SNAP_DB   snapshot database to clone   (default ucs_baseline_a)
+#   WORK_DB   disposable clone name        (default ucs_m4_compat)
+#   PSQL      how to reach the cluster     (default "sudo -u postgres psql")
 set -u
-SNAP="${SNAP_DB:-ucs_baseline_a}"; WORK="${WORK_DB:-ucs_m4_compat}"
-psql -q -d postgres -c "DROP DATABASE IF EXISTS $WORK" >/dev/null
-psql -q -d postgres -c "CREATE DATABASE $WORK TEMPLATE $SNAP OWNER migrator" >/dev/null || exit 2
-echo "cloned $SNAP -> $WORK"
-cd "$(dirname "$0")/../.." || exit 2
-DATABASE_URL="postgres://migrator@127.0.0.1:5432/$WORK" cargo xtask migrate --apply; rc=$?
-echo "stage6 exit=$rc (expected 44: the first colliding file is V202612061020)"
-exit $rc
+
+SNAP="${SNAP_DB:-ucs_baseline_a}"
+WORK="${WORK_DB:-ucs_m4_compat}"
+PSQL="${PSQL:-sudo -u postgres psql}"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+
+cd "$ROOT" || exit 2
+
+# 1. Clone the previous-release snapshot. A template copy needs no active
+#    connections on the source, which is why it is used instead of pg_dump.
+$PSQL -q -d postgres -c "DROP DATABASE IF EXISTS $WORK" >/dev/null || exit 2
+$PSQL -q -d postgres -c "CREATE DATABASE $WORK TEMPLATE $SNAP OWNER migrator" >/dev/null || exit 2
+echo "stage6: cloned $SNAP -> $WORK"
+
+# 2. Confirm this really is the previous release, so a silently empty clone
+#    cannot produce a false pass.
+APPLIED=$($PSQL -X -q -d "$WORK" -tAc \
+  "SELECT count(*) FROM public.schema_migrations" 2>/dev/null || echo 0)
+echo "stage6: previous-release migrations already applied = $APPLIED"
+if [ "$APPLIED" -lt 5 ]; then
+  echo "stage6: FAIL — the snapshot is not the previous release (expected >= 5)"
+  exit 3
+fi
+
+# 3. Apply the branch chain. --apply uses DATABASE_URL.
+#
+#    `cargo xtask` is a cargo alias defined in server/.cargo/config.toml, so
+#    the command has to run from server/ with --root pointing at the repo.
+set +e
+(
+  cd "$ROOT/server" || exit 2
+  export DATABASE_URL="postgres://migrator@127.0.0.1:5432/$WORK"
+  if [ -n "${CARGO_TARGET_DIR:-}" ]; then export CARGO_TARGET_DIR; fi
+  cargo xtask migrate --root "$ROOT" --apply
+) > /tmp/stage6.out 2>&1
+rc=$?
+set -e
+echo "stage6: cargo xtask migrate --apply exit=$rc"
+first=$(grep -oE 'V[0-9]{12}__[a-z_]+\.[a-z]+ failed' /tmp/stage6.out | head -1)
+[ -n "${first:-}" ] && echo "stage6: first failing file = $first"
+grep -E 'already exists|MIGRATE-SQL' /tmp/stage6.out | head -2
+
+# 4. The recorded outcome is a refusal at 1002/1020. Anything else means the
+#    compatibility story changed and this file must be re-read.
+if [ "$rc" -eq 44 ] && grep -q 'already exists' /tmp/stage6.out; then
+  echo "stage6: PASS — recorded incompatibility reproduced (chain is a rebuild, not a delta)"
+  exit 0
+fi
+
+echo "stage6: UNEXPECTED — exit=$rc, outcome differs from the recorded result"
+exit 4

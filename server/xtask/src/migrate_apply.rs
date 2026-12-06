@@ -138,7 +138,7 @@ fn apply_one(
     tx.batch_execute(&sql).map_err(|err| {
         vec![Violation::new(
             "MIGRATE-SQL",
-            format!("{} failed: {err}", migration.key),
+            format!("{} failed: {}", migration.key, describe(&err)),
         )]
     })?;
 
@@ -163,6 +163,21 @@ fn apply_one(
             format!("commit failed for {}: {err}", migration.key),
         )]
     })
+}
+
+/// Render a PostgreSQL error so the operator sees *why* a migration failed.
+///
+/// `postgres::Error`'s `Display` prints only the generic "db error"; the
+/// server-supplied message (`relation "audit_entry" already exists`) and the
+/// SQLSTATE live in the `DbError` source. Losing them turns every migration
+/// failure into an unactionable line, which DB-07 (stage 6) surfaced: the
+/// recorded incompatibility was reported as `db error` and could not be told
+/// apart from a connection drop.
+fn describe(err: &postgres::Error) -> String {
+    match err.as_db_error() {
+        Some(db) => format!("{} (SQLSTATE {})", db.message(), db.code().code()),
+        None => err.to_string(),
+    }
 }
 
 /// Keep only characters that can appear in a PostgreSQL timeout literal.
