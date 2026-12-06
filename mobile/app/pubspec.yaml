@@ -1,0 +1,20 @@
+name: ums_app
+description: The UCS Android app (Flutter). Structure only in Phase 0.
+publish_to: none
+version: 0.0.0
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ums_core:
+    path: ../packages/ums_core
+  ums_api:
+    path: ../packages/ums_api
+
+flutter:
+  uses-material-design: true

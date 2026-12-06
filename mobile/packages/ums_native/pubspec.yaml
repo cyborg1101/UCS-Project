@@ -1,0 +1,16 @@
+name: ums_native
+description: The only place Kotlin/Java may live (DR-M1). Pigeon-exposed capabilities.
+publish_to: none
+version: 0.0.0
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+resolution: workspace
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.ucs.ums_native
+        pluginClass: UmsNativePlugin

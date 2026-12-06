@@ -1,0 +1,15 @@
+name: ums_mobile_workspace
+description: UCS mobile Dart pub workspace (MOB-01). Structure only in Phase 0.
+publish_to: none
+version: 0.0.0
+
+environment:
+  # Declared range, not a verified build: the Dart SDK is absent from the current
+  # environment, so `dart pub get` / `flutter analyze` have NOT been run (see README).
+  sdk: '>=3.5.0 <4.0.0'
+
+workspace:
+  - app
+  - packages/ums_core
+  - packages/ums_api
+  - packages/ums_native

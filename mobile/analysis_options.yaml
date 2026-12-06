@@ -1,0 +1,21 @@
+# The UCS mobile analysis options (MOB-02).
+#
+# SAD §10.5 DR-M2 is a package-boundary rule enforced by tools/check-mobile.mjs, because
+# Dart's own linter has no cross-package boundary rule. What the analyser can enforce is
+# the money rule: money is a decimal string (SAD §6.5) and must never be a double.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Money in a `double` is not a style opinion; it is the DR-W2/DR-M2 equivalent for Dart.
+    avoid_double_and_int_checks: error
+    always_declare_return_types: error
+  exclude:
+    - '**/*.g.dart'
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - prefer_final_locals
+    - public_member_api_docs

@@ -1,0 +1,13 @@
+name: ums_api
+description: The generated /bff and /sync client for UCS mobile. Only those two families.
+publish_to: none
+version: 0.0.0
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  ums_core:
+    path: ../ums_core
