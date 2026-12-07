@@ -181,20 +181,32 @@ pub fn evaluate_table(limits: &Limits) -> Vec<Violation> {
 
 fn load_limits(path: &Path) -> Result<Limits, Violation> {
     let text = std::fs::read_to_string(path).map_err(|err| {
-        Violation::new("POOLS-LIMITS", format!("cannot read {}: {err}", path.display()))
+        Violation::new(
+            "POOLS-LIMITS",
+            format!("cannot read {}: {err}", path.display()),
+        )
     })?;
     let value: toml::Value = toml::from_str(&text)
         .map_err(|err| Violation::new("POOLS-LIMITS", format!("{}: {err}", path.display())))?;
 
     let budget = value.get("budget").ok_or_else(|| {
-        Violation::new("POOLS-LIMITS", format!("{}: missing [budget]", path.display()))
+        Violation::new(
+            "POOLS-LIMITS",
+            format!("{}: missing [budget]", path.display()),
+        )
     })?;
     let sad = value.get("sad").ok_or_else(|| {
         Violation::new("POOLS-LIMITS", format!("{}: missing [sad]", path.display()))
     })?;
-    let table = value.get("roles").and_then(toml::Value::as_table).ok_or_else(|| {
-        Violation::new("POOLS-LIMITS", format!("{}: missing [roles.*]", path.display()))
-    })?;
+    let table = value
+        .get("roles")
+        .and_then(toml::Value::as_table)
+        .ok_or_else(|| {
+            Violation::new(
+                "POOLS-LIMITS",
+                format!("{}: missing [roles.*]", path.display()),
+            )
+        })?;
 
     let int = |v: &toml::Value, key: &str| -> Result<u32, Violation> {
         v.get(key)
@@ -259,7 +271,10 @@ fn int_row(row: &toml::Value, key: &str, path: &Path) -> Result<u32, Violation> 
         .ok_or_else(|| {
             Violation::new(
                 "POOLS-LIMITS",
-                format!("{}: roles.*.{key} is missing or not a positive integer", path.display()),
+                format!(
+                    "{}: roles.*.{key} is missing or not a positive integer",
+                    path.display()
+                ),
             )
         })
 }
@@ -320,7 +335,10 @@ fn read_role_clients(dir: &Path) -> Result<BTreeMap<String, u32>, Violation> {
             .get("name")
             .and_then(toml::Value::as_str)
             .ok_or_else(|| {
-                Violation::new("POOLS-SHAPE", format!("{}: missing role.name", path.display()))
+                Violation::new(
+                    "POOLS-SHAPE",
+                    format!("{}: missing role.name", path.display()),
+                )
             })?;
         let instances = role
             .get("instances")
@@ -329,14 +347,20 @@ fn read_role_clients(dir: &Path) -> Result<BTreeMap<String, u32>, Violation> {
             .ok_or_else(|| {
                 Violation::new(
                     "POOLS-SHAPE",
-                    format!("{}: role.instances must be a positive integer", path.display()),
+                    format!(
+                        "{}: role.instances must be a positive integer",
+                        path.display()
+                    ),
                 )
             })?;
         let modules = value
             .get("modules")
             .and_then(toml::Value::as_table)
             .ok_or_else(|| {
-                Violation::new("POOLS-SHAPE", format!("{}: missing [modules]", path.display()))
+                Violation::new(
+                    "POOLS-SHAPE",
+                    format!("{}: missing [modules]", path.display()),
+                )
             })?;
 
         for (module, size) in modules {
@@ -364,6 +388,9 @@ fn read_role_clients(dir: &Path) -> Result<BTreeMap<String, u32>, Violation> {
 
 #[cfg(test)]
 mod tests {
+    // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::{db_role_for_module, evaluate_table, load_limits, Limits, RoleLimit};
     use std::collections::BTreeMap;
 
@@ -390,7 +417,11 @@ mod tests {
         let limits = load_limits(&path).expect("limits file");
         assert_eq!(limits.pool_total, 69);
         assert_eq!(limits.clients_total, 101);
-        assert!(evaluate_table(&limits).is_empty(), "{:?}", evaluate_table(&limits));
+        assert!(
+            evaluate_table(&limits).is_empty(),
+            "{:?}",
+            evaluate_table(&limits)
+        );
     }
 
     #[test]
@@ -398,7 +429,11 @@ mod tests {
         let mut roles = BTreeMap::new();
         roles.insert(
             "app_exam".to_string(),
-            RoleLimit { pool_size: 14, clients: 16, ceiling: 1.25 },
+            RoleLimit {
+                pool_size: 14,
+                clients: 16,
+                ceiling: 1.25,
+            },
         );
         let mut limits = limits_with(roles);
         limits.clients_total = 101;
@@ -412,7 +447,11 @@ mod tests {
         let mut roles = BTreeMap::new();
         roles.insert(
             "app_reporting".to_string(),
-            RoleLimit { pool_size: 1, clients: 6, ceiling: 2.0 },
+            RoleLimit {
+                pool_size: 1,
+                clients: 6,
+                ceiling: 2.0,
+            },
         );
         let limits = limits_with(roles);
         let rules: Vec<_> = evaluate_table(&limits).iter().map(|v| v.rule).collect();

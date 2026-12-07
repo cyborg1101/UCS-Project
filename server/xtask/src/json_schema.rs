@@ -78,7 +78,11 @@ pub fn validate(schema: &Value, instance: &Value, root: &Value, path: &str) -> R
         let types: Vec<&str> = match expected {
             Value::String(s) => vec![s.as_str()],
             Value::Array(items) => items.iter().filter_map(Value::as_str).collect(),
-            _ => return Err(format!("{path}: `type` must be a string or an array of strings")),
+            _ => {
+                return Err(format!(
+                    "{path}: `type` must be a string or an array of strings"
+                ))
+            }
         };
         if !types.iter().any(|t| matches_type(instance, t)) {
             return Err(format!(
@@ -314,7 +318,9 @@ pub fn check_format(format: &str, text: &str) -> Result<(), String> {
             if is_event_type(text) {
                 Ok(())
             } else {
-                Err(format!("\"{text}\" is not a {{module}}.{{entity}}_{{past_verb}} name"))
+                Err(format!(
+                    "\"{text}\" is not a {{module}}.{{entity}}_{{past_verb}} name"
+                ))
             }
         }
         "error-code" => {
@@ -395,7 +401,7 @@ fn is_ulid(text: &str) -> bool {
     }
     bytes[1..].iter().all(|b| {
         b.is_ascii_digit()
-            || ((b'A'..=b'Z').contains(b) && !matches!(*b, b'I' | b'L' | b'O' | b'U'))
+            || ((*b).is_ascii_uppercase() && !matches!(*b, b'I' | b'L' | b'O' | b'U'))
     })
 }
 
@@ -422,7 +428,10 @@ fn is_error_code(text: &str) -> bool {
         return false;
     };
     let module_ok = (3..=16).contains(&module.len())
-        && module.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
+        && module
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_uppercase)
         && module
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
@@ -641,7 +650,7 @@ impl Parser {
                     self.pos = start;
                     return Ok((1, Some(1)));
                 }
-                let min: u32 = first.parse().map_or(1, |n| n);
+                let min: u32 = first.parse().unwrap_or(1);
                 match self.peek() {
                     Some('}') => {
                         self.pos += 1;
@@ -665,7 +674,7 @@ impl Parser {
                         if second.is_empty() {
                             Ok((min, None))
                         } else {
-                            Ok((min, Some(second.parse().map_or(min, |n| n))))
+                            Ok((min, Some(second.parse().unwrap_or(min))))
                         }
                     }
                     _ => Err("malformed {n}".to_string()),
@@ -682,7 +691,18 @@ fn match_nodes(nodes: &[Node], text: &[char], pos: usize, end: usize) -> bool {
         return pos == end;
     };
     match first {
-        Node::Repeat(inner, min, max) => repeat(inner, *min, *max, 0, rest, text, pos, end),
+        Node::Repeat(inner, min, max) => repeat(
+            &Repeat {
+                inner,
+                min: *min,
+                max: *max,
+                done: 0,
+            },
+            rest,
+            text,
+            pos,
+            end,
+        ),
         Node::Group(alternatives) => alternatives.iter().any(|alt| {
             // A group may consume any prefix of the remaining range; try them all.
             (pos..=end).any(|split| {
@@ -696,35 +716,47 @@ fn match_nodes(nodes: &[Node], text: &[char], pos: usize, end: usize) -> bool {
     }
 }
 
-fn repeat(
-    inner: &Node,
+/// The state of one `Node::Repeat` under evaluation: the node, its bounds, and how many
+/// repetitions have already been consumed. Grouping them keeps `repeat` within the
+/// argument-count limit without suppressing the lint (clippy::too_many_arguments).
+struct Repeat<'a> {
+    inner: &'a Node,
     min: u32,
     max: Option<u32>,
     done: u32,
-    rest: &[Node],
-    text: &[char],
-    pos: usize,
-    end: usize,
-) -> bool {
-    if done >= min && match_nodes(rest, text, pos, end) {
+}
+
+impl Repeat<'_> {
+    fn advanced(&self) -> Self {
+        Self {
+            inner: self.inner,
+            min: self.min,
+            max: self.max,
+            done: self.done + 1,
+        }
+    }
+}
+
+fn repeat(state: &Repeat<'_>, rest: &[Node], text: &[char], pos: usize, end: usize) -> bool {
+    if state.done >= state.min && match_nodes(rest, text, pos, end) {
         return true;
     }
-    if let Some(limit) = max {
-        if done >= limit {
+    if let Some(limit) = state.max {
+        if state.done >= limit {
             return false;
         }
     }
-    match inner {
+    match state.inner {
         Node::Group(alternatives) => alternatives.iter().any(|alt| {
             // At least one character per repetition: none of the contract
             // patterns repeat a nullable group, so this cannot skip a match.
             ((pos + 1)..=end).any(|split| {
                 match_nodes(alt, text, pos, split)
-                    && repeat(inner, min, max, done + 1, rest, text, split, end)
+                    && repeat(&state.advanced(), rest, text, split, end)
             })
         }),
         simple => match consume(simple, text, pos) {
-            Some(next) => repeat(inner, min, max, done + 1, rest, text, next, end),
+            Some(next) => repeat(&state.advanced(), rest, text, next, end),
             None => false,
         },
     }
@@ -754,6 +786,9 @@ fn consume(node: &Node, text: &[char], pos: usize) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::{full_match, is_ulid, validate, validate_at};
     use serde_json::json;
 
@@ -784,7 +819,10 @@ mod tests {
     #[test]
     fn ulid_rules() {
         assert!(is_ulid("01JB7QK4M2XR9T3N8V5CDGFH0P"));
-        assert!(!is_ulid("81JB7QK4M2XR9T3N8V5CDGFH0P"), "first char must be 0-7");
+        assert!(
+            !is_ulid("81JB7QK4M2XR9T3N8V5CDGFH0P"),
+            "first char must be 0-7"
+        );
         assert!(!is_ulid("01JB7QK4M2XR9T3N8V5CDGFH0"), "too short");
         assert!(!is_ulid("01JB7QK4M2XR9T3N8V5CDGFH0I"), "I is not Crockford");
     }
@@ -797,9 +835,21 @@ mod tests {
             "required": ["a"],
             "properties": { "a": { "type": "string", "format": "uuid" } }
         });
-        assert!(validate(&schema, &json!({"a": "00000000-0000-7000-8000-0000000000aa"}), &schema, "$").is_ok());
+        assert!(validate(
+            &schema,
+            &json!({"a": "00000000-0000-7000-8000-0000000000aa"}),
+            &schema,
+            "$"
+        )
+        .is_ok());
         assert!(validate(&schema, &json!({"a": "nope"}), &schema, "$").is_err());
-        assert!(validate(&schema, &json!({"a": "00000000-0000-7000-8000-0000000000aa", "b": 1}), &schema, "$").is_err());
+        assert!(validate(
+            &schema,
+            &json!({"a": "00000000-0000-7000-8000-0000000000aa", "b": 1}),
+            &schema,
+            "$"
+        )
+        .is_err());
     }
 
     #[test]
@@ -816,7 +866,13 @@ mod tests {
             "type": "object",
             "properties": { "id": { "$ref": "#/$defs/u" } }
         });
-        assert!(validate(&root, &json!({"id": "01JB7QK4M2XR9T3N8V5CDGFH0P"}), &root, "$").is_ok());
+        assert!(validate(
+            &root,
+            &json!({"id": "01JB7QK4M2XR9T3N8V5CDGFH0P"}),
+            &root,
+            "$"
+        )
+        .is_ok());
         assert!(validate(&root, &json!({"id": "nope"}), &root, "$").is_err());
         assert!(validate_at(&root, "#/$defs/u", &json!("01JB7QK4M2XR9T3N8V5CDGFH0P")).is_ok());
     }

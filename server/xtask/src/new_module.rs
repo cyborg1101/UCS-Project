@@ -113,6 +113,11 @@ fn write_crate_pair(
 
 #[cfg(test)]
 mod tests {
+    // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
+    // `clippy::panic` is allowed here for the same reason: the failure branch of this
+    // test asserts that nothing was written, and a panic is how that assertion fails.
+    #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+
     use super::{new_module, Generation};
 
     #[test]

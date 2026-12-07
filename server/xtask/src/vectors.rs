@@ -66,7 +66,11 @@ impl VectorReport {
         // executing zero assertions, which is exactly the false-success claim
         // the M5 rules forbid.
         self.implemented_count() > 0
-            && self.families.iter().filter(|f| f.implemented).all(FamilyReport::is_pass)
+            && self
+                .families
+                .iter()
+                .filter(|f| f.implemented)
+                .all(FamilyReport::is_pass)
     }
 
     #[must_use]
@@ -224,9 +228,7 @@ fn run_family(dir: &Path, name: &str) -> Result<FamilyReport, Violation> {
             Ok(CaseOutcome::Match) => report.passed += 1,
             Ok(CaseOutcome::Mismatch(detail)) => {
                 report.failed += 1;
-                report
-                    .failures
-                    .push(format!("{name}/{id}: {detail}"));
+                report.failures.push(format!("{name}/{id}: {detail}"));
             }
             Ok(CaseOutcome::UnexpectedSuccess) => {
                 report.failed += 1;
@@ -279,8 +281,10 @@ impl Amount {
         if text.is_empty() {
             return Err("not_a_decimal_string");
         }
-        if text.contains(['e', 'E']) || text.eq_ignore_ascii_case("nan")
-            || text.eq_ignore_ascii_case("inf") || text.eq_ignore_ascii_case("-inf")
+        if text.contains(['e', 'E'])
+            || text.eq_ignore_ascii_case("nan")
+            || text.eq_ignore_ascii_case("inf")
+            || text.eq_ignore_ascii_case("-inf")
         {
             return Err("not_a_decimal_string");
         }
@@ -378,7 +382,11 @@ impl Amount {
         let split = digits.len() - scale;
         let (integer, fraction) = digits.split_at(split);
         let fraction = fraction.trim_end_matches('0');
-        let sign = if negative && (self.value != 0) { "-" } else { "" };
+        let sign = if negative && (self.value != 0) {
+            "-"
+        } else {
+            ""
+        };
         if fraction.is_empty() {
             format!("{sign}{integer}")
         } else {
@@ -433,9 +441,9 @@ fn money_case(case: &Value) -> CaseOutcome {
     }
 
     match money_compute(case) {
-        Err(actual) => CaseOutcome::Mismatch(format!(
-            "expected a value, got the refusal `{actual}`"
-        )),
+        Err(actual) => {
+            CaseOutcome::Mismatch(format!("expected a value, got the refusal `{actual}`"))
+        }
         Ok((raw, display)) => {
             let want_raw = expect.get("raw").and_then(Value::as_str).unwrap_or("");
             let want_display = expect.get("display").and_then(Value::as_str).unwrap_or("");
@@ -468,7 +476,13 @@ fn money_compute(case: &Value) -> Result<(String, String), &'static str> {
             Some(a.div(divisor).ok_or("inexact_division")?)
         }
         "round" => Some(a),
-        other => return Err(if other.is_empty() { "missing op" } else { "unknown_op" }),
+        other => {
+            return Err(if other.is_empty() {
+                "missing op"
+            } else {
+                "unknown_op"
+            })
+        }
     };
 
     let Some(result) = result else {
@@ -510,7 +524,11 @@ fn parse_instant(text: &str) -> Result<i64, &'static str> {
             && [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18]
                 .iter()
                 .all(|i| bytes.get(*i).is_some_and(u8::is_ascii_digit));
-        return Err(if shape_ok { "missing_zone" } else { "not_iso8601" });
+        return Err(if shape_ok {
+            "missing_zone"
+        } else {
+            "not_iso8601"
+        });
     }
     if bytes.len() < 20 {
         return Err("not_iso8601");
@@ -532,17 +550,14 @@ fn parse_instant(text: &str) -> Result<i64, &'static str> {
     }
     let month = digits(5, 2).ok_or("not_iso8601")?;
     let day = digits(8, 2).ok_or("not_iso8601")?;
-    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':')
-        || bytes.get(16) != Some(&b':')
+    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':') || bytes.get(16) != Some(&b':')
     {
         return Err("not_iso8601");
     }
     let hour = digits(11, 2).ok_or("not_iso8601")?;
     let minute = digits(14, 2).ok_or("not_iso8601")?;
     let second = digits(17, 2).ok_or("not_iso8601")?;
-    if month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59
-        || second > 60
-    {
+    if month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 60 {
         return Err("not_iso8601");
     }
 
@@ -608,9 +623,7 @@ fn time_case(case: &Value) -> CaseOutcome {
     };
     match parsed {
         Ok(actual) if actual == want => CaseOutcome::Match,
-        Ok(actual) => CaseOutcome::Mismatch(format!(
-            "epoch_micros expected {want}, got {actual}"
-        )),
+        Ok(actual) => CaseOutcome::Mismatch(format!("epoch_micros expected {want}, got {actual}")),
         Err(actual) => CaseOutcome::Mismatch(format!(
             "expected epoch_micros {want}, got the refusal `{actual}`"
         )),
@@ -633,9 +646,9 @@ fn bigint_case(case: &Value) -> CaseOutcome {
             Err(actual) => CaseOutcome::Mismatch(format!(
                 "expected refusal `{expected_error}`, got `{actual}`"
             )),
-            Ok(value) => CaseOutcome::Mismatch(format!(
-                "expected refusal `{expected_error}`, got {value}"
-            )),
+            Ok(value) => {
+                CaseOutcome::Mismatch(format!("expected refusal `{expected_error}`, got {value}"))
+            }
         };
     }
 
@@ -645,9 +658,9 @@ fn bigint_case(case: &Value) -> CaseOutcome {
         .and_then(Value::as_bool)
         .unwrap_or(false);
     match parsed {
-        Err(actual) => CaseOutcome::Mismatch(format!(
-            "expected {want_i64}, got the refusal `{actual}`"
-        )),
+        Err(actual) => {
+            CaseOutcome::Mismatch(format!("expected {want_i64}, got the refusal `{actual}`"))
+        }
         Ok(value) => {
             let actual_i64 = value.to_string();
             let actual_js_safe = (-(1i64 << 53)..(1i64 << 53)).contains(&value);
@@ -688,7 +701,9 @@ fn parse_bigint(raw: &Value) -> Result<i64, &'static str> {
         if magnitude == i64::MAX as u64 + 1 {
             return Ok(i64::MIN);
         }
-        return i64::try_from(magnitude).map(|v| -v).map_err(|_| "out_of_range");
+        return i64::try_from(magnitude)
+            .map(|v| -v)
+            .map_err(|_| "out_of_range");
     }
     i64::try_from(magnitude).map_err(|_| "out_of_range")
 }
@@ -784,9 +799,9 @@ fn public_id_case(case: &Value) -> CaseOutcome {
         let want = expect.get("base32").and_then(Value::as_str).unwrap_or("");
         return match computed {
             Ok(actual) if actual == want => CaseOutcome::Match,
-            Ok(actual) => CaseOutcome::Mismatch(format!(
-                "base32 expected {want:?}, got {actual:?}"
-            )),
+            Ok(actual) => {
+                CaseOutcome::Mismatch(format!("base32 expected {want:?}, got {actual:?}"))
+            }
             Err(actual) => CaseOutcome::Mismatch(format!("uuid rejected: {actual}")),
         };
     }
@@ -808,7 +823,9 @@ fn public_id_case(case: &Value) -> CaseOutcome {
         return match computed {
             Ok(actual) if actual == want => CaseOutcome::Match,
             Ok(actual) => CaseOutcome::Mismatch(format!("expected {want:?}, decoded {actual:?}")),
-            Err(actual) => CaseOutcome::Mismatch(format!("expected {want:?}, got refusal {actual}")),
+            Err(actual) => {
+                CaseOutcome::Mismatch(format!("expected {want:?}, got refusal {actual}"))
+            }
         };
     }
 
@@ -875,6 +892,11 @@ pub fn report_json(report: &VectorReport) -> Value {
 
 #[cfg(test)]
 mod tests {
+    // Test bodies assert with `expect`/`unwrap` so that a wrong value aborts that test
+    // with its message. The workspace `deny` for these lints guards production paths;
+    // this allowance is scoped to this module only and changes no workspace policy.
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::{
         decode_base32, encode_base32, parse_bigint, parse_instant, Amount, CaseOutcome,
         FamilyReport, VectorReport,
@@ -911,7 +933,10 @@ mod tests {
     fn money_division_is_exact_or_refused() {
         let ten = Amount::parse(&json!("10.00")).expect("a");
         let four = Amount::parse(&json!("4")).expect("b");
-        assert_eq!(ten.div(four).expect("exact").display_string(2).expect("d"), "2.50");
+        assert_eq!(
+            ten.div(four).expect("exact").display_string(2).expect("d"),
+            "2.50"
+        );
         let three = Amount::parse(&json!("3")).expect("b");
         assert!(ten.div(three).is_none(), "1/3 has no finite decimal form");
     }
@@ -938,9 +963,15 @@ mod tests {
     fn bigint_boundaries() {
         assert_eq!(parse_bigint(&json!("9223372036854775807")), Ok(i64::MAX));
         assert_eq!(parse_bigint(&json!("-9223372036854775808")), Ok(i64::MIN));
-        assert_eq!(parse_bigint(&json!("9223372036854775808")), Err("out_of_range"));
+        assert_eq!(
+            parse_bigint(&json!("9223372036854775808")),
+            Err("out_of_range")
+        );
         assert_eq!(parse_bigint(&json!("007")), Err("not_canonical"));
-        assert_eq!(parse_bigint(&json!(9007199254740993i64)), Err("not_a_string"));
+        assert_eq!(
+            parse_bigint(&json!(9007199254740993i64)),
+            Err("not_a_string")
+        );
     }
 
     #[test]
@@ -950,7 +981,10 @@ mod tests {
             0x61, 0x04,
         ];
         assert_eq!(encode_base32(&bytes), "AGNG6C34GF6S5G2BH4WIUXLBAQ");
-        assert_eq!(decode_base32("AGNG6C34GF6S5G2BH4WIUXLBAQ"), Ok(bytes.to_vec()));
+        assert_eq!(
+            decode_base32("AGNG6C34GF6S5G2BH4WIUXLBAQ"),
+            Ok(bytes.to_vec())
+        );
         assert_eq!(
             decode_base32("AAAAAAAAABYABAAAAAAAAAAAAB"),
             Err("non_canonical_padding")
@@ -973,7 +1007,10 @@ mod tests {
                 failures: Vec::new(),
             }],
         };
-        assert!(!report.all_implemented_passed(), "no implemented family means no pass");
+        assert!(
+            !report.all_implemented_passed(),
+            "no implemented family means no pass"
+        );
         assert_eq!(report.declared_count(), 1);
     }
 

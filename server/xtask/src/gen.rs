@@ -63,11 +63,13 @@ impl Gate for GenCheck {
             match crate::gen::describe(&text) {
                 Ok(summary) => {
                     generated += 1;
-                    println!("gen: {} -> {} path(s), {} schema(s), v{}",
+                    println!(
+                        "gen: {} -> {} path(s), {} schema(s), v{}",
                         path.display(),
                         summary.paths,
                         summary.schemas,
-                        summary.openapi_version);
+                        summary.openapi_version
+                    );
                 }
                 Err(v) => violations.push(v),
             }
@@ -122,11 +124,15 @@ pub fn describe(text: &str) -> Result<Summary, Violation> {
 
 #[cfg(test)]
 mod tests {
+    // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::describe;
 
     #[test]
     fn accepts_a_31_document() {
-        let doc = r#"{"openapi":"3.1.0","paths":{"/api/v1/x":{}},"components":{"schemas":{"A":{}}}}"#;
+        let doc =
+            r#"{"openapi":"3.1.0","paths":{"/api/v1/x":{}},"components":{"schemas":{"A":{}}}}"#;
         let s = describe(doc).expect("valid");
         assert_eq!(s.paths, 1);
         assert_eq!(s.schemas, 1);

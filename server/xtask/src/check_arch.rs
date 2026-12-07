@@ -116,8 +116,7 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
             }
 
             // DR-A2: only ums-server / ums-system-tests may depend on implementation crates.
-            if to_kind == CrateKind::Implementation
-                && !IMPL_CONSUMERS.contains(&pkg.name.as_str())
+            if to_kind == CrateKind::Implementation && !IMPL_CONSUMERS.contains(&pkg.name.as_str())
             {
                 violations.push(Violation::new(
                     "DR-A2",
@@ -134,7 +133,10 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
             {
                 violations.push(Violation::new(
                     "DR-A3",
-                    format!("platform crate {} depends on module crate {}", pkg.name, dep.name),
+                    format!(
+                        "platform crate {} depends on module crate {}",
+                        pkg.name, dep.name
+                    ),
                 ));
             }
 
@@ -144,7 +146,10 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
                 if FORBIDDEN_FOR_INTERFACE.contains(&dep.name.as_str()) {
                     violations.push(Violation::new(
                         "DR-A4",
-                        format!("interface crate {} depends on forbidden {}", pkg.name, dep.name),
+                        format!(
+                            "interface crate {} depends on forbidden {}",
+                            pkg.name, dep.name
+                        ),
                     ));
                 }
                 if to_kind == CrateKind::Interface {
@@ -200,11 +205,7 @@ fn build_interface_graph(meta: &cargo_metadata::Metadata) -> BTreeMap<String, Ve
 }
 
 /// DR-A4 allowlist: one `from -> to # reason` line per permitted interface edge.
-fn allowlisted_interface_edge(
-    meta: &cargo_metadata::Metadata,
-    from: &str,
-    to: &str,
-) -> bool {
+fn allowlisted_interface_edge(meta: &cargo_metadata::Metadata, from: &str, to: &str) -> bool {
     let workspace_root = meta.workspace_root.as_std_path();
     let path = workspace_root.join("xtask/arch-allowlist.txt");
     let Ok(text) = std::fs::read_to_string(path) else {

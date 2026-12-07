@@ -59,7 +59,9 @@ impl Gate for CheckDoc {
 
 fn check_version_name(text: &str) -> Vec<Violation> {
     let mut out = Vec::new();
-    let has_version = text.lines().any(|l| l.trim() == "Version 3.2, Draft for Approval");
+    let has_version = text
+        .lines()
+        .any(|l| l.trim() == "Version 3.2, Draft for Approval");
     if !has_version {
         out.push(Violation::new(
             "DOC-VERSION",
@@ -77,7 +79,7 @@ fn check_identifier_tables(text: &str) -> (Vec<String>, Vec<Violation>) {
     // §0.6 is the "Open issues / gates" table. Its rows carry ids in the first column.
     // The section ends at the next numbered subsection or the next top-level section.
     let zero_six = extract_section(text, "0.6", &["0.7", "Section "]);
-    for id in identifier_tokens(&zero_six) {
+    for id in identifier_tokens(zero_six) {
         defined.push(id);
     }
 
@@ -126,8 +128,8 @@ fn check_duplicate_definitions(defined: &[String]) -> Vec<Violation> {
 fn check_zero_six_vs_twenty_eight(text: &str) -> Vec<Violation> {
     let zero_six = extract_section(text, "0.6", &["0.7", "Section 1"]);
     let twenty_eight = extract_section(text, "Section 28", &["Section 29"]);
-    let a = identifier_set(&zero_six);
-    let b = identifier_set(&twenty_eight);
+    let a = identifier_set(zero_six);
+    let b = identifier_set(twenty_eight);
     let mut out = Vec::new();
     for id in a.difference(&b) {
         out.push(Violation::new(
@@ -151,16 +153,15 @@ fn identifier_set(section: &str) -> BTreeSet<String> {
 /// Extract identifiable tokens: `SAD-OI-nn`, `SP-nn`, `ADR-nn`, `CR-nn`.
 fn identifier_tokens(section: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for token in
-        section.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-    {
+    for token in section.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
         let t = token.trim_matches('_');
         let is_id = (t.starts_with("SAD-OI-")
             || t.starts_with("SP-")
             || t.starts_with("ADR-")
             || t.starts_with("CR-"))
             && t.len() > 4
-            && t.rsplit_once('-').is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+            && t.rsplit_once('-')
+                .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
         if is_id {
             out.push(t.to_string());
         }

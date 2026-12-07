@@ -197,7 +197,9 @@ pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Violation>
     // MIGRATE-DUPLICATE-TIMESTAMP
     let mut seen: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
     for m in migrations {
-        seen.entry(m.stamp.as_str()).or_default().push(m.key.as_str());
+        seen.entry(m.stamp.as_str())
+            .or_default()
+            .push(m.key.as_str());
     }
     for (stamp, keys) in &seen {
         if keys.len() > 1 {
@@ -229,12 +231,16 @@ pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Violation>
     }
 
     // MIGRATE-INSERTED-BEFORE-APPLIED
-    if let Some(max_applied) = applied.iter().filter_map(|row| {
-        migrations
-            .iter()
-            .find(|m| m.key == row.key)
-            .map(|m| m.stamp.clone())
-    }).max() {
+    if let Some(max_applied) = applied
+        .iter()
+        .filter_map(|row| {
+            migrations
+                .iter()
+                .find(|m| m.key == row.key)
+                .map(|m| m.stamp.clone())
+        })
+        .max()
+    {
         for m in migrations {
             let is_applied = applied.iter().any(|row| row.key == m.key);
             if !is_applied && m.stamp < max_applied {
@@ -253,7 +259,8 @@ pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Violation>
     for m in migrations {
         if let Ok(sql) = std::fs::read_to_string(&m.path) {
             let lower = crate::check_sql::strip_comments(&sql).to_ascii_lowercase();
-            let has_ddl = lower.contains("create ") || lower.contains("alter ") || lower.contains("drop ");
+            let has_ddl =
+                lower.contains("create ") || lower.contains("alter ") || lower.contains("drop ");
             let has_lock_timeout = lower.contains("lock_timeout");
             if has_ddl && !has_lock_timeout {
                 violations.push(Violation::new(

@@ -57,10 +57,13 @@ impl Gate for CheckSql {
         let migrations = root.join("db/migrations");
         // The gate files live next to this crate (`server/xtask/`); the repository
         // root is two levels up. Fall back to `<root>/xtask/` for fixtures.
-        let policy_path = [root.join("server/xtask/sql-policy.toml"), root.join("xtask/sql-policy.toml")]
-            .into_iter()
-            .find(|p| p.exists())
-            .unwrap_or_else(|| root.join("server/xtask/sql-policy.toml"));
+        let policy_path = [
+            root.join("server/xtask/sql-policy.toml"),
+            root.join("xtask/sql-policy.toml"),
+        ]
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| root.join("server/xtask/sql-policy.toml"));
         let policy = match SqlPolicy::load(&policy_path) {
             Ok(policy) => policy,
             Err(v) => return Verdict::with(self.name(), vec![v]),
@@ -130,9 +133,11 @@ impl Gate for CheckSql {
                 tables.entry(table).or_insert((false, false));
             }
             for (key, flags) in &mut tables {
-                if lower.contains(&format!("alter table {key} enable row level security"))
-                    || lower.contains(&format!("alter table {} enable row level security", key.replace('.', ".")))
-                {
+                // One check, not two: `key.replace('.', ".")` substituted `.` with `.`, so the
+                // former second branch was the same string as the first (clippy::no_effect_replace).
+                // Every RLS statement in db/migrations/ is unquoted `ALTER TABLE schema.table`,
+                // which is exactly what `created_tables` yields, so no quoted variant is needed.
+                if lower.contains(&format!("alter table {key} enable row level security")) {
                     flags.0 = true;
                 }
                 if lower.contains(&format!("alter table {key} force row level security")) {
@@ -193,7 +198,10 @@ impl SqlPolicy {
             .ok_or_else(|| {
                 Violation::new(
                     "SQL-POLICY",
-                    format!("{}: missing security_definer.search_path_mode", path.display()),
+                    format!(
+                        "{}: missing security_definer.search_path_mode",
+                        path.display()
+                    ),
                 )
             })?;
         match mode {
@@ -209,7 +217,9 @@ impl SqlPolicy {
                             "search_path_mode=REQUIRE needs security_definer.search_path",
                         )
                     })?;
-                Ok(Self::RequireSearchPath(normalise(&required.to_ascii_lowercase())))
+                Ok(Self::RequireSearchPath(normalise(
+                    &required.to_ascii_lowercase(),
+                )))
             }
             other => Err(Violation::new(
                 "SQL-POLICY",
@@ -224,7 +234,7 @@ impl SqlPolicy {
         while let Some(pos) = rest.find("security definer") {
             let after = &rest[pos + "security definer".len()..];
             // Statement end heuristic: the next `;` or `$$` body start.
-            let end = after.find(';').map_or(after.len(), |i| i);
+            let end = after.find(';').unwrap_or(after.len());
             let statement = &after[..end];
 
             // EXECUTE must be revoked from PUBLIC somewhere after the function.
@@ -268,7 +278,11 @@ impl SqlPolicy {
 }
 
 fn normalise(value: &str) -> String {
-    value.split(',').map(str::trim).collect::<Vec<_>>().join(", ")
+    value
+        .split(',')
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// All `.sql` files under `db/migrations`, sorted.

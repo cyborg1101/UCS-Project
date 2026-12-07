@@ -341,7 +341,12 @@ fn run_migrate(root: &std::path::Path, dry_run: bool, status: bool, apply_now: b
         } else {
             "pending"
         };
-        println!("  {:<12} {:<9} [{state}] {}", m.stamp, phase(m.phase), m.key);
+        println!(
+            "  {:<12} {:<9} [{state}] {}",
+            m.stamp,
+            phase(m.phase),
+            m.key
+        );
     }
 
     if apply_now {

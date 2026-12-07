@@ -120,10 +120,6 @@ pub fn resolve_root(explicit: Option<&Path>) -> PathBuf {
 
 /// Read a file as UTF-8, mapping the error onto a violation instead of a panic.
 pub fn read_text(rule: &'static str, path: &Path) -> Result<String, Violation> {
-    std::fs::read_to_string(path).map_err(|err| {
-        Violation::new(
-            rule,
-            format!("cannot read {}: {err}", path.display()),
-        )
-    })
+    std::fs::read_to_string(path)
+        .map_err(|err| Violation::new(rule, format!("cannot read {}: {err}", path.display())))
 }

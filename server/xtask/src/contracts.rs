@@ -74,12 +74,10 @@ pub const VECTOR_FAMILIES: [(&str, bool); 9] = [
 ];
 
 fn read_json(rule: &'static str, path: &Path) -> Result<Value, Violation> {
-    let text = std::fs::read_to_string(path).map_err(|err| {
-        Violation::new(rule, format!("cannot read {}: {err}", path.display()))
-    })?;
-    serde_json::from_str(&text).map_err(|err| {
-        Violation::new(rule, format!("{} is not JSON: {err}", path.display()))
-    })
+    let text = std::fs::read_to_string(path)
+        .map_err(|err| Violation::new(rule, format!("cannot read {}: {err}", path.display())))?;
+    serde_json::from_str(&text)
+        .map_err(|err| Violation::new(rule, format!("{} is not JSON: {err}", path.display())))
 }
 
 /// Every `*.schema.json` under `dir`, recursively, sorted.
@@ -172,16 +170,19 @@ fn validate_envelope(contracts: &Path) -> Vec<Violation> {
     if expected != actual {
         violations.push(Violation::new(
             "CONTRACT-ENVELOPE-FIELDS",
-            format!(
-                "envelope fields are {actual:?}; SAD §17.3 fixes exactly {expected:?}"
-            ),
+            format!("envelope fields are {actual:?}; SAD §17.3 fixes exactly {expected:?}"),
         ));
     }
 
     let required: Vec<String> = doc
         .get("required")
         .and_then(Value::as_array)
-        .map(|rows| rows.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let mut required_sorted = required.clone();
     required_sorted.sort();
@@ -197,7 +198,12 @@ fn validate_envelope(contracts: &Path) -> Vec<Violation> {
         .and_then(|p| p.get("producer"))
         .and_then(|p| p.get("enum"))
         .and_then(Value::as_array)
-        .map(|rows| rows.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let modules: Vec<String> = MODULE_SCHEMAS.iter().map(|s| (*s).to_string()).collect();
     if producer_values != modules {
@@ -264,9 +270,7 @@ fn validate_events(contracts: &Path) -> Vec<Violation> {
         if !MODULE_SCHEMAS.contains(&module) {
             violations.push(Violation::new(
                 "CONTRACT-EVENT-MODULE",
-                format!(
-                    "{event_type}: `{module}` is not one of the sixteen §6.1 schemas"
-                ),
+                format!("{event_type}: `{module}` is not one of the sixteen §6.1 schemas"),
             ));
         }
         if schema_path
@@ -291,7 +295,10 @@ fn validate_events(contracts: &Path) -> Vec<Violation> {
                 format!(
                     "{} has no sibling {}; EC-18 is proven by validating examples",
                     schema_path.display(),
-                    example_path.file_name().and_then(|n| n.to_str()).unwrap_or("example")
+                    example_path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("example")
                 ),
             ));
             continue;
@@ -439,10 +446,8 @@ fn validate_errors(contracts: &Path) -> Vec<Violation> {
                 .collect()
         })
         .unwrap_or_default();
-    let schema_modules: BTreeSet<String> = MODULE_SCHEMAS
-        .iter()
-        .map(|s| (*s).to_string())
-        .collect();
+    let schema_modules: BTreeSet<String> =
+        MODULE_SCHEMAS.iter().map(|s| (*s).to_string()).collect();
     let declared_modules: BTreeSet<String> = modules.values().cloned().collect();
     if schema_modules != declared_modules {
         violations.push(Violation::new(
@@ -463,7 +468,10 @@ fn validate_errors(contracts: &Path) -> Vec<Violation> {
         return violations;
     };
     for entry in codes {
-        let code = entry.get("code").and_then(Value::as_str).unwrap_or_default();
+        let code = entry
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if let Err(why) = json_schema::check_format("error-code", code) {
             violations.push(Violation::new("CONTRACT-ERROR-FORMAT", why));
             continue;
@@ -636,8 +644,16 @@ fn validate_single_home(contracts: &Path) -> Vec<Violation> {
     // (event_type, expected contract path if it is carried, carries_into_contracts)
     let events: [(&str, &str, bool); 3] = [
         ("kernel.job_due", "kernel/job_due.v1.schema.json", true),
-        ("sample.item_created", "sample/item_created.v1.schema.json", false),
-        ("sample.item_renamed", "sample/item_renamed.v1.schema.json", false),
+        (
+            "sample.item_created",
+            "sample/item_created.v1.schema.json",
+            false,
+        ),
+        (
+            "sample.item_renamed",
+            "sample/item_renamed.v1.schema.json",
+            false,
+        ),
     ];
 
     for (event_type, relative, carried) in events {
@@ -776,7 +792,10 @@ fn first_divergence(a: &Value, b: &Value) -> Option<String> {
 /// Keys that document a schema without constraining any instance.
 fn is_annotation(key: &str) -> bool {
     key.starts_with("x-")
-        || matches!(key, "title" | "description" | "$id" | "$comment" | "$schema")
+        || matches!(
+            key,
+            "title" | "description" | "$id" | "$comment" | "$schema"
+        )
 }
 
 // ---------------------------------------------------------------------------
@@ -828,7 +847,10 @@ pub fn generate(root: &Path) -> Result<Vec<GeneratedFile>, Violation> {
             continue;
         };
         let type_name = pascal(event_type);
-        let relative = format!("contracts/generated/rust/{}.rs", event_type.replace('.', "_"));
+        let relative = format!(
+            "contracts/generated/rust/{}.rs",
+            event_type.replace('.', "_")
+        );
         files.push(GeneratedFile {
             path: relative,
             content: render_payload_rs(event_type, version, &type_name, &schema)?,
@@ -873,7 +895,10 @@ pub fn compare(root: &Path, generated: &[GeneratedFile]) -> Vec<Violation> {
             )),
             Err(_) => violations.push(Violation::new(
                 "GEN-SNAPSHOT-MISSING",
-                format!("{} has not been generated; run `cargo xtask gen --write`", file.path),
+                format!(
+                    "{} has not been generated; run `cargo xtask gen --write`",
+                    file.path
+                ),
             )),
         }
     }
@@ -894,7 +919,10 @@ pub fn write(root: &Path, generated: &[GeneratedFile]) -> Result<Vec<String>, Vi
             })?;
         }
         std::fs::write(&path, &file.content).map_err(|err| {
-            Violation::new("GEN-WRITE", format!("cannot write {}: {err}", path.display()))
+            Violation::new(
+                "GEN-WRITE",
+                format!("cannot write {}: {err}", path.display()),
+            )
         })?;
         written.push(file.path.clone());
     }
@@ -903,7 +931,7 @@ pub fn write(root: &Path, generated: &[GeneratedFile]) -> Result<Vec<String>, Vi
 
 fn pascal(event_type: &str) -> String {
     event_type
-        .split(|c: char| c == '.' || c == '_')
+        .split(['.', '_'])
         .filter(|part| !part.is_empty())
         .map(|part| {
             let mut chars = part.chars();
@@ -942,7 +970,11 @@ fn render_envelope_rs(envelope: &Value) -> Result<String, Violation> {
         let ty = rust_type_for(prop, true);
         out.push_str(&format!(
             "    /// {}\n    pub {field}: {ty},\n",
-            doc_line(prop.get("description").and_then(Value::as_str).unwrap_or(""))
+            doc_line(
+                prop.get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+            )
         ));
     }
     out.push_str("}\n\n");
@@ -1005,20 +1037,30 @@ fn render_error_codes_rs(errors: &Value) -> String {
     let mut out = header("contracts/errors/error-codes.json");
     out.push_str("/// One code from the registry. `code` is the {MODULE}-{nnn} string.\n");
     out.push_str("#[derive(Debug, Clone, Copy)]\n");
-    out.push_str("pub struct ErrorCode {\n    pub code: &'static str,\n    pub module: &'static str,\n}\n\n");
+    out.push_str(
+        "pub struct ErrorCode {\n    pub code: &'static str,\n    pub module: &'static str,\n}\n\n",
+    );
     out.push_str("/// Every code currently defined. A removed code is never reused (SAD §11.6).\n");
     out.push_str("pub const CODES: &[ErrorCode] = &[\n");
     if let Some(codes) = errors.get("codes").and_then(Value::as_array) {
         for entry in codes {
-            let code = entry.get("code").and_then(Value::as_str).unwrap_or_default();
-            let module = entry.get("module").and_then(Value::as_str).unwrap_or_default();
+            let code = entry
+                .get("code")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let module = entry
+                .get("module")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             out.push_str(&format!(
                 "    ErrorCode {{ code: \"{code}\", module: \"{module}\" }},\n"
             ));
         }
     }
     out.push_str("];\n\n");
-    out.push_str("/// The registry's own format pattern, so callers can validate an untrusted code.\n");
+    out.push_str(
+        "/// The registry's own format pattern, so callers can validate an untrusted code.\n",
+    );
     let pattern = errors
         .get("format")
         .and_then(|f| f.get("pattern"))
@@ -1041,7 +1083,7 @@ fn render_payload_rs(
     out.push_str(&format!(
         "pub const EVENT_TYPE: &str = \"{event_type}\";\n\n"
     ));
-    out.push_str(&format!("/// The payload schema version.\n"));
+    out.push_str("/// The payload schema version.\n");
     out.push_str(&format!("pub const SCHEMA_VERSION: i64 = {version};\n\n"));
     out.push_str(&format!(
         "/// Payload of `{event_type}` v{version} (SAD v3.2 §17.3).\n"
@@ -1074,7 +1116,12 @@ fn render_payload_rs(
         }
         out.push_str(&format!(
             "    /// {}\n    pub {rust_name}: {ty},\n",
-            doc_line(property.get("description").and_then(Value::as_str).unwrap_or("")),
+            doc_line(
+                property
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+            ),
         ));
     }
     out.push_str("}\n");
@@ -1178,9 +1225,21 @@ fn render_openapi(
     }
 
     let titles = [
-        ("api", "UCS /api/v1", "SAD v3.2 §11.1: REST/JSON for the web client and the portal."),
-        ("bff", "UCS /bff/v1", "SAD v3.2 §7.4.1: the mobile BFF, one hop per module."),
-        ("sync", "UCS /sync/v1", "SAD v3.2 §16.1: the offline sync gateway; bodies are COSE over CBOR."),
+        (
+            "api",
+            "UCS /api/v1",
+            "SAD v3.2 §11.1: REST/JSON for the web client and the portal.",
+        ),
+        (
+            "bff",
+            "UCS /bff/v1",
+            "SAD v3.2 §7.4.1: the mobile BFF, one hop per module.",
+        ),
+        (
+            "sync",
+            "UCS /sync/v1",
+            "SAD v3.2 §16.1: the offline sync gateway; bodies are COSE over CBOR.",
+        ),
     ];
     let (_, title, description) = titles
         .iter()

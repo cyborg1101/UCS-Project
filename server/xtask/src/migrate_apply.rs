@@ -122,7 +122,10 @@ fn apply_one(
     })?;
 
     let mut tx = client.transaction().map_err(|err| {
-        vec![Violation::new("MIGRATE-APPLY", format!("begin failed: {err}"))]
+        vec![Violation::new(
+            "MIGRATE-APPLY",
+            format!("begin failed: {err}"),
+        )]
     })?;
 
     // §12.9 "A short lock_timeout for DDL" — set as a local setting so it cannot leak
@@ -149,13 +152,21 @@ fn apply_one(
     let insert = format!(
         "INSERT INTO {TRACKING_SCHEMA}.{TRACKING_TABLE} (key, stamp, phase, checksum) VALUES ($1,$2,$3,$4)"
     );
-    tx.execute(&insert, &[&migration.key, &migration.stamp, &phase, &migration.checksum])
-        .map_err(|err| {
-            vec![Violation::new(
-                "MIGRATE-TRACKING",
-                format!("cannot record {}: {err}", migration.key),
-            )]
-        })?;
+    tx.execute(
+        &insert,
+        &[
+            &migration.key,
+            &migration.stamp,
+            &phase,
+            &migration.checksum,
+        ],
+    )
+    .map_err(|err| {
+        vec![Violation::new(
+            "MIGRATE-TRACKING",
+            format!("cannot record {}: {err}", migration.key),
+        )]
+    })?;
 
     tx.commit().map_err(|err| {
         vec![Violation::new(
