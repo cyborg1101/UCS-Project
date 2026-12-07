@@ -388,3 +388,95 @@ stage6: PASS — recorded incompatibility reproduced
 | `cargo xtask check-sql` | exit 43 — 22 × `SQL-SECDEF-POLICY-UNDECIDED` فقط (DEC-13 مفتوح) |
 | `git diff --check` | نظيف |
 | فحص الأسرار في الالتزامات | لا `.env`/credentials/`*.pem` |
+
+## 14. دور M6 — `justfile` الجذري وتنظيف دَين Rust (2026-12-07)
+
+### 14.1 الفحص الأولي (مسجَّل قبل أي تعديل)
+
+| البند | القيمة المرصودة |
+|---|---|
+| HEAD عند البدء | `5d42d4e` — 6 التزامات قبل `origin/main`، لا شيء مدفوع |
+| شجرة العمل | نظيفة عدا `justfile` غير متعقَّب |
+| `just` | غير مثبَّت؛ ثُبِّت 1.38.0 في `~/.local/bin` (غير مُودَع في المستودع) |
+
+### 14.2 الفجوة الحقيقية الوحيدة في M6
+
+`justfile` الجذري **غائب**، وهو مطلوب بـ:
+SAD §10.2 القاعدة 2 (طبقة التنسيق الوحيدة بين Cargo/pnpm/pub)، وشجرة §10.2،
+وGAP-02 وGAP-30، وENV-01، و**معيار قبول WEB-03 حرفياً** («تعمل تحت `just check`»).
+وهو الفجوة الوحيدة في M6 غير المحجوبة بغياب Dart SDK.
+
+### 14.3 بوابتان حمراوان لم تكن لهما مهمة مالكة (دَين M5)
+
+كشف تشغيل `just fmt-check` و`just clippy` دَيناً سابقاً غير مسنَد:
+
+| البوابة | الحالة قبل | السبب |
+|---|---|---|
+| `cargo fmt --all -- --check` | **exit 1** — 12 ملفاً في `server/xtask/src/` | الشيفرة رُفضت من `rustfmt` منذ `14d04dc` |
+| `cargo clippy --workspace --all-targets -- -D warnings` | **exit 101** — 33 خطأ | 11 في المكتبة، 22 في وحدات `#[cfg(test)]` |
+
+**السبب الجذري:** `rustfmt.toml` و`clippy.toml` و`[workspace.lints]`
+(`unwrap_used/expect_used/panic = "deny"`) موجودة منذ RST-01، لكن **لا بوابة في CI
+تُلزم بها**: `ci.yml` يعمل على `legacy/ts-kernel` وحده ولا مهمة Rust فيه إطلاقاً.
+فبقيت الحمرة صامتة.
+
+**فحص ما قبل القرار (لا افتراض):** DEC-12 `OPEN` لكنه يخصّ *آلية قاعدة Clippy
+المخصّصة لـ DR-A7* (dylint مقابل فحص في `xtask`) — لا يمنع `rustfmt`/`clippy`
+العادية. SAD §23.1 المرحلة 1 هي «Lint and formatting | Zero warnings»، أي أن
+للمرحلة سنداً معمارياً. **لا قرار سابق يحظر التنظيف.**
+
+### 14.4 ما أُصلح (ملتزَم منفصلاً عن `justfile`)
+
+**الإنتاج (11 موضعاً) — إصلاح جوهري لا كبت:**
+- `check_doc`: إزالة `&` زائدة في 3 استدعاءات (`needless_borrow`).
+- `contracts`: `.split(|c| c == '.' || c == '_')` → `.split(['.', '_'])`؛
+  وإزالة `format!` حول نص ثابت.
+- `check_sql`: حذف فرع `key.replace('.', ".")` — كان يستبدل `.` بـ`.`
+  فلا يغيّر شيئاً، أي أنه أعاد الشرط السابق حرفياً؛ و`map_or(.., |i| i)` → `unwrap_or`.
+  **تحقق:** مخرجات `check-sql` بعد الإصلاح **مطابقة بايتاً ببايت** لما قبلها (22 مخالفة، exit 43).
+- `json_schema`: `(b'A'..=b'Z').contains(b)` → `is_ascii_uppercase()`؛
+  `map_or` → `unwrap_or`؛ و`too_many_arguments` حُلّ بـ**بنية `Repeat`** تحمل الحالة
+  بدل كبت الـlint.
+
+**وحدات الاختبار (22 موضعاً) — سماح موضعي مبرَّر:**
+`#![allow(clippy::expect_used, clippy::unwrap_used)]` داخل `mod tests` في
+`vectors` و`json_schema` و`gen` و`check_pools`، و`+ clippy::panic` في `new_module`
+(فرع فشل الاختبار). **`server/Cargo.toml` و`clippy.toml` لم يُمسّا** — السياسة العامة
+كما هي، والسماح محصور بنطاق الوحدة.
+
+### 14.5 نتيجة التحقق (كل أمر ونتيجته الفعلية)
+
+| الأمر | النتيجة |
+|---|---|
+| `cargo fmt --all -- --check` | **exit 0** (كان 1) |
+| `cargo clippy --workspace --all-targets -- -D warnings` | **exit 0**، 0 خطأ (كان 101/33) |
+| `cargo test --workspace` | **exit 0** — 50 ناجح، 0 فاشل |
+| `cargo test -p xtask` | **44 ناجح**، 0 فاشل |
+| `cargo xtask check-sql` | exit 43 — 22 مخالفة، **مطابقة لخط الأساس** |
+| `python3 tools/dev/prove_gates.py` | **exit 0** — 26/26 |
+| `just rust-lint` | **exit 0** |
+| `just check` | **exit 0** — Rust lint + بوابات Rust + web 7/7 + mobile 4/4 |
+| `just test` | **exit 0** |
+| `just prove` | **exit 0** — 26/26 |
+| `just check-blocked` | **exit 0** — 43/45/46 مثبَّتة |
+| `just gen` | exit 0، لا يترك فرقاً في الشجرة (idempotent) |
+| `just dev-up` | **exit 69** — docker غائب؛ ENV-01 يبقى **غير متحقَّق** |
+
+### 14.6 إعادة تقييم M6 مقابل معايير الخروج
+
+| المعيار | الحالة | السند |
+|---|---|---|
+| **EC-21**: `web/` يُبنى وESLint يفرض DR-W1..W3 ببرهان سلبي | **متحقَّق** | lint 0، typecheck 0، build 0، test 8/8، prove:boundaries 7/7، وكلها داخل `just check` |
+| **EC-22**: `mobile/` **يُحلَّل** وتُفرض DR-M1..M3 ببرهان سلبي | **نصف متحقَّق** | DR-M1..M3: 4/4 مع برهان سلبي. أما «يُحلَّل» (`flutter analyze`) فلم يُشغَّل: **Dart SDK غائب**. لا يُدَّعى. |
+
+WEB-01/WEB-02/WEB-03 وMOB-01/MOB-02/MOB-03 منفَّذة في المستودع؛ النقص الوحيد
+في M6 هو نصف EC-22 المحجوب بـ`dart pub get` + `flutter analyze` على جهاز فيه SDK.
+
+### 14.7 ما بقي خارج النطاق (مُوثَّق لا مُوسَّع)
+
+| البند | المالك | المرحلة |
+|---|---|---|
+| إضافة fmt/clippy إلى `ci.yml` (المرحلة 1 من §23.1) | CI-01 | M7 |
+| `flutter analyze` لإقفال نصف EC-22 | MOB-01 | M6 (يحتاج SDK) |
+| DEC-12 (آلية DR-A7) | الفريق | RST-11 |
+| DEC-13/15 و DOC-05 (تُبقي 43/45/46 حمراء بالتصميم) | كما في §13 | M7 |
