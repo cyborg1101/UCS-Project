@@ -1,0 +1,381 @@
+name: Nightly
+
+# CI-02 (plan §7.4): the full suite, the cross-language vectors, and the supply
+# chain — SAD v3.2 §23.2 "the full suite runs nightly", §23.1 stage 7.
+#
+# Relationship to ci.yml: ci.yml runs the affected parts on every push/PR. This
+# workflow runs EVERYTHING regardless of what changed, plus stage 7, which is
+# deliberately not in the per-push path.
+#
+# Two honesty rules govern this file:
+#
+#  1. Stage 7 (supply chain) is genuinely non-compliant today. The gate exits 78
+#     ("documented baseline blocker") rather than 0, so this job FAILS. It is not
+#     given `continue-on-error`, and the expected-exit pattern from
+#     `just check-blocked` is NOT applied to it: pinning exit 7 as acceptable
+#     would report a violated §23.1 condition as a pass. See
+#     .github/scripts/supply-chain-report.sh for the measured baseline and the
+#     three remediation steps, and docs/architecture/ci-02.md for the decision
+#     trail. Consequence: no nightly run can be green until stage 7 is fixed.
+#  2. flutter analyze reports `analyzed=false` with an explicit SKIP when the SDK
+#     is missing. That is not a pass, and the job summary says so.
+
+on:
+  schedule:
+    # 02:17 UTC daily. An off-peak, non-round minute avoids the top-of-hour
+    # congestion that makes scheduled runs start late or get dropped.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # §23.1 stages 1, 2, 3, 4, 6 — the whole Rust side, unconditionally.
+  # ---------------------------------------------------------------------------
+  rust:
+    name: Rust — lint, gates, vectors, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned just
+        run: bash .github/scripts/install-just.sh
+
+      # server/rust-toolchain.toml is the pin; rustup honours it only inside
+      # that directory, so the step runs there.
+      - name: Install Rust toolchain (server/rust-toolchain.toml)
+        working-directory: server
+        run: |
+          cargo --version
+          rustup show active-toolchain
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: cargo-nightly-${{ hashFiles('server/Cargo.lock', 'server/rust-toolchain.toml') }}
+          restore-keys: cargo-nightly-
+
+      - name: "Stage 1: lint and formatting"
+        run: just rust-lint
+
+      - name: "Stage 2/4/6: arch, pools, contracts, vectors, gen, migrate"
+        run: just rust-check
+
+      - name: "Stage 3: unit tests"
+        run: just rust-test
+
+      # Vectors again, explicitly and with their report: §23.1 stage 4 is a named
+      # success condition, and nightly is where its full output is kept.
+      - name: "Stage 4: cross-language vectors (explicit run)"
+        working-directory: server
+        run: cargo xtask vectors --root ..
+
+      - name: ENF-01 negative proofs
+        run: just prove
+
+      # The blocked gates run here too, so nightly proves the pinned baseline has
+      # not drifted since the last push.
+      - name: Blocked gates (pinned baseline)
+        run: just check-blocked
+
+  # ---------------------------------------------------------------------------
+  # §23.1 stage 2/3 — the web workspace.
+  # ---------------------------------------------------------------------------
+  web:
+    name: Web — lint, typecheck, build, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned just
+        run: bash .github/scripts/install-just.sh
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies (frozen lockfile)
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Web workspace checks
+        run: just web-check
+
+  # ---------------------------------------------------------------------------
+  # §23.1 stage 2 — mobile rules, plus the analyser when (and only when) it exists.
+  # ---------------------------------------------------------------------------
+  mobile:
+    name: Mobile — DR-M1..M3 + flutter analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned just
+        run: bash .github/scripts/install-just.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: DR-M1..M3 rules with their fixtures
+        run: just mobile-check
+
+      # Runs the analyser for real when the SDK is present; otherwise prints an
+      # explicit SKIP and emits analyzed=false. A missing SDK never counts as a
+      # successful analysis.
+      - name: flutter analyze
+        id: flutter
+        run: bash .github/scripts/flutter-analyze.sh
+
+      - name: Record analysis outcome
+        run: |
+          echo "analyzed=${{ steps.flutter.outputs.analyzed }}"
+          if [ "${{ steps.flutter.outputs.analyzed }}" != "true" ]; then
+            echo "::warning::Flutter analysis did not run (SDK absent). EC-22 remains half-met."
+          fi
+
+  # ---------------------------------------------------------------------------
+  # §23.1 stage 5 — the full database chain against PostgreSQL 17.
+  # ---------------------------------------------------------------------------
+  database:
+    name: Database — migrate, hardening, invariants, seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      CI_DB: ucs_ci_nightly
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (server/rust-toolchain.toml)
+        working-directory: server
+        run: |
+          cargo --version
+          rustup show active-toolchain
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: cargo-nightly-db-${{ hashFiles('server/Cargo.lock', 'server/rust-toolchain.toml') }}
+          restore-keys: cargo-nightly-db-
+
+      # One script, shared with ci.yml, so the delicate ordering exists once.
+      - name: Database chain
+        run: bash .github/scripts/db-chain.sh
+
+      # DB-07 (stage 6): the previous release must refuse the rebuild chain, and
+      # the script asserts that recorded outcome instead of pretending success.
+      - name: "Stage 6: previous-release compatibility (recorded outcome)"
+        run: bash db/tests/stage6-compat.sh
+
+  # ---------------------------------------------------------------------------
+  # §23.1 stage 7 — supply chain. Runs; fails while blocked.
+  # ---------------------------------------------------------------------------
+  supply-chain:
+    name: "Stage 7: supply chain (blocked — see report)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (server/rust-toolchain.toml)
+        working-directory: server
+        run: |
+          cargo --version
+          rustup show active-toolchain
+
+      - name: Install cargo-deny (pinned, checksum-verified)
+        run: bash .github/scripts/install-cargo-deny.sh
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies (frozen lockfile)
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      # Exit 0 = compliant; 78 = documented blocker still present (FAILS this
+      # job by design); 79 = baseline drift. Never converted to success.
+      #
+      # NOT piped to `tee`: a pipeline's status is the last command's, so
+      # `script | tee` would report tee's success and hide a blocked stage 7.
+      # The report is written to a file, then both copied to the summary and
+      # uploaded as an artifact.
+      - name: Stage 7 gate
+        id: supply
+        env:
+          SUPPLY_REPORT: supply-chain-report.md
+        run: |
+          set -o pipefail
+          bash .github/scripts/supply-chain-report.sh
+          rc=$?
+          if [ -f supply-chain-report.md ]; then
+            cat supply-chain-report.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          exit "${rc}"
+
+      - name: Publish the supply-chain report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain-report
+          path: supply-chain-report.md
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # The quarantined TS oracle. Nightly is the only place still exercising it in
+  # full, which is what makes Phase 1's deletion verifiable.
+  # ---------------------------------------------------------------------------
+  legacy:
+    name: Legacy TS kernel (quarantined)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: legacy/ts-kernel
+    env:
+      CI: true
+      NODE_ENV: test
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: legacy/ts-kernel/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Full legacy check
+        run: npm run check
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Phase 0 demo
+        run: npm run demo:phase0
+
+  # ---------------------------------------------------------------------------
+  # One verdict. Skipped is not "green" here: every stage is unconditional, so a
+  # skip can only mean something went wrong, and this job says so.
+  # ---------------------------------------------------------------------------
+  nightly:
+    name: Nightly
+    if: always()
+    needs: [rust, web, mobile, database, supply-chain, legacy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarise every stage
+        run: |
+          set -euo pipefail
+          bad=""
+          note() {
+            local name="$1" result="$2"
+            echo "${name}: ${result}"
+            case "${result}" in
+              success) ;;
+              *) bad="${bad} ${name}(${result})" ;;
+            esac
+          }
+          note rust         "${{ needs.rust.result }}"
+          note web          "${{ needs.web.result }}"
+          note mobile       "${{ needs.mobile.result }}"
+          note database     "${{ needs.database.result }}"
+          note supply-chain "${{ needs.supply-chain.result }}"
+          note legacy       "${{ needs.legacy.result }}"
+
+          {
+            echo "### Nightly summary"
+            echo ""
+            echo "| stage | result |"
+            echo "|---|---|"
+            echo "| Rust (1,2,3,4,6) | ${{ needs.rust.result }} |"
+            echo "| Web (2,3) | ${{ needs.web.result }} |"
+            echo "| Mobile (2 + analysis) | ${{ needs.mobile.result }} |"
+            echo "| Database (5,6) | ${{ needs.database.result }} |"
+            echo "| Supply chain (7) | ${{ needs.supply-chain.result }} |"
+            echo "| Legacy | ${{ needs.legacy.result }} |"
+            echo ""
+            echo "Stage 7 is expected to be **blocked** until the documented"
+            echo "remediation lands; a red nightly is the truthful outcome, not a"
+            echo "regression. See docs/architecture/ci-02.md."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [ -n "${bad}" ]; then
+            echo "::error::Nightly failed:${bad}"
+            exit 1
+          fi
+          echo "Nightly: PASS (all stages green, including stage 7)"

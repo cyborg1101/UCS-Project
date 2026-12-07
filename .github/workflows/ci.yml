@@ -436,11 +436,21 @@ jobs:
             psql -q -v ON_ERROR_STOP=1 -d "${CI_DB}" -f "$f"
           done
 
-      - name: "Stage 5e: re-validate the chain against the applied state"
+      - name: "Stage 5e: idempotency (re-apply must report 0 applied)"
         working-directory: server
-        # Idempotent: every file is already applied, so this proves the tracking
-        # table and checksums agree with the tree after seeding.
-        run: cargo xtask migrate --root ..
+        # `migrate` WITHOUT --apply never opens the database — it validates the
+        # chain offline and prints every file as "[pending]" regardless of what
+        # is recorded (observed). So it cannot prove the tracking table agrees
+        # with the tree. Re-applying does: it reads platform.schema_migration,
+        # compares checksums, and would fail MIGRATE-CHECKSUM-CHANGED on drift.
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          cargo xtask migrate --apply --root .. 2>&1 | tee "${log}"
+          grep -qE 'applied 0 migration' "${log}" || {
+            echo "stage 5e: expected 'applied 0 migration(s)'" >&2
+            exit 1
+          }
 
   # ---------------------------------------------------------------------------
   # §23.1 stage 8 — document consistency (30.6).
