@@ -1,0 +1,62 @@
+name: Load Tests
+
+# CI-03 (plan §7.4): a DECLARED-NOT-IMPLEMENTED placeholder, deliberately.
+#
+# SAD v3.2 §10.2 lists load-tests.yml as "manual: LT-01 to LT-10 on the
+# measurement environment". Plan §4.5 NI-09 excludes exactly that: "load tests
+# LT-01..10 and the gates G-POOL/G-EVT/G-SEC/G-OFF/G-DR/G-BLE/G-MOB" are
+# deferred to launch. There is also no measurement environment in Phase 0
+# (NI-10: Patroni/Valkey/OpenBao/PgBouncer are templates only in deploy/config).
+#
+# Plan §7.4 and §496 therefore require this file to exist and to FAIL FAST with
+# exactly "NOT IMPLEMENTED (NI-15)" — recorded as not implemented and never
+# counted as evidence. Load numbers are a performance claim; producing any here
+# would be fabrication.
+#
+# Load-bearing properties, deliberate:
+#   1. Only workflow_dispatch — it is a manual-trigger pipeline by definition, and
+#      must never fire on a merge.
+#   2. The job fails (exit 1). A green run would read as "the system meets its
+#      p95/quota/pool targets", which NI-09 forbids asserting in Phase 0.
+#
+# The inputs below exist only so the intent is self-documenting when someone
+# opens the manual-trigger form. They are deliberately unused: the job refuses
+# before touching them, and accepting parameters would imply a runnable harness.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Which LT scenario (LT-01..LT-10) — recorded, not executed"
+        required: false
+        default: "LT-01"
+      duration_minutes:
+        description: "Planned duration — recorded, not executed"
+        required: false
+        default: "10"
+
+permissions: {}
+
+jobs:
+  not-implemented:
+    name: NOT IMPLEMENTED (NI-15)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse to run
+        run: |
+          echo "NOT IMPLEMENTED (NI-15)"
+          echo ""
+          echo "load-tests.yml — LT-01..LT-10 on the measurement environment"
+          echo "(SAD §10.2) is deliberately absent from Phase 0."
+          echo ""
+          echo "Excluded by plan §4.5:"
+          echo "  NI-09  load tests and the performance gates"
+          echo "  NI-10  no real Patroni/Valkey/OpenBao/PgBouncer (templates only)"
+          echo ""
+          echo "Requested (recorded only, nothing was executed):"
+          echo "  scenario         = ${{ inputs.scenario }}"
+          echo "  duration_minutes = ${{ inputs.duration_minutes }}"
+          echo ""
+          echo "This run is NOT evidence of any performance characteristic."
+          exit 1

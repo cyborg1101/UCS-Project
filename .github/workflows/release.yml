@@ -1,0 +1,48 @@
+name: Release
+
+# CI-03 (plan §7.4): a DECLARED-NOT-IMPLEMENTED placeholder, deliberately.
+#
+# SAD v3.2 §10.2 lists release.yml as "building and signing images, SBOM, and
+# deployment (SAD-OI-26)". None of that is Phase 0 work: plan §4.5 NI-07 excludes
+# "building images, SBOM and signing (stage 9)" and NI-08 excludes "deployment to
+# staging (10), E2E (11), approval (12), production (13)".
+#
+# Plan §7.4 and §496 therefore require this file to exist and to FAIL FAST with
+# exactly "NOT IMPLEMENTED (NI-15)" — recorded as not implemented and never
+# counted as evidence (VER-02/VER-03).
+#
+# Two properties are load-bearing, so do not "fix" them:
+#   1. Only workflow_dispatch. There is no push/PR/schedule trigger, so a merge
+#      can never invoke a pipeline that would pretend to release something.
+#   2. The job fails (exit 1). A green run here would be a false claim that a
+#      release was built, signed or deployed. NI-15 forbids exactly that.
+#
+# When Phase 1 authorizes real releases, this file is replaced by an
+# implementation — not by a warning step, and not by `continue-on-error`.
+
+on:
+  workflow_dispatch:
+
+# No token scopes at all: an unimplemented pipeline must not touch the repo.
+permissions: {}
+
+jobs:
+  not-implemented:
+    name: NOT IMPLEMENTED (NI-15)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse to run
+        run: |
+          echo "NOT IMPLEMENTED (NI-15)"
+          echo ""
+          echo "release.yml — image build, SBOM, signing and deployment (SAD §23.1"
+          echo "stages 9-13) is deliberately absent from Phase 0."
+          echo ""
+          echo "Excluded by plan §4.5:"
+          echo "  NI-07  image build, SBOM, signing (stage 9)"
+          echo "  NI-08  staging (10), E2E (11), approval (12), production (13)"
+          echo ""
+          echo "This run is NOT evidence of a release capability. VER-02 expects"
+          echo "NI-15 to be absent as an implementation, not present as a green run."
+          exit 1

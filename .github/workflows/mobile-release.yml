@@ -1,0 +1,54 @@
+name: Mobile Release
+
+# CI-03 (plan §7.4): a DECLARED-NOT-IMPLEMENTED placeholder, deliberately.
+#
+# SAD v3.2 §10.2 lists mobile-release.yml as "building, signing, and publishing
+# the app to the internal channel", and §23.2 says "the mobile build is in a
+# separate pipeline (mobile-release.yml)". Neither is Phase 0 work:
+#
+#   * NI-11 excludes Flutter features (BLE, offline, exam) and real Pigeon;
+#   * NI-07/NI-08 exclude signing and publishing;
+#   * MOB-01..03 only establish the pub workspace and the DR-M1..M3 rules, with
+#     minSdk left as a declared temporary value pending SAD-OI-08.
+#
+# Plan §7.4 and §496 therefore require this file to exist and to FAIL FAST with
+# exactly "NOT IMPLEMENTED (NI-15)" — recorded as not implemented, never counted
+# as evidence.
+#
+# Load-bearing properties, deliberate:
+#   1. Only workflow_dispatch — nothing here can fire on a merge.
+#   2. The job fails (exit 1). A green run would claim an APK/IPA was built,
+#      signed and published to the internal channel. NI-15 forbids that claim.
+#
+# Note: this is NOT where `flutter analyze` lives. Mobile analysis belongs to
+# ci.yml/nightly.yml (EC-22) and is reported there as skipped when the SDK is
+# absent. Keeping it out of this file prevents a duplicate, easily-mistaken gate.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  not-implemented:
+    name: NOT IMPLEMENTED (NI-15)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse to run
+        run: |
+          echo "NOT IMPLEMENTED (NI-15)"
+          echo ""
+          echo "mobile-release.yml — building, signing and publishing the app to"
+          echo "the internal channel (SAD §10.2, §23.2) is deliberately absent."
+          echo ""
+          echo "Excluded by plan §4.5:"
+          echo "  NI-11  Flutter features and real Pigeon (and no signed artefact)"
+          echo "  NI-07  signing"
+          echo "  NI-08  publishing"
+          echo ""
+          echo "mobile/ currently carries the pub workspace and the DR-M1..M3 rules"
+          echo "only; MOB-01's minSdk is a declared temporary value pending SAD-OI-08."
+          echo ""
+          echo "This run is NOT evidence of a shippable mobile build."
+          exit 1
