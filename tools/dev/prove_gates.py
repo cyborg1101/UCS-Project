@@ -40,6 +40,13 @@ CASES = [
     ("check-doc", "doc/undefined-id", "DOC-UNDEFINED-ID", 45),
     ("check-doc", "doc/duplicate-id", "DOC-DUPLICATE-ID", 45),
     ("check-doc", "doc/version", "DOC-VERSION", 45),
+    # ENF-02: legacy isolation. A dependency edge into legacy/ must be refused, for
+    # the rule that names the manifest kind it was found in.
+    ("check-legacy", "legacy/cargo-dep", "LEGACY-CARGO-DEP", 52),
+    ("check-legacy", "legacy/cargo-workspace", "LEGACY-CARGO-WORKSPACE", 52),
+    ("check-legacy", "legacy/npm-dep", "LEGACY-NPM-DEP", 52),
+    ("check-legacy", "legacy/pnpm-workspace", "LEGACY-NPM-WORKSPACE", 52),
+    ("check-legacy", "legacy/pubspec", "LEGACY-PUB-DEP", 52),
 ]
 
 # (gate, fixture) that must PASS
@@ -49,6 +56,7 @@ CLEAN = [
     ("check-sql", "sql/clean"),
     ("migrate", "migrate/clean"),
     ("check-doc", "doc/clean"),
+    ("check-legacy", "legacy/clean"),
 ]
 
 

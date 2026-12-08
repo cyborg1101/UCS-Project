@@ -1,0 +1,9 @@
+name: ums_app
+publish_to: none
+version: 0.0.0
+
+dependencies:
+  ums_core:
+    path: ../packages/ums_core
+  legacy_shared:
+    path: ../../legacy/ts-kernel/libs/shared

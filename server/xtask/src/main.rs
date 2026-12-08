@@ -6,6 +6,7 @@
 //! cargo xtask check-pools    [--root PATH]
 //! cargo xtask check-sql      [--root PATH]
 //! cargo xtask check-doc      [--root PATH]
+//! cargo xtask check-legacy   [--root PATH]
 //! cargo xtask check-trace    [--root PATH]
 //! cargo xtask check-contracts [--root PATH]
 //! cargo xtask gen            [--root PATH] [--write]
@@ -28,7 +29,7 @@ const EXIT_USAGE: u8 = 64;
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if argv.is_empty() {
-        eprintln!("usage: cargo xtask <check-arch|check-pools|check-sql|check-doc|check-trace|check-contracts|gen|vectors|migrate|new-module|all> [args]");
+        eprintln!("usage: cargo xtask <check-arch|check-pools|check-sql|check-doc|check-legacy|check-trace|check-contracts|gen|vectors|migrate|new-module|all> [args]");
         return ExitCode::from(EXIT_USAGE);
     }
 
@@ -106,6 +107,7 @@ fn main() -> ExitCode {
         "check-pools" => run_gate(&xtask::check_pools::CheckPools, &root),
         "check-sql" => run_gate(&xtask::check_sql::CheckSql, &root),
         "check-doc" => run_gate(&xtask::check_doc::CheckDoc, &root),
+        "check-legacy" => run_gate(&xtask::check_legacy::CheckLegacy, &root),
         "check-trace" => run_gate(&xtask::check_trace::CheckTrace, &root),
         "check-contracts" => run_check_contracts(&root),
         "gen" => run_gen(&root, write_now),
@@ -269,6 +271,14 @@ fn run_all(root: &std::path::Path) -> ExitCode {
                 xtask::check_doc::CheckDoc.exit_code()
             },
             xtask::check_doc::CheckDoc.run(root),
+        ),
+        (
+            "check-legacy",
+            {
+                use xtask::Gate as _;
+                xtask::check_legacy::CheckLegacy.exit_code()
+            },
+            xtask::check_legacy::CheckLegacy.run(root),
         ),
         (
             "check-trace",

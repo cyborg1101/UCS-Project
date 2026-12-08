@@ -1,0 +1,7 @@
+{
+  "name": "@ums/web",
+  "private": true,
+  "dependencies": {
+    "@ucs/kernel": "file:../legacy/ts-kernel"
+  }
+}

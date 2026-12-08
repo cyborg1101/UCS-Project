@@ -64,6 +64,19 @@ mobile-check:
     @echo "== mobile (MOB-02..03) =="
     node {{root}}/tools/dev/check-mobile.mjs
 
+# ENF-02 integration note (deliberately NOT part of `check`, NOT wired into a CI
+# job yet). Adding a stage to CI changes what the pipeline runs, and ENF-02's
+# integration is a separate decision from implementing the gate; `just check` must
+# keep exactly the green set it has today (WEB-03). Wiring it is one
+# `just legacy-check` step in the `rust-gates` job (or its own job), which is the
+# change review should approve. The dependency is recorded in
+# docs/architecture/enf-02.md.
+
+# ENF-02: legacy isolation — no dependency edge into `legacy/` (exit 52).
+legacy-check:
+    @echo "== legacy isolation (ENF-02) =="
+    cd {{server}} && cargo xtask check-legacy --root {{root}}
+
 # check-sql   43  DEC-13 open (SECURITY DEFINER search_path). SAD §12.2 vs SD-01.
 # check-doc   45  DEC-15 open (SD-02: SAD §0.6 vs §26/§28). DOC-03 gates on DEC-15.
 # check-trace 46  DOC-05 not delivered (docs/architecture/sad-0.8-status.md absent).

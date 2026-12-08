@@ -368,6 +368,71 @@ Section 28: Open Issues and Change Requests
 """)
 
 
+def legacy_fixtures() -> None:
+    """ENF-02 (plan §8.2): every new tree must be free of `legacy/` dependency edges.
+
+    A planted violation is a *dependency declaration* that resolves into legacy/,
+    not prose that cites legacy/ as provenance (comments are out of the gate's scope).
+    """
+    base = ROOT / "legacy"
+
+    # LEGACY-CARGO-DEP: a crate declares a path dependency into legacy/.
+    d = base / "cargo-dep"
+    w(d / "server/Cargo.toml", cargo("ws", ["crates/modules/exam"]))
+    w(d / "server/crates/modules/exam/Cargo.toml",
+      pkg("ums-exam", [("ums-shared", "../../../legacy/ts-kernel/libs/shared")]))
+    w(d / "server/crates/modules/exam/src/lib.rs", "")
+
+    # LEGACY-CARGO-WORKSPACE: the workspace pulls a legacy member in.
+    d = base / "cargo-workspace"
+    w(d / "server/Cargo.toml", cargo("ws", ["crates/platform/problem", "../legacy/ts-kernel/libs"]))
+    w(d / "server/crates/platform/problem/Cargo.toml", pkg("ums-problem", []))
+    w(d / "server/crates/platform/problem/src/lib.rs", "")
+    w(d / "legacy/ts-kernel/libs/Cargo.toml", pkg("legacy-libs", []))
+    w(d / "legacy/ts-kernel/libs/src/lib.rs", "")
+
+    # LEGACY-NPM-DEP: a web package depends on the legacy kernel by file: path.
+    d = base / "npm-dep"
+    w(d / "web/package.json", json.dumps({
+        "name": "@ums/web",
+        "private": True,
+        "dependencies": {"@ucs/kernel": "file:../legacy/ts-kernel"},
+    }, indent=2) + "\n")
+
+    # LEGACY-NPM-WORKSPACE: the pnpm workspace glob reaches into legacy/.
+    d = base / "pnpm-workspace"
+    w(d / "web/pnpm-workspace.yaml",
+      "packages:\n  - 'apps/*'\n  - 'packages/*'\n  - '../legacy/ts-kernel/libs/*'\n")
+
+    # LEGACY-PUB-DEP: a Dart package depends on a legacy path.
+    d = base / "pubspec"
+    w(d / "mobile/app/pubspec.yaml",
+      "name: ums_app\npublish_to: none\nversion: 0.0.0\n\n"
+      "dependencies:\n  ums_core:\n    path: ../packages/ums_core\n"
+      "  legacy_shared:\n    path: ../../legacy/ts-kernel/libs/shared\n")
+
+    # clean control: the same file types, with no edge into legacy/.
+    d = base / "clean"
+    w(d / "server/Cargo.toml", cargo("ws", ["crates/platform/problem", "crates/modules/exam"]))
+    w(d / "server/crates/platform/problem/Cargo.toml", pkg("ums-problem", []))
+    w(d / "server/crates/platform/problem/src/lib.rs", "")
+    w(d / "server/crates/modules/exam/Cargo.toml",
+      pkg("ums-exam", [("ums-problem", "../../platform/problem")]))
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "// Ported from legacy/ts-kernel/db/migrations/0005_audit.sql (provenance only).\n")
+    w(d / "web/package.json", json.dumps({
+        "name": "@ums/web",
+        "private": True,
+        "dependencies": {"@ums/core": "workspace:*"},
+    }, indent=2) + "\n")
+    w(d / "web/pnpm-workspace.yaml", "packages:\n  - 'apps/*'\n  - 'packages/*'\n")
+    w(d / "mobile/app/pubspec.yaml",
+      "name: ums_app\npublish_to: none\nversion: 0.0.0\n\n"
+      "dependencies:\n  ums_core:\n    path: ../packages/ums_core\n")
+    w(d / "mobile/packages/ums_core/pubspec.yaml",
+      "name: ums_core\npublish_to: none\nversion: 0.0.0\n")
+
+
 def main() -> None:
     if ROOT.exists():
         shutil.rmtree(ROOT)
@@ -376,6 +441,7 @@ def main() -> None:
     sql_fixtures()
     migrate_fixtures()
     doc_fixtures()
+    legacy_fixtures()
     count = sum(1 for p in ROOT.rglob("*") if p.is_file())
     print(f"wrote {count} fixture files under {ROOT}")
 

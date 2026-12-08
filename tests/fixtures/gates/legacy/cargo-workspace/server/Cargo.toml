@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/platform/problem",
+    "../legacy/ts-kernel/libs",
+]
