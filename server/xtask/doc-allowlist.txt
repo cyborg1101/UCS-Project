@@ -1,0 +1,50 @@
+# Recorded exceptions for `cargo xtask check-doc` — DEC-15 (SD-02).
+#
+# Format, one per line:
+#
+#     RULE: needle | reference
+#
+# `RULE` is one of DOC-UNDEFINED-ID / DOC-0.6-VS-28. `needle` must appear in the
+# violation message. `reference` is the justification and is PRINTED with the
+# waiver, so a reader of the report can always see why a finding was accepted.
+#
+# The gate refuses entries that are unreferenced (DOC-WAIVER-UNJUSTIFIED), that
+# name a non-waivable rule, or that match nothing (DOC-WAIVER-STALE). Waiving is
+# therefore never silent: every entry below is visible on every run as
+# `[WAIVED …]`, and it disappears into an error the moment the SAD is fixed.
+#
+# What this file is NOT: it cannot hide a false alarm. The false alarms this gate
+# used to raise (SP-03/04/05/06, the `30.6` mis-extraction, the §0.6-vs-§28 ADR
+# comparison) were analyzer defects and were repaired in the parser, not listed
+# here. Every entry below is a real omission: the identifier is cited in §22.4 or
+# §26 and genuinely absent from the §0.6 table, with the SAD unmodified per C-05.
+#
+# Source of truth for the set: plan `Migration_Remediation_Plan_Phase0.md` §2 SD-02
+# (line 777) enumerates SP-01, SP-02, SP-07, SP-08 and ADR-15/21/23/24/35; SAD
+# §26.1 documents that ADR-01..ADR-04, ADR-06..ADR-09, ADR-11 and ADR-12 have no
+# recoverable text. Owner authorization: DEC-15 (APPROVED 2026-12-09), second
+# option of plan §9.2 — a recorded allowlist, SAD left untouched.
+
+# --- §26 ADR register: historical content not present in the available text ---
+# §26.1: "The historical content is not present in the available text of 3.1; it
+# cannot be restored without the archive of versions 1.1 and 2.0". Adding these to
+# §0.6 would require inventing content, which §0.5 forbids.
+DOC-UNDEFINED-ID: ADR-01 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+DOC-UNDEFINED-ID: ADR-04 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+DOC-UNDEFINED-ID: ADR-06 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+DOC-UNDEFINED-ID: ADR-09 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+DOC-UNDEFINED-ID: ADR-11 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+DOC-UNDEFINED-ID: ADR-12 cited | SAD §26.1 (historical content not present); plan SD-02; DEC-15
+
+# --- §26 ADR register: decided, but with no §0.6 row ---
+DOC-UNDEFINED-ID: ADR-15 cited | plan SD-02 line 777 (ADR-15 named); DEC-15
+DOC-UNDEFINED-ID: ADR-21 cited | plan SD-02 line 777 (ADR-21 named); DEC-15
+DOC-UNDEFINED-ID: ADR-23 cited | plan SD-02 line 777 (ADR-23 named); DEC-15
+DOC-UNDEFINED-ID: ADR-24 cited | plan SD-02 line 777 (ADR-24 named); DEC-15
+DOC-UNDEFINED-ID: ADR-35 cited | plan SD-02 line 777 (ADR-35 named, Reserved); DEC-15
+
+# --- §22.4 spikes: run, but with no §0.6 row ---
+DOC-UNDEFINED-ID: SP-01 cited | plan SD-02 line 777 (SP-01 named); DEC-15
+DOC-UNDEFINED-ID: SP-02 cited | plan SD-02 line 777 (SP-02 named, Reserved); DEC-15
+DOC-UNDEFINED-ID: SP-07 cited | plan SD-02 line 777 (SP-07 named); DEC-15
+DOC-UNDEFINED-ID: SP-08 cited | plan SD-02 line 777 (SP-08 named); DEC-15

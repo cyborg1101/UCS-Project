@@ -159,7 +159,7 @@ Run from `/home/user/webapp/server` with `CARGO_TARGET_DIR=/home/user/cargo-targ
 | `cargo xtask check-pools` | 0 | PASS |
 | `cargo xtask migrate` | 0 | validation clean |
 | `cargo xtask check-sql` | **43** | 22 × `SQL-SECDEF-POLICY-UNDECIDED` — **DEC-13 open, by design** |
-| `cargo xtask check-doc` | **45** | 98 violations — **pre-existing** |
+| `cargo xtask check-doc` | **45** | 98 violations — **pre-existing** (state at M5; superseded by DOC-03, see below) |
 | `cargo xtask check-trace` | **46** | `docs/architecture/sad-0.8-status.md` missing — **DOC-05, pre-existing** |
 
 **`cargo test --workspace` was run for the first time this session** and is green. It had
@@ -173,7 +173,8 @@ been recorded as never-run in the M5 report; that gap is now closed.
   is open — the gate is *refusing to choose*, which is its design.
 - `git log -1 -- docs/architecture/SAD_v3.2.md` → `0258e97` (2026-12-04), i.e. the SAD
   predates M5 and M5 never edited it. The 98 `check-doc` violations are SD-02's known
-  §0.6-vs-§26/§28 inconsistency, which DOC-03 explicitly gates on **DEC-15**.
+  §0.6-vs-§26/§28 inconsistency, which at the time of this audit gated on **DEC-15**
+  (since closed — see §8 and DOC-03 in the Phase 0 execution log §20).
 - `check-trace` requires `docs/architecture/sad-0.8-status.md`, the DOC-05 deliverable. Its
   absence is a missing M7 deliverable, not an M5 defect.
 
@@ -205,6 +206,6 @@ the cluster.
 | DEC-09 | Envelope fields — implementation done, awaiting owner confirmation | Owner |
 | DEC-08 | public-ID MAC width/encoding/input — no MAC shipped until decided | Owner |
 | DEC-13 | `SECURITY DEFINER` `search_path` — keeps `check-sql` at 43 | Owner |
-| DEC-15 | SAD §0.6 inconsistency — keeps `check-doc` at 45 | Owner |
+| ~~DEC-15~~ | ~~SAD §0.6 inconsistency — keeps `check-doc` at 45~~ **Closed 2026-12-09** — approved for the recorded-allowlist option; `check-doc` now passes with 15 recorded SD-02 exceptions (DOC-03) | — |
 | DOC-05 | `sad-0.8-status.md` — keeps `check-trace` at 46 | M7 |
 | CON-01 | Dart leg unverified (see §5) | M6/MOB with SDK |

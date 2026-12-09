@@ -177,5 +177,7 @@ record does not claim otherwise.
    `ci.yml`, recording it as the ENF-02 acceptance change.
 2. Decide separately whether `legacy-check` joins `just check`.
 3. The M7 acceptance blockers are otherwise unchanged: CI-01/02/03 need observed runs;
-   stage 7 is non-compliant (RUSTSEC-2026-0649/0650, DEC-14, RST-01); DOC-03 waits on
-   DEC-15; DOC-05 owns the §0.8 row.
+   stage 7 is non-compliant (RUSTSEC-2026-0649/0650, DEC-14, RST-01); DOC-05 owns the
+   §0.8 row. DOC-03 no longer waits on DEC-15 — DEC-15 was approved on 2026-12-09 for
+   the recorded-allowlist option and `check-doc` now passes with 15 recorded SD-02
+   exceptions (see `docs/architecture/phase0-execution-log.md` §20).

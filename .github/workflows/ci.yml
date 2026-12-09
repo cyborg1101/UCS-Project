@@ -11,12 +11,15 @@ name: CI
 #  * Path filters skip unaffected work (§23.2) but never skip silently where a
 #    shared input changed: `justfile`, `.github/**`, root formatting files and
 #    `contracts/**` run everything relevant.
-#  * The three decision-blocked gates (check-sql/DEC-13, check-doc/DEC-15,
+#  * The two remaining decision-blocked gates (check-sql/DEC-13 and
 #    check-trace/DOC-05) are NOT waived and NOT omitted. They run through
 #    `just check-blocked`, which pins their exact baseline exit codes: a gate
 #    that starts failing differently, or starts passing, fails the job. That is
 #    the same semantics db/tests/stage6-compat.sh uses, and it is why this job
 #    can be green while the debt stays visible and bounded.
+#  * check-doc left that group on 2026-12-09: DEC-15 was approved for the
+#    recorded-allowlist option, the gate passes with every remaining SD-02
+#    exception printed as [WAIVED …], and it runs positively in `just rust-check`.
 #  * Flutter analysis is reported honestly. The Dart/Flutter SDK is not on the
 #    runner and installing it is not this milestone's job, so the step reports
 #    `skipped (SDK absent)` and cannot be read as a pass (EC-22 stays half-met).
@@ -187,7 +190,7 @@ jobs:
   # Decision-blocked gates, pinned to their baseline exit codes.
   # ---------------------------------------------------------------------------
   blocked-gates:
-    name: "Blocked gates: pinned baseline (check-sql/doc/trace)"
+    name: "Blocked gates: pinned baseline (check-sql/trace)"
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
@@ -214,9 +217,11 @@ jobs:
           key: cargo-blocked-${{ hashFiles('server/Cargo.lock', 'server/rust-toolchain.toml') }}
           restore-keys: cargo-blocked-
 
-      # Pinned, not waived: each gate must exit with its documented code
-      # (43 DEC-13, 45 DEC-15, 46 DOC-05). Any other code — including 0 —
-      # means the debt changed shape and this file must be updated deliberately.
+      # Pinned, not waived: each remaining gate must exit with its documented
+      # code (43 DEC-13, 46 DOC-05). Any other code — including 0 — means the
+      # debt changed shape and this file must be updated deliberately.
+      # check-doc left this set on 2026-12-09 (DEC-15 approved) and now runs
+      # positively in `just rust-check`.
       - name: just check-blocked
         run: just check-blocked
 
@@ -455,12 +460,15 @@ jobs:
   # ---------------------------------------------------------------------------
   # §23.1 stage 8 — document consistency (30.6).
   #
-  # check-doc is blocked by DEC-15, so it is exercised by `check-blocked` above
-  # (exit 45 pinned). What CAN be asserted without the decision is the SAD's
-  # own naming rule (§1): the file name's version must match the body.
+  # check-doc is no longer blocked: DEC-15 was approved on 2026-12-09 for the
+  # recorded-allowlist option, and the gate now passes by asserting that no
+  # finding is left *unrecorded*. It runs positively via `just rust-check`
+  # (stage 2/4/6 job), and every recorded SD-02 exception is printed there as
+  # `[WAIVED …]`. This job owns the part `check-doc` does not model — the SAD's
+  # naming rule (§1), i.e. the file name's version must match the body.
   # ---------------------------------------------------------------------------
   docs:
-    name: "Stage 8: document consistency (DEC-15-blocked, structural part)"
+    name: "Stage 8: document consistency (SAD naming rule + recorded check-doc)"
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -483,15 +491,24 @@ jobs:
           done
           exit "$fail"
 
-      # check-doc itself is pinned in the blocked-gates job (exit 45). Recorded
-      # here so stage 8's incompleteness is visible, not implied complete.
-      - name: Record the DEC-15 blocker
+      # check-doc runs positively in `just rust-check` (stage 2/4/6 job). What is
+      # recorded here is that a green check-doc means "no unrecorded finding",
+      # not "the SAD is consistent": the recorded SD-02 exceptions are counted
+      # and printed so a reader of the summary cannot mistake the two.
+      - name: Record the check-doc state (recorded SD-02 exceptions)
         run: |
           {
-            echo "### Stage 8: partial"
-            echo "\`cargo xtask check-doc\` is blocked by DEC-15 (SD-02) and is asserted"
-            echo "by \`just check-blocked\` at its baseline exit 45. Only the SAD"
-            echo "file-name/version rule is checked positively here."
+            echo "### Stage 8: check-doc passes with recorded exceptions"
+            echo "\`cargo xtask check-doc\` runs in stage 2/4/6 via \`just rust-check\`."
+            echo "DEC-15 (approved 2026-12-09) permits a recorded allowlist at"
+            echo "\`server/xtask/doc-allowlist.txt\`; every entry carries a reference"
+            echo "and is printed as \`[WAIVED …]\`. SD-02 remains open in the SAD,"
+            echo "which is unmodified per C-05. This job additionally checks the SAD"
+            echo "file-name/version rule (§1), which check-doc does not model."
+            echo ""
+            echo "Recorded exceptions:"
+            grep -cE '^(DOC-UNDEFINED-ID|DOC-0\.6-VS-28):' server/xtask/doc-allowlist.txt 2>/dev/null \
+              || echo "0"
           } >> "${GITHUB_STEP_SUMMARY}"
 
   # ---------------------------------------------------------------------------

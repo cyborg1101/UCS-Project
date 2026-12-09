@@ -32,6 +32,10 @@ pub struct Verdict {
     pub gate: &'static str,
     /// Zero or more breaches; emptiness means pass.
     pub violations: Vec<Violation>,
+    /// Findings that were *recorded as exceptions* (DEC-15) and therefore do not
+    /// fail the gate. They are kept — and printed — on purpose: an exception that
+    /// vanishes from the report is indistinguishable from a defect that was fixed.
+    pub waived: Vec<Violation>,
 }
 
 impl Verdict {
@@ -40,12 +44,30 @@ impl Verdict {
         Self {
             gate,
             violations: Vec::new(),
+            waived: Vec::new(),
         }
     }
 
     #[must_use]
     pub fn with(gate: &'static str, violations: Vec<Violation>) -> Self {
-        Self { gate, violations }
+        Self {
+            gate,
+            violations,
+            waived: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn with_waived(
+        gate: &'static str,
+        violations: Vec<Violation>,
+        waived: Vec<Violation>,
+    ) -> Self {
+        Self {
+            gate,
+            violations,
+            waived,
+        }
     }
 
     #[must_use]
@@ -68,7 +90,19 @@ impl Verdict {
         let mut out = String::new();
         let _ = writeln!(out, "{}: subject={}", self.gate, subject.display());
         if self.is_pass() {
-            let _ = writeln!(out, "{}: PASS (0 violations)", self.gate);
+            if self.waived.is_empty() {
+                let _ = writeln!(out, "{}: PASS (0 violations)", self.gate);
+            } else {
+                let _ = writeln!(
+                    out,
+                    "{}: PASS (0 unrecorded violations, {} recorded exception(s))",
+                    self.gate,
+                    self.waived.len()
+                );
+            }
+            for v in &self.waived {
+                let _ = writeln!(out, "  [WAIVED {}] {}", v.rule, v.message);
+            }
             return out;
         }
         let _ = writeln!(
@@ -80,6 +114,9 @@ impl Verdict {
         );
         for v in &self.violations {
             let _ = writeln!(out, "  [{}] {}", v.rule, v.message);
+        }
+        for v in &self.waived {
+            let _ = writeln!(out, "  [WAIVED {}] {}", v.rule, v.message);
         }
         out
     }

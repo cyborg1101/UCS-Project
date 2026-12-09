@@ -53,6 +53,12 @@ rust-check:
     cd {{server}} && cargo xtask vectors --root {{root}}
     cd {{server}} && cargo xtask gen --root {{root}}
     cd {{server}} && cargo xtask migrate --root {{root}}
+    # Moved here from `check-blocked`: DEC-15 was approved on 2026-12-09 for the
+    # recorded-allowlist option, and `server/xtask/doc-allowlist.txt` now records
+    # each remaining SD-02 omission with an explicit reference. The gate prints
+    # every exception it applies, so a green run here is "no unrecorded finding",
+    # not "the SAD is consistent". See docs/architecture/decisions-log.md DEC-15.
+    cd {{server}} && cargo xtask check-doc --root {{root}}
 
 # The web workspace: lint, typecheck, build, tests, and the DR-W negative proof.
 web-check:
@@ -78,8 +84,10 @@ legacy-check:
     cd {{server}} && cargo xtask check-legacy --root {{root}}
 
 # check-sql   43  DEC-13 open (SECURITY DEFINER search_path). SAD §12.2 vs SD-01.
-# check-doc   45  DEC-15 open (SD-02: SAD §0.6 vs §26/§28). DOC-03 gates on DEC-15.
 # check-trace 46  DOC-05 not delivered (docs/architecture/sad-0.8-status.md absent).
+#
+# `check-doc` is no longer listed: DEC-15 was approved (2026-12-09, recorded
+# allowlist option) and the gate now passes, so it moved to `rust-check`.
 #
 # When a decision closes a gate it should start passing: move it from here to
 # `rust-check` in the same change.
@@ -105,13 +113,12 @@ check-blocked:
         fi
     }
     pin check-sql 43 "DEC-13 open"
-    pin check-doc 45 "DEC-15 open"
     pin check-trace 46 "DOC-05 pending"
     if [ "$failed" -ne 0 ]; then
         echo "check-blocked: FAIL (a gate changed state; update this file deliberately)" >&2
         exit 1
     fi
-    echo "check-blocked: PASS (all three still exactly as documented)"
+    echo "check-blocked: PASS (both still exactly as documented)"
 
 # ---------------------------------------------------------------------------
 # test
