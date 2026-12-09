@@ -51,7 +51,7 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - `vitest.workspace.ts` defines named `unit` and `integration` projects. `vitest.config.ts` supplies shared settings and aliases.
 - `.dependency-cruiser.cjs` still permits `legacy/ts-kernel/libs/modules/*/src/index.ts` in its module import exception. This is weaker than the intended public-facade-only rule.
 - The only business module currently present is `sample`; planned academic and other product modules must not be treated as implemented.
-- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. The workflow definition exists; no CI run has been observed locally.
+- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service (11 jobs). **Observed:** `CI` run `48109686742` at `94e43e7` — all 11 jobs successful. `nightly.yml`, `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered but have **zero runs**.
 - `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.
 - `docs/kernel-guide.md` is not present.
 - **K-12 kernel timers are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Recurrence semantics are `due_at + interval` (replay-all) and are pinned by tests; the coalesce decision is an open owner decision recorded in `docs/engineering/adr-0001-timer-recurrence-semantics.md`.

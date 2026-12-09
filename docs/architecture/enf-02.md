@@ -151,8 +151,15 @@ record does not claim otherwise.
 
 ## 6. What this does NOT claim
 
-1. **No CI run observed.** No run ID exists for ENF-02; ENF-02 is not accepted as a CI
-   stage. (Same standing blocker as CI-01..03.)
+1. **ENF-02 is not a CI stage, so no CI run can exist for it.** Verified, not
+   assumed: `grep -rn "legacy-check" .github/` returns **nothing**, and the recipes
+   `ci.yml` invokes are `check`, `check-blocked`, `mobile-check`, `prove`,
+   `rust-check`, `rust-lint`, `rust-test`, `web-check` — `legacy-check` is absent.
+   This is the deliberate integration decision recorded in §5, not a defect. The
+   gate therefore has no run ID and **ENF-02 is not accepted as a CI stage**;
+   CI-01's green run (`48109686742`) does **not** include it and must not be cited
+   as evidence for ENF-02. What *is* evidenced is local execution: `just
+   legacy-check` → exit 0, 0 violations, plus the 32/32 negative proofs.
 2. **YAML is scanned line-by-line.** `pnpm-workspace.yaml` and `pubspec.yaml` are not
    parsed as YAML: this crate has no YAML parser, and adding one edits
    `server/Cargo.toml`, which ENF-02 may not do. Limitation stated, not hidden. Every

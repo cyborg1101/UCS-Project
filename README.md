@@ -19,7 +19,9 @@ For scope and design use the authoritative documents listed under
 
 Phase 0 is **partially complete — NOT READY**. The kernel, API, worker, module
 generator, kernel timers and the Phase 0 demo exist, and `npm run check` passes
-locally. OpenAPI/client generation (K-11) and an observed CI run remain open.
+locally. OpenAPI/client generation (K-11) remains open. One green `ci.yml` run has now
+been observed (run `48109686742`); the nightly suite has never run, so EC-23 is
+not met.
 Do not claim READY.
 
 | Component | State | Notes |
@@ -38,7 +40,7 @@ Do not claim READY.
 | K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/engineering/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
 | K-13 Files-lite | **Deferred** | Moved to Phase 2 by the approved plan |
 | K-14 Module generator | **Done** | `legacy/ts-kernel/tools/generators/module/generate.ts`; 25 generator unit tests pass |
-| K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` now covers SAD §23.1 stages 1–8 by affected path: Rust fmt/clippy, the `xtask` gates, vectors, web and mobile rules, and a real PostgreSQL 17 migration chain; the quarantined TS kernel keeps its own job until Phase 1. The three decision-blocked gates are pinned to their baseline exit codes, not waived. **No CI run has been observed** — none can be observed from this environment. See `docs/architecture/ci-01.md` |
+| K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` now covers SAD §23.1 stages 1–8 by affected path: Rust fmt/clippy, the `xtask` gates, vectors, web and mobile rules, and a real PostgreSQL 17 migration chain; the quarantined TS kernel keeps its own job until Phase 1. The three decision-blocked gates are pinned to their baseline exit codes, not waived. **Observed run:** `CI` #17, run ID `48109686742` at `94e43e7` — 11/11 jobs and 114/114 steps `success` (2026-12-08). A green badge does **not** mean all gates pass: stage 8 is green only in its DEC-15-pinned shape, stage 7 lives in `nightly.yml` (zero runs), and `flutter analyze` is skipped. See `docs/architecture/ci-01.md` |
 | `legacy/ts-kernel/apps/api`, `legacy/ts-kernel/apps/worker` | **Implemented** | Sources and `legacy/ts-kernel/apps/api/.env.example` present. Worker startup ordering is proven by `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts`; neither process was run as a live server here |
 | `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, observed 2026-11-18 |
 | `docs/kernel-guide.md` | **Missing** | Still absent |
