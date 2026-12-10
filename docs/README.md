@@ -1,46 +1,123 @@
 # UCS Documentation Guide
 
-This directory holds the project's requirements, architecture, plans, engineering evidence and remediation records. It is a navigation and governance aid. It does not replace the referenced documents, source code, migrations or tests.
+This directory holds the project's product definition, reusable engineering method, and current
+state records. It is a navigation and governance aid. It does not replace the referenced
+documents, source code, migrations or tests.
 
-## Directory layout
+`docs/` contains **exactly three directories**, each owning one class of document:
 
-| Path | Role |
-|---|---|
-| `docs/BRD Document/` | Approved business requirements, user behavior and functional acceptance criteria. Contains `BRD.md`, the BRD writing guide and original resource material. |
-| `docs/SAD Document/HLD/` | Approved target architecture (`SAD_v2-1.md`): module boundaries, contracts and architecture decisions. `docs/SAD Document/Resource/` keeps supporting architecture material. |
-| `docs/Implementation Plan/` | Approved MVP scope/sequencing and Phase 0 execution plan. |
-| `docs/engineering/` | Engineering execution records: environment guides, ADRs, technical verification/hardening reports and implementation evidence. |
-| `docs/remediation/` | Project issue management: the central Master Remediation Tracker, independent audit reports and phase-specific technical specifications. |
-| `docs/traceability.json` | Machine-readable requirement-to-implementation-to-test traceability, consumed by `check:traceability`. |
+| Directory | Owns | Answers |
+|---|---|---|
+| `docs/what_to_build/` | Authoritative product definition and plans | *What must the system do, how must it be shaped, and in what order do we build it?* |
+| `docs/how_to_build/` | Reusable workflows, templates, standards, guidelines and checklists | *How do we do the work the same way every time?* |
+| `docs/where_we_are/` | Accepted/built records, active work, evidence, audits and decisions | *Where are we actually, and what proves it?* |
+
+Root-level files only: `docs/README.md` (this map) and `docs/traceability.json` (machine-readable,
+see below). No fourth directory.
 
 ## Authoritative source by question
 
 | Question | Source |
 |---|---|
-| What must the system do? | `docs/BRD Document/BRD.md` |
-| How must the architecture be shaped? | `docs/SAD Document/HLD/SAD_v2-1.md` |
-| What is in the accepted MVP, and in what order do we deliver it? | `docs/Implementation Plan/MVP_Implementation_Plan.md` |
-| How is Phase 0 executed? | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` |
-| What is the recorded status of a project issue? | `docs/remediation/MASTER_REMEDIATION_TRACKER.md` |
-| What did an independent audit find, and when? | `docs/remediation/audits/` |
-| What are the detailed Phase 0 technical issue specifications? | `docs/remediation/phase0/issues.md` |
+| What must the system do? | `docs/what_to_build/BRD/BRD.md` |
+| How must the architecture be shaped? | `docs/what_to_build/SAD/SAD_v3.2.md` (status: Draft for Approval) |
+| What is in the accepted MVP, and in what order do we deliver it? | `docs/what_to_build/General_plans/MVP_Implementation_Plan.md` |
+| How is Phase 0 executed (kernel)? | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` |
+| How is Phase 0 executed (remediation/migration)? | `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` |
+| What is the recorded status of a project issue? | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` |
+| Which issues are unresolved right now? | `docs/where_we_are/in_building/Issues_tree.md` |
+| Which components are accepted as built? | `docs/where_we_are/what_is_built/` |
+| What is actively underway? | `docs/where_we_are/in_building/` |
+| What did an independent audit find, and when? | `docs/where_we_are/audits/` |
+| What are the detailed Phase 0 technical issue specifications? | `docs/where_we_are/remediation/phase0/issues.md` |
+| What engineering work was performed and verified? | `docs/where_we_are/engineering_records/` |
+| What governance decisions were recorded? | `docs/where_we_are/decisions/phase0-decisions-log.md` |
+| What architecture decision records exist? | `docs/where_we_are/decisions/adr/` + index in `how_to_build/guidelines/adr-process.md` |
 | What actually happens in the implementation? | Source, migrations, tests and observed command output |
-| What engineering work was performed and verified? | `docs/engineering/` |
+| How do I add a document / record / issue / ADR? | `docs/how_to_build/` |
 
-The Master Remediation Tracker is the single central status record for project issues across all phases. It is not a Phase 0-only tracker and does not create a substitute for the BRD, SAD or implementation plans.
+## The three domains
+
+### `what_to_build/` — definition and plans
+
+- `BRD/BRD.md` — business requirements (status: Draft for Approval). `BRD/resources/` keeps the
+  original MD/TXT source snapshots with their provenance; see `BRD/README.md`.
+- `SAD/SAD_v3.2.md` — the binding target architecture (status: **Draft for Approval** — moving it
+  did not approve it). `SAD/historical/SAD_v2-1.md` is the explicit, labelled superseded version.
+  `SAD/resources/` holds supporting function/module analysis.
+- `General_plans/MVP_Implementation_Plan.md` — owner-accepted MVP scope, decisions D-1..D-10 and
+  sequencing, with its historical authority notices intact.
+- `Mini_plans/phase-0-kernel/plan.md` — the Phase 0 kernel TDD plan.
+- `Mini_plans/phase-0-remediation/plan.md` — the accepted Phase 0 migration/remediation execution
+  plan (v1.1, activated by the owner on 2026-12-04). It is a distinct accepted plan, not a
+  duplicate of the kernel plan; each links to the other.
+
+**Document status is a document-level state.** A file living in `what_to_build/` means "this is a
+definition or plan", never "this is approved". Approval is read from the document itself.
+
+### `how_to_build/` — reusable method
+
+- `workflows/` — repeatable sequences (start work, review, acceptance, handoff, close).
+- `templates/` — the four component records, issue tree, plan/audit/work-item/ADR templates.
+- `standards/` — enforceable project conventions.
+- `guidelines/` — recommended practice and explanation (BRD authoring, ADR process, runbook index,
+  agent environment, agent evaluation).
+- `checklists/` — human-operated acceptance/review checklists.
+
+There is **no documentation-validation CI check** by design. `checklists/` are operated by a human.
+
+### `where_we_are/` — current state and evidence
+
+Two status lanes for tracked plan components, exactly one per component:
+
+- `what_is_built/` — the component's acceptance criteria and evidence have been accepted.
+- `in_building/` — actively underway, blocked, or awaiting acceptance.
+
+There is no third lane. "Blocked" / "on hold" is a metadata state inside the record, not a folder.
+
+Each tracked component folder holds exactly four records:
+
+| File | Holds |
+|---|---|
+| `properties.md` | Stable ID, parent plan, purpose, scope/boundaries, dependencies, expected behavior, acceptance criteria, owner, status, plan link |
+| `execution_log.md` | Dated activity, commands/checks, observed outcomes, evidence links, next action (newest summary on top) |
+| `Issues.md` | Component-specific issue records with IDs, severity, status, impact, evidence, resolution |
+| `edit_log.md` | Meaningful changes after acceptance/baseline, rationale, verification, commit/PR |
+
+`in_building/Issues_tree.md` is an **index** of unresolved issues (blockers first) that links to the
+owning record. It is not a second tracker.
+
+Supporting state areas, none of them a status lane:
+
+| Path | Holds |
+|---|---|
+| `remediation/MASTER_REMEDIATION_TRACKER.md` | The single central issue-status record, all phases |
+| `remediation/phase0/issues.md` | Phase 0 technical issue specifications (detail, not status) |
+| `remediation/legacy-issue-register.md` | Dated BAS-05 reconciliation snapshot of ISSUE-001..028 |
+| `audits/` | Dated independent reviews and one dated SSD review note, preserved as history |
+| `decisions/phase0-decisions-log.md` | Phase 0 governance decision ledger (DEC-01..DEC-17) |
+| `decisions/adr/` | Written Architecture Decision Records (only `adr-0001-…` exists) |
+| `engineering_records/` | Task reports, spikes, hardening reports, reorganizations, security assessment |
+| `evidence/` | Immutable evidence: `phase-0/baseline/` (frozen snapshot + SHA-256) and `handoff/` |
 
 ## Document classes
 
-- **Authoritative requirements/architecture/scope:** BRD, SAD and implementation plans. Use them to decide what is required and what is in scope.
-- **Execution plans:** accepted sequencing and test-first acceptance criteria. A plan describes intended work, not proof of delivery.
-- **Engineering reports:** dated records of executed work, commands and observed results. They are evidence about a point in time, not a substitute for re-running checks.
-- **Audit reports:** independent findings and recommendations. Preserve each audit as a dated historical record; do not rewrite it into a tracker.
-- **Remediation records:** the Master Tracker plus phase-specific specifications. Tracker status is a recorded state, not automatic proof that a defect is fixed.
-- **Historical/resource material:** supporting source material retained for provenance. It may reference superseded paths or decisions.
+- **Authoritative requirements/architecture/scope:** BRD, SAD and plans. They decide what is
+  required and in scope.
+- **Reusable method:** everything in `how_to_build/`. Follows the work; it does not define scope.
+- **Execution records:** dated evidence of what was run and observed. Evidence about a point in
+  time — re-run checks before relying on an old result.
+- **Audits:** independent findings at a date. Preserved, never rewritten into a tracker.
+- **Remediation records:** the Master Tracker plus phase specifications. Tracker status is a recorded
+  state, not proof that a defect is fixed.
+- **Historical records:** superseded documents, kept with an explicit label (e.g.
+  `SAD/historical/SAD_v2-1.md`, `engineering_records/reorganizations/`). They may reference old
+  paths and decisions; those references describe what was true then.
 
 ## Document status versus implementation status
 
-A document, file or tracker row existing does not prove a feature is implemented or an issue is fixed. Keep these states separate:
+A document, file or tracker row existing does not prove a feature is implemented or an issue is
+fixed. Keep these states separate:
 
 - **Specified:** appears in an authoritative requirement, design or plan.
 - **Implemented:** corresponding source/schema/config exists.
@@ -50,33 +127,60 @@ A document, file or tracker row existing does not prove a feature is implemented
 
 Only source, migrations, tests and observed command output establish implementation evidence.
 
+## `docs/traceability.json`
+
+Retained at this exact path in this pass. Two consumers resolve it by path and were deliberately not
+changed:
+
+- `legacy/ts-kernel/tools/ci/check-traceability.ts` — `npm run check:traceability`
+- `legacy/ts-kernel/tools/ci/traceability/required-ids.ts`
+
+It is linked from `what_to_build/` plans and from `where_we_are/`; relocating it needs its own
+consumer audit and is out of scope for the documentation reorganization.
+
 ## Adding documents
 
-1. Put each document in the directory that owns its purpose; do not duplicate the same reference in multiple places.
+1. Put each document in the directory that owns its purpose; never keep two canonical copies.
 2. Do not create empty placeholder documents to make the tree look complete.
-3. Add a new authoritative source only from an owner-approved decision; record the decision and its date.
+3. Add a new authoritative source only from an owner-approved decision; record the decision and date.
 4. Add a new issue to the existing Master Tracker, never to a new per-phase tracker.
-5. Add an independent review under `docs/remediation/audits/` with its review date preserved.
-6. Add a phase-specific technical specification under `docs/remediation/<phase>/` only when the phase needs detailed issue specifications.
-7. Add engineering execution evidence under `docs/engineering/`.
-8. Update `docs/traceability.json` only from verified requirement/test mappings, and update the relevant context maps when paths change.
-9. Do not edit an applied migration, weaken a test or alter a historical audit to make status look better.
+5. Add an independent review under `where_we_are/audits/` with its review date preserved.
+6. Add a phase-specific technical specification under `where_we_are/remediation/<phase>/`.
+7. Add engineering execution evidence under `where_we_are/engineering_records/`.
+8. Add reusable method under `how_to_build/` and instantiate records from `how_to_build/templates/`.
+9. Update `docs/traceability.json` only from verified requirement/test mappings.
+10. Do not edit an applied migration, weaken a test, or alter a historical audit to make status look
+    better.
 
 ## Naming conventions
 
-- Use lowercase `kebab-case` for new engineering/remediation filenames, except where an established domain name is already in use.
+- Use lowercase `kebab-case` for new engineering/remediation/record filenames, except where an
+  established domain name is already in use.
 - Date-stamped reviews: `review-YYYY-MM-DD.md` or `<scope>-audit-YYYY-MM-DD.md`.
-- ADRs: `adr-NNNN-<topic>.md`.
-- Phase specifications: `docs/remediation/<phase>/issues.md` (or a clearly phase-scoped technical specification).
-- Keep the existing names of authoritative documents (`BRD.md`, `SAD_v2-1.md`, `MVP_Implementation_Plan.md`, `Phase0_Kernel_TDD_Plan.md`).
+- ADRs: the SAD (§10.2) names `ADR-<NN>-<topic>.md`; the pre-existing engineering ADR uses
+  `adr-NNNN-<topic>.md`. The open discrepancy is recorded in
+  `how_to_build/guidelines/adr-process.md` and is decided by the owner, not silently.
+- Keep the existing names of authoritative documents (`BRD.md`, `SAD_v3.2.md`,
+  `MVP_Implementation_Plan.md`, `Phase0_Kernel_TDD_Plan.md` as `phase-0-kernel/plan.md`).
 
 ## Plans, reports and audits are different
 
 - An **implementation plan** states intended scope, sequence and acceptance criteria.
 - An **engineering report** states what was executed, the exact commands and the observed results.
 - An **audit report** states independent findings at a date and is preserved as history.
-- A **remediation tracker** states the current recorded status of each issue and links to evidence; it does not replace any of the above.
+- A **remediation tracker** states the current recorded status of each issue and links to evidence.
+- A **component record** states the accepted/active status of one plan unit with its four files.
 
 ## Conflict rule
 
-If authoritative sources conflict on behavior, scope, security, data ownership or architecture, stop and request an owner decision. Do not resolve the conflict by shrinking or expanding MVP scope, and do not treat a newer report as authority over an approved requirement unless the owner has recorded that decision.
+If authoritative sources conflict on behavior, scope, security, data ownership or architecture, stop
+and request an owner decision. Do not resolve the conflict by shrinking or expanding MVP scope, and
+do not treat a newer report as authority over an approved requirement unless the owner recorded that
+decision.
+
+## Where the prior layout went
+
+This tree replaced `BRD Document/`, `SAD Document/`, `Implementation Plan/`, `architecture/`,
+`engineering/`, `remediation/`, `adr/` and `runbooks/`. Every move, rename, merge and deletion is
+recorded with path and SHA-256 in
+`docs/where_we_are/engineering_records/reorganizations/docs-restructuring-2026-12-10.md`.

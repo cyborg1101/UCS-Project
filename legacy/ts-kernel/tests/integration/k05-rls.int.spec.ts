@@ -225,7 +225,7 @@ describe('[K05-T12] قراءة أدلة الحسابات مغلقة على app_*
  *
  * These three tests pin the documented threat model so that a later change
  * cannot silently turn an honest limitation into a false guarantee (or the
- * reverse). See docs/engineering/rls-threat-model.md.
+ * reverse). See docs/where_we_are/engineering_records/security/rls-threat-model.md.
  */
 describe('[K05-T13] app.tenant_id ليس حدّاً أمنياً (تثبيت سلوك موثَّق)', () => {
   it('lets the application role rewrite the GUC and read another tenant rows', async () => {

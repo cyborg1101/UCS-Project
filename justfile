@@ -57,7 +57,7 @@ rust-check:
     # recorded-allowlist option, and `server/xtask/doc-allowlist.txt` now records
     # each remaining SD-02 omission with an explicit reference. The gate prints
     # every exception it applies, so a green run here is "no unrecorded finding",
-    # not "the SAD is consistent". See docs/architecture/decisions-log.md DEC-15.
+    # not "the SAD is consistent". See docs/where_we_are/decisions/phase0-decisions-log.md DEC-15.
     cd {{server}} && cargo xtask check-doc --root {{root}}
 
 # The web workspace: lint, typecheck, build, tests, and the DR-W negative proof.
@@ -76,7 +76,7 @@ mobile-check:
 # keep exactly the green set it has today (WEB-03). Wiring it is one
 # `just legacy-check` step in the `rust-gates` job (or its own job), which is the
 # change review should approve. The dependency is recorded in
-# docs/architecture/enf-02.md.
+# docs/where_we_are/engineering_records/phase-0/enf-02.md.
 
 # ENF-02: legacy isolation — no dependency edge into `legacy/` (exit 52).
 legacy-check:
@@ -84,7 +84,7 @@ legacy-check:
     cd {{server}} && cargo xtask check-legacy --root {{root}}
 
 # check-sql   43  DEC-13 open (SECURITY DEFINER search_path). SAD §12.2 vs SD-01.
-# check-trace 46  DOC-05 not delivered (docs/architecture/sad-0.8-status.md absent).
+# check-trace 46  DOC-05 not delivered (docs/what_to_build/SAD/sad-0.8-status.md absent).
 #
 # `check-doc` is no longer listed: DEC-15 was approved (2026-12-09, recorded
 # allowlist option) and the gate now passes, so it moved to `rust-check`.
@@ -152,7 +152,7 @@ gen-check:
     cd {{server}} && cargo xtask gen --root {{root}}
 
 # The Dart leg is NOT VERIFIED here: the SDK is absent and gen-client.sh exits 47 rather
-# than claiming a build. See docs/architecture/spikes/SP-08.md §4.
+# than claiming a build. See docs/where_we_are/engineering_records/spikes/SP-08.md §4.
 #
 # Generate the HTTP clients from the checked-in OpenAPI 3.1 snapshots.
 gen-clients:

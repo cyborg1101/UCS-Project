@@ -256,7 +256,7 @@ def doc_fixtures() -> None:
 
     # DOC-UNDEFINED-ID: SP-01 cited in §22.4 but absent from §0.6.
     d = base / "undefined-id"
-    w(d / "docs/architecture/SAD_v3.2.md", """# System Architecture Document (SAD)
+    w(d / "docs/what_to_build/SAD/SAD_v3.2.md", """# System Architecture Document (SAD)
 Version 3.2, Draft for Approval
 
 0.6 Open issues and gates
@@ -288,7 +288,7 @@ Section 28: Open Issues and Change Requests
 
     # DOC-DUPLICATE-ID: the same id twice in §0.6.
     d = base / "duplicate-id"
-    w(d / "docs/architecture/SAD_v3.2.md", """# System Architecture Document (SAD)
+    w(d / "docs/what_to_build/SAD/SAD_v3.2.md", """# System Architecture Document (SAD)
 Version 3.2, Draft for Approval
 
 0.6 Open issues and gates
@@ -312,7 +312,7 @@ Section 28: Open Issues and Change Requests
 
     # DOC-VERSION: file body declares the wrong version.
     d = base / "version"
-    w(d / "docs/architecture/SAD_v3.2.md", """# System Architecture Document (SAD)
+    w(d / "docs/what_to_build/SAD/SAD_v3.2.md", """# System Architecture Document (SAD)
 Version 3.1, Draft for Approval
 
 0.6 Open issues and gates
@@ -333,7 +333,7 @@ Section 28: Open Issues and Change Requests
 
     # clean control
     d = base / "clean"
-    w(d / "docs/architecture/SAD_v3.2.md", """# System Architecture Document (SAD)
+    w(d / "docs/what_to_build/SAD/SAD_v3.2.md", """# System Architecture Document (SAD)
 Version 3.2, Draft for Approval
 
 0.6 Open issues and gates

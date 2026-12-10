@@ -25,15 +25,15 @@ This map describes the current repository snapshot, not a permanent architecture
 | `legacy/ts-kernel/tools/eslint-rules/` | Local lint rules, including the money-number guard. |
 | `docs/README.md` | Documentation navigation guide: directory ownership, source-by-question, document classes and naming rules. |
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
-| `docs/engineering/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
-| `docs/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
-| `docs/BRD Document/` | Business requirements, the BRD writing guide and supporting source material. |
-| `docs/architecture/` | Binding SAD v3.2 (`SAD_v3.2.md`), decisions log, baselines and Phase 0 execution log. |
-| `docs/SAD Document/HLD/` | Historical SAD v2.1 architecture document (superseded by `docs/architecture/SAD_v3.2.md`); `Resource/` holds supporting material. |
-| `docs/Implementation Plan/` | Accepted MVP and Phase 0 execution plans. |
-| `docs/remediation/` | Central issue management: `MASTER_REMEDIATION_TRACKER.md`, `audits/` and `phase0/`. |
-| `docs/remediation/audits/` | Dated independent audit and reconciliation reports. |
-| `docs/remediation/phase0/` | Detailed Phase 0 technical issue specification (ISSUE-001..028). |
+| `docs/where_we_are/engineering_records/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
+| `docs/where_we_are/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
+| `docs/what_to_build/BRD/` | Business requirements, the BRD writing guide and supporting source material. |
+| `docs/where_we_are/engineering_records/` | Binding SAD v3.2 (`SAD_v3.2.md`), decisions log, baselines and Phase 0 execution log. |
+| `docs/what_to_build/SAD/HLD/` | Historical SAD v2.1 architecture document (superseded by `docs/what_to_build/SAD/SAD_v3.2.md`); `Resource/` holds supporting material. |
+| `docs/what_to_build/General_plans/` | Accepted MVP and Phase 0 execution plans. |
+| `docs/where_we_are/remediation/` | Central issue management: `MASTER_REMEDIATION_TRACKER.md`, `audits/` and `phase0/`. |
+| `docs/where_we_are/audits/` | Dated independent audit and reconciliation reports. |
+| `docs/where_we_are/remediation/phase0/` | Detailed Phase 0 technical issue specification (ISSUE-001..028). |
 | `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |
 | `.opencode/agents/` | One primary orchestrator and specialist subagents. |
 | `.opencode/skills/` | Reusable engineering skills, loaded on demand. |
@@ -54,12 +54,12 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service (11 jobs). **Observed:** `CI` run `48109686742` at `94e43e7` — all 11 jobs successful. `nightly.yml`, `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered but have **zero runs**.
 - `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.
 - `docs/kernel-guide.md` is not present.
-- **K-12 kernel timers are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Recurrence semantics are `due_at + interval` (replay-all) and are pinned by tests; the coalesce decision is an open owner decision recorded in `docs/engineering/adr-0001-timer-recurrence-semantics.md`.
+- **K-12 kernel timers are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Recurrence semantics are `due_at + interval` (replay-all) and are pinned by tests; the coalesce decision is an open owner decision recorded in `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md`.
 - K-11 client generation remains partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does **not**. K-13 files-lite is deferred to Phase 2.
 - **Idempotency is verified end to end over HTTP** (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). There is still **no production write route**, so no product endpoint is claimed idempotent; the suite drives a test-only Nest module.
 - Nest DI in this repo is **explicit-token only**: `tsx`/esbuild does not emit `design:paramtypes`, so an implicit `constructor(private x: Type)` yields `undefined`. Guards: `legacy/ts-kernel/apps/worker/src/worker.module.spec.ts`, `legacy/ts-kernel/apps/api/src/dependency-injection.spec.ts`.
 - Repository hygiene pass removed a committed chat transcript, a stale duplicate snapshot (`Ai/`), a prompt dump and `legacy/ts-kernel/apps/.gitkeep`. Do not reintroduce transcripts or duplicate trees.
-- Documentation reorganization (2026-11-19) moved `docs/issues/phase0/issues.md` to `docs/remediation/phase0/issues.md`, placed the audit under `docs/remediation/audits/`, and kept `MASTER_REMEDIATION_TRACKER.md` at `docs/remediation/`. Old `docs/issues/` and `docs/audits/` directories no longer exist. See `docs/engineering/documentation-reorganization-report.md`.
+- Documentation reorganization (2026-11-19) moved `docs/issues/phase0/issues.md` to `docs/where_we_are/remediation/phase0/issues.md`, placed the audit under `docs/where_we_are/audits/`, and kept `MASTER_REMEDIATION_TRACKER.md` at `docs/where_we_are/remediation/`. Old `docs/issues/` and `docs/audits/` directories no longer exist. See `docs/where_we_are/engineering_records/reorganizations/documentation-reorganization-report.md`.
 
 These are snapshot observations. If files or scripts have changed, update this map only after verifying the current tree and tests.
 
@@ -87,9 +87,9 @@ These are snapshot observations. If files or scripts have changed, update this m
 - Timer loop: `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`
 - Worker startup ordering proof: `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts`
 - HTTP idempotency suite: `legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`, fixture in `legacy/ts-kernel/tests/integration/support/`
-- Timer recurrence ADR: `docs/engineering/adr-0001-timer-recurrence-semantics.md`
-- RLS threat model: `docs/engineering/rls-threat-model.md`
-- Phase 0 remediation report: `docs/engineering/phase0-hardening-and-repository-hygiene-report.md`
+- Timer recurrence ADR: `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md`
+- RLS threat model: `docs/where_we_are/engineering_records/security/rls-threat-model.md`
+- Phase 0 remediation report: `docs/where_we_are/engineering_records/phase-0/phase0-hardening-and-repository-hygiene-report.md`
 - Shared Money: `legacy/ts-kernel/libs/shared/src/money.ts`
 - Public IDs: `legacy/ts-kernel/libs/shared/src/public-id.ts`
 - Migrations: `legacy/ts-kernel/db/migrations/`

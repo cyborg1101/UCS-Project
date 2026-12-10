@@ -1,9 +1,9 @@
 # UMS — Phase 0 Kernel
 
 > **Authority notice (BAS-03, 2026-12-04):** The binding architecture source is
-> `docs/architecture/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
-> used as binding. The execution plan is `docs/architecture/Migration_Remediation_Plan_Phase0.md`.
-> Working authority values are recorded as `PENDING-CONFIRM` in `docs/architecture/decisions-log.md`.
+> `docs/what_to_build/SAD/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
+> used as binding. The execution plan is `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`.
+> Working authority values are recorded as `PENDING-CONFIRM` in `docs/where_we_are/decisions/phase0-decisions-log.md`.
 
 Integrated University Management System. Phase 0 builds the kernel and platform
 components every later module depends on: tenant isolation, transactions, audit,
@@ -37,10 +37,10 @@ Do not claim READY.
 | K-09 Consumers (inbox, offset, DLQ, replay) | **Done** | Covered by the integration project |
 | K-10 Idempotency (service + decorator + interceptor) | **Done (end-to-end)** | HTTP path verified: 9 integration tests over real HTTP + PostgreSQL (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). Fixed a real latent defect: `IdempotencyInterceptor` used implicit injection, so `adapter` was `undefined` under `tsx` |
 | K-11 Contract registry + client generation | **Partial (unchanged)** | Verified: K11-T01 (3 schemas, naming pattern, missing schema fails), K11-T02 (`check:contracts` breaking-change baseline vs `HEAD`), K11-T06 (i18n keys, AC-052). **Not implemented:** K11-T03 generated TS types, K11-T04 OpenAPI emission + drift, K11-T05 TS/Dart clients — no generator or OpenAPI dependency exists. `check:traceability` warns K-11/E-06/G2 partial; that warning is accurate and was deliberately not suppressed |
-| K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/engineering/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
+| K-12 Kernel timers (`job_schedule`, `job_due`) | **Done** | `legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`; K12-T01…T08 pass. Recurrence semantics (replay-all) are documented in `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md` and pinned by tests; the owner decision on coalescing is still open |
 | K-13 Files-lite | **Deferred** | Moved to Phase 2 by the approved plan |
 | K-14 Module generator | **Done** | `legacy/ts-kernel/tools/generators/module/generate.ts`; 25 generator unit tests pass |
-| K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` now covers SAD §23.1 stages 1–8 by affected path: Rust fmt/clippy, the `xtask` gates, vectors, web and mobile rules, and a real PostgreSQL 17 migration chain; the quarantined TS kernel keeps its own job until Phase 1. Two decision-blocked gates (`check-sql`/DEC-13, `check-trace`/DOC-05) are pinned to their baseline exit codes, not waived. **Observed run:** `CI` #17, run ID `48109686742` at `94e43e7` — 11/11 jobs and 114/114 steps `success` (2026-12-08). A green badge does **not** mean all gates pass: stage 7 lives in `nightly.yml` (zero runs), and `flutter analyze` is skipped. `check-doc` moved into `rust-check` on 2026-12-09 (DEC-15 approved: recorded allowlist), where it passes with 15 recorded SD-02 exceptions printed every run — "no unrecorded finding", **not** "the SAD is consistent". See `docs/architecture/ci-01.md` |
+| K-15 CI architecture gates | **Partial** | `npm run check` observed passing end-to-end locally (every gate OK, 379 tests). `.github/workflows/ci.yml` now covers SAD §23.1 stages 1–8 by affected path: Rust fmt/clippy, the `xtask` gates, vectors, web and mobile rules, and a real PostgreSQL 17 migration chain; the quarantined TS kernel keeps its own job until Phase 1. Two decision-blocked gates (`check-sql`/DEC-13, `check-trace`/DOC-05) are pinned to their baseline exit codes, not waived. **Observed run:** `CI` #17, run ID `48109686742` at `94e43e7` — 11/11 jobs and 114/114 steps `success` (2026-12-08). A green badge does **not** mean all gates pass: stage 7 lives in `nightly.yml` (zero runs), and `flutter analyze` is skipped. `check-doc` moved into `rust-check` on 2026-12-09 (DEC-15 approved: recorded allowlist), where it passes with 15 recorded SD-02 exceptions printed every run — "no unrecorded finding", **not** "the SAD is consistent". See `docs/where_we_are/engineering_records/phase-0/ci-01.md` |
 | `legacy/ts-kernel/apps/api`, `legacy/ts-kernel/apps/worker` | **Implemented** | Sources and `legacy/ts-kernel/apps/api/.env.example` present. Worker startup ordering is proven by `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts`; neither process was run as a live server here |
 | `npm run demo:phase0` | **Passing** | 9/9 criteria on real PostgreSQL, observed 2026-11-18 |
 | `docs/kernel-guide.md` | **Missing** | Still absent |
@@ -155,14 +155,14 @@ Documents were moved under `docs/`. Use these paths:
 | Concern | Path |
 |---|---|
 | Documentation navigation | `docs/README.md` |
-| Accepted MVP scope and sequencing | `docs/Implementation Plan/MVP_Implementation_Plan.md` |
-| Functional/business requirements | `docs/BRD Document/BRD.md` |
-| Target architecture (binding SAD v3.2) | `docs/architecture/SAD_v3.2.md` |
-| Phase 0 execution detail | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` |
-| Central remediation status (all phases) | `docs/remediation/MASTER_REMEDIATION_TRACKER.md` |
-| Technical remediation spec (ISSUE-001..028) | `docs/remediation/phase0/issues.md` |
-| Historical audits | `docs/remediation/audits/` |
-| Engineering execution evidence | `docs/engineering/` |
+| Accepted MVP scope and sequencing | `docs/what_to_build/General_plans/MVP_Implementation_Plan.md` |
+| Functional/business requirements | `docs/what_to_build/BRD/BRD.md` |
+| Target architecture (binding SAD v3.2) | `docs/what_to_build/SAD/SAD_v3.2.md` |
+| Phase 0 execution detail | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` |
+| Central remediation status (all phases) | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` |
+| Technical remediation spec (ISSUE-001..028) | `docs/where_we_are/remediation/phase0/issues.md` |
+| Historical audits | `docs/where_we_are/audits/` |
+| Engineering execution evidence | `docs/where_we_are/engineering_records/` |
 
 `SAD_v3.md` and `SSD.md` were deleted by commit `0a89d0b` as superseded. Do not
 reintroduce them as target sources.
@@ -197,7 +197,7 @@ Environment variables (all optional; defaults target a local trust-auth cluster)
 
 Termux has no `/usr/bin/env`, so the packaged `npm`/`npx` launchers fail with
 `bad interpreter`. Working launchers are installed outside the repository; see
-`docs/engineering/agent-environment.md`. Start PostgreSQL if needed, then either
+`docs/how_to_build/guidelines/agent-environment.md`. Start PostgreSQL if needed, then either
 use those wrappers or call the JS entrypoints directly:
 
 ```bash
@@ -253,11 +253,11 @@ The security/remediation batch is committed as **`9dc01ee`**. It contains:
 - `legacy/ts-kernel/libs/modules/sample/src/items.ts` (minor cleanup)
 - `.eslintrc.cjs` (lint override for the ESLint rule file)
 - `docs/` document move (renames)
-- `docs/remediation/phase0/issues.md` (remediation spec)
+- `docs/where_we_are/remediation/phase0/issues.md` (remediation spec)
 
-The supplied snapshot also includes the repository-local OpenCode environment. Agent permissions use the OpenCode **V1** schema; see `docs/engineering/agent-environment.md` and `.opencode/README.md`. Validate with `npm run check:agent-config`. Check `git status` before committing so that existing user changes are preserved.
+The supplied snapshot also includes the repository-local OpenCode environment. Agent permissions use the OpenCode **V1** schema; see `docs/how_to_build/guidelines/agent-environment.md` and `.opencode/README.md`. Validate with `npm run check:agent-config`. Check `git status` before committing so that existing user changes are preserved.
 
-### Remediation status (from `docs/remediation/phase0/issues.md`)
+### Remediation status (from `docs/where_we_are/remediation/phase0/issues.md`)
 
 | Issue | Status |
 |---|---|
@@ -299,7 +299,7 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
    *semantics* decision — today every missed occurrence is replayed; the owner
    must choose between replay-all, coalesce-to-next-occurrence, a per-job
    policy column (recommended) or a bounded cap. See
-   `docs/engineering/adr-0001-timer-recurrence-semantics.md`. Do not change the
+   `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md`. Do not change the
    behaviour before that decision is recorded.
 3. **K-13 files-lite.** Deferred to Phase 2 by the approved plan; do not
    implement it as part of Phase 0.
@@ -312,8 +312,8 @@ The supplied snapshot also includes the repository-local OpenCode environment. A
    behavior.
 7. **Runtime smoke checks.** `npm run api` and `npm run worker` were not run in
    this pass; verify startup and configuration before calling them runnable.
-8. **Remaining remediation issues.** Re-check `docs/remediation/phase0/issues.md`
-   against current code and consult `docs/remediation/MASTER_REMEDIATION_TRACKER.md`
+8. **Remaining remediation issues.** Re-check `docs/where_we_are/remediation/phase0/issues.md`
+   against current code and consult `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`
    for recorded status; do not rely on the status table above.
 
 ### Phase 0 exit criteria (do not declare Phase 0 done without all of these)

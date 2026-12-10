@@ -4,7 +4,7 @@ Code generation helpers for the UCS contracts.
 
 **Owner task:** CON-01 (client generation, SP-08) and CON-04 (contract codegen).
 **Status:** implemented (M5) for the server-side Rust/OpenAPI path; the client path is
-recorded as a spike in `docs/architecture/spikes/SP-08.md`.
+recorded as a spike in `docs/where_we_are/engineering_records/spikes/SP-08.md`.
 
 ## What lives here
 
@@ -14,7 +14,7 @@ apart. This directory holds the *client* generation entry point, which is a diff
 tool because it produces TypeScript/Dart, not Rust.
 
 `gen-client.sh` drives the SP-08-selected generator against the checked-in OpenAPI 3.1
-snapshots in `contracts/openapi/`. It is a spike: see `docs/architecture/spikes/SP-08.md`
+snapshots in `contracts/openapi/`. It is a spike: see `docs/where_we_are/engineering_records/spikes/SP-08.md`
 for the measured result and for why Dart is **NOT VERIFIED**.
 
 ## Server-side generation (the checked-in artefacts)

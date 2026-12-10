@@ -16,7 +16,7 @@ Inspect `package.json`, lockfile, tool configs, repository tree, current CI file
 ## Rules
 
 - Keep developer setup deterministic and aligned with the user's actual environment; do not assume Docker, Testcontainers, cloud hosting or external services.
-- Respect the accepted hosting constraint in `docs/Implementation Plan/MVP_Implementation_Plan.md`; do not propose a conflicting target platform.
+- Respect the accepted hosting constraint in `docs/what_to_build/General_plans/MVP_Implementation_Plan.md`; do not propose a conflicting target platform.
 - Keep secrets and production credentials out of Git and logs.
 - CI must run existing gates and must not bypass or weaken them to obtain green status.
 - Add an automated check only when it is deterministic, maintainable and has a clear owner; document its limits.

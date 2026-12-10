@@ -1,7 +1,7 @@
 # Contributing
 
-This repository is governed by `docs/architecture/Migration_Remediation_Plan_Phase0.md`
-and the binding architecture in `docs/architecture/SAD_v3.2.md`.
+This repository is governed by `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`
+and the binding architecture in `docs/what_to_build/SAD/SAD_v3.2.md`.
 
 ## Ground rules
 
@@ -18,7 +18,7 @@ and the binding architecture in `docs/architecture/SAD_v3.2.md`.
 2. Fill in `.github/pull_request_template.md` completely.
 3. Run the gates that apply to your change (see `.github/workflows/ci.yml`).
 4. If you change a database migration, record the migration and its checksum impact.
-5. If you change an architecture decision, add or update an ADR under `docs/adr/`.
+5. If you change an architecture decision, add or update an ADR under `docs/where_we_are/decisions/adr/`.
 
 ## Commits and pushes
 

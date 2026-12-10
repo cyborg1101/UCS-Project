@@ -30,7 +30,7 @@ impl Gate for CheckDoc {
     }
 
     fn run(&self, root: &Path) -> Verdict {
-        let sad = root.join("docs/architecture/SAD_v3.2.md");
+        let sad = root.join("docs/what_to_build/SAD/SAD_v3.2.md");
         let text = match std::fs::read_to_string(&sad) {
             Ok(text) => text,
             Err(err) => {
@@ -632,7 +632,7 @@ outside
     #[test]
     fn real_sad_detects_required_adrs_in_place() {
         let sad = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../docs/architecture/SAD_v3.2.md");
+            .join("../../docs/what_to_build/SAD/SAD_v3.2.md");
         let Ok(text) = std::fs::read_to_string(&sad) else {
             // The fixture-only run (cargo test in a stripped tree) has no SAD;
             // the parity proof lives in `prove_gates.py` instead.
@@ -674,7 +674,7 @@ outside
     #[test]
     fn real_sad_zero_six_vs_twenty_eight_is_clean() {
         let sad = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../docs/architecture/SAD_v3.2.md");
+            .join("../../docs/what_to_build/SAD/SAD_v3.2.md");
         let Ok(text) = std::fs::read_to_string(&sad) else {
             return;
         };

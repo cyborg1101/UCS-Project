@@ -7,7 +7,7 @@
 -- EXECUTOR: `migrator`.
 --
 -- Ported from `legacy/ts-kernel/db/migrations/0005_audit.sql` with the
--- corrections recorded in docs/architecture/db-01-role-inventory.md:
+-- corrections recorded in docs/where_we_are/engineering_records/phase-0/db-01-role-inventory.md:
 --   * `sample`/`app_sample` grants are gone (DEC-10): the audit surface is
 --     granted to the sixteen `app_{schema}` roles instead.
 --   * every SECURITY DEFINER body pins `search_path = {schema}, public,

@@ -2,7 +2,7 @@
 
 This is the project-local OpenCode environment for UCS. It is designed to make agent work traceable, bounded, reviewable and verifiable. It does not replace the BRD, accepted MVP plan, SAD, code, tests or product-owner decisions.
 
-> **V1 vs V2 naming.** "V2" in the historical documents (`agent-environment-v2-changelog.md`, and the `V2` suffix on this environment) refers to **the second generation of the agent environment**, not to the OpenCode permission schema. The installed OpenCode is **1.19.3**, which implements the **V1** permission schema. The canonical operating guide is `docs/engineering/agent-environment.md`, and every agent therefore uses a singular `permission:` map — never the V2 `permissions` array. Anything that reads as a claim that this repository uses V2 permissions is stale wording; §4.3 of the Phase 0 hardening task resolved it here.
+> **V1 vs V2 naming.** "V2" in the historical documents (`agent-environment-v2-changelog.md`, and the `V2` suffix on this environment) refers to **the second generation of the agent environment**, not to the OpenCode permission schema. The installed OpenCode is **1.19.3**, which implements the **V1** permission schema. The canonical operating guide is `docs/how_to_build/guidelines/agent-environment.md`, and every agent therefore uses a singular `permission:` map — never the V2 `permissions` array. Anything that reads as a claim that this repository uses V2 permissions is stale wording; §4.3 of the Phase 0 hardening task resolved it here.
 
 ## Start here
 
@@ -56,4 +56,4 @@ This is the project-local OpenCode environment for UCS. It is designed to make a
 - A missing script or unavailable DB prerequisite is NOT RUN/BLOCKED, never PASS.
 - Never claim an improvement in agent quality without comparable evaluation runs using the same model, prompts, repository snapshot and permissions.
 
-See `docs/engineering/agent-environment.md` for the operating guide and `docs/engineering/agent-evaluation.md` for the manual evaluation suite.
+See `docs/how_to_build/guidelines/agent-environment.md` for the operating guide and `docs/how_to_build/guidelines/agent-evaluation.md` for the manual evaluation suite.

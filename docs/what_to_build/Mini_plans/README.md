@@ -1,0 +1,43 @@
+# `Mini_plans/` — phase-level plans
+
+Mini plans break one General plan into the detail a phase needs: its components, their acceptance
+criteria and the order they are built in. A mini plan is still a **plan**; it is never evidence that
+its components are built.
+
+| Folder | Plan ID | Document | Role | Status |
+|---|---|---|---|---|
+| `phase-0-kernel/` | `P0-KERNEL` | `plan.md` | Phase 0 kernel + platform, test-first (TDD), components `K-01..K-15` | Draft for review (cite-SAD notice applies) |
+| `phase-0-remediation/` | `P0-REMED` | `plan.md` | Phase 0 repository migration onto SAD v3.2, gates and exit criteria, tasks `M0..M8` | **Accepted execution plan v1.1** (owner activation 2026-12-04) |
+
+## Why these are two plans and not one
+
+They answer different questions about the same phase:
+
+| | `phase-0-kernel` | `phase-0-remediation` |
+|---|---|---|
+| Question | What does the kernel do, and what proves it (tests first)? | How does the repository move onto SAD v3.2, and what enforces it? |
+| Unit of work | `K-01..K-15` kernel/platform components | `M0..M8` milestones, `DB/CON/CI/DOC/ENF/GAT/VER` tasks |
+| Success signal | Kernel acceptance tests + Phase 0 demo | `EC-01..EC-26` exit criteria with observed evidence |
+| Owner | Kernel component owners | Product Owner (execution protocol §0) |
+
+Neither supersedes the other. Both were moved unchanged; each carries its own authority notice and
+cross-references the other. **Owner decision Q1 in the restructuring plan was resolved by keeping both
+as distinct canonical plans** — the remediation plan is an accepted plan in its own right, not a work
+log, and its execution record lives separately in
+`../../where_we_are/in_building/phase-0-remediation/execution_log.md`.
+
+## Identifier ownership
+
+- `K-01..K-15` — kernel plan. Component records: `../../where_we_are/what_is_built/` and
+  `../../where_we_are/in_building/`.
+- `M0..M8`, `MP-xx`, `DEC-xx`, `EC-xx`, `NI-xx`, `BAS-xx`, `DB-xx`, `CON-xx`, `CI-xx`, `DOC-xx`,
+  `ENF-xx`, `GAT-xx`, `VER-xx`, `REP-xx`, `RST-xx`, `SPK-xx` — remediation plan.
+
+Identifiers are **never renumbered** by documentation work. Where two schemes collide (see
+`../README.md`), the collision is recorded, not resolved by rewriting history.
+
+## Adding a mini plan
+
+Only when a General plan gains a phase that needs its own component-level detail. Create
+`Mini_plans/<phase-name>/plan.md`, assign a `P0-…`-style plan ID after mapping against the existing
+plans, and register it here. Do not split an existing plan into two to fit the tree.

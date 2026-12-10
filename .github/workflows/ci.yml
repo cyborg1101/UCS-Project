@@ -34,7 +34,7 @@ name: CI
 #
 # NOT CLAIMED: no run of this workflow has been observed. CI-01's acceptance
 # criterion is a monitored green run with a run ID; until one exists the
-# workflow is structurally validated only. See docs/architecture/ci-01.md.
+# workflow is structurally validated only. See docs/where_we_are/engineering_records/phase-0/ci-01.md.
 
 on:
   push:
@@ -340,7 +340,7 @@ jobs:
   # §23.1 stage 5 — RLS and integration, on a real PostgreSQL 17 cluster.
   #
   # The sequence below is not improvised; each ordering constraint was verified
-  # locally before being written (docs/architecture/ci-01.md):
+  # locally before being written (docs/where_we_are/engineering_records/phase-0/ci-01.md):
   #   1. bootstrap creates the roles (needs a superuser; `migrator` is
   #      NOCREATEROLE by §12.2), so ownership cannot be handed over earlier;
   #   2. ALTER DATABASE ... OWNER TO migrator, because `cargo xtask migrate`
@@ -479,7 +479,7 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          for f in docs/architecture/SAD_v*.md; do
+          for f in docs/what_to_build/SAD/SAD_v*.md; do
             [ -e "$f" ] || continue
             name_version="$(basename "$f" | sed -E 's/^SAD_v([0-9]+\.[0-9]+)\.md$/\1/')"
             body_version="$(grep -m1 -oE 'SAD v[0-9]+\.[0-9]+|Version: *[0-9]+\.[0-9]+|v[0-9]+\.[0-9]+' "$f" || true)"

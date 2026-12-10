@@ -1,0 +1,66 @@
+# `what_to_build/` — Authoritative product definition and plans
+
+This domain owns **what the system must do, how it must be shaped, and in what order it is built**.
+Nothing here records whether work is done; that belongs in `../where_we_are/`.
+
+| Path | Document | Document-level status |
+|---|---|---|
+| `BRD/BRD.md` | Business Requirements Document v1.0 | **Draft for Approval** |
+| `BRD/resources/` | Original MD/TXT requirement sources with provenance | Source material, not authority |
+| `SAD/SAD_v3.2.md` | System Architecture Document v3.2 | **Draft for Approval** (binding target) |
+| `SAD/historical/SAD_v2-1.md` | SAD v2.1 | **Superseded / historical** |
+| `SAD/resources/` | Function-layer classification and all-functions-by-module analysis | Supporting analysis |
+| `General_plans/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
+| `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Draft for review |
+| `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
+
+## The rule that governs this whole directory
+
+> **Placement is not approval.** A document living in `what_to_build/` means only that it is a
+> definition or a plan. Its approval state is read from the document's own control block, never from
+> its folder.
+
+Consequences, applied without exception in this reorganization:
+
+- `SAD_v3.2.md` says *Draft for Approval*; moving it did not change that. No banner, README or index
+  in this tree calls it approved.
+- `SAD_v2-1.md` keeps its full body and is labelled *historical/superseded* only by its location and
+  `SAD/README.md`. Its content was not rewritten.
+- `MVP_Implementation_Plan.md` and both Phase 0 plans keep their own authority notices and status
+  lines verbatim, including the BAS-03 banner that points at SAD v3.2.
+
+## Two plan levels
+
+| Level | ID scheme used | Documents |
+|---|---|---|
+| General plan | `MVP` (scope, decisions, sequence) | `General_plans/MVP_Implementation_Plan.md` |
+| Mini plans | `P0-KERNEL`, `P0-REMED` (phases of the general plan) | `Mini_plans/*/plan.md` |
+
+Task/component identifiers are **inherited, never renumbered**: `K-01..K-15` belong to the kernel
+plan; `DB-01..DB-08`, `CON-01..CON-04`, `CI-01..CI-03`, `DOC-01..DOC-05`, `ENF-01..ENF-02`,
+`MP-01..MP-10`, `DEC-01..DEC-17`, `BAS-01..BAS-05`, `EC-01..EC-26`, `NI-01..NI-15` belong to the
+remediation plan.
+
+**Known identifier collision (recorded, not resolved here):** the Master Remediation Tracker also
+uses `CI-01..CI-06` for *review issues* (e.g. "CI-01 — RLS gate does not cover every table"), which
+are different units from the remediation-plan *tasks* `CI-01..CI-03` (pipelines). Both numbering
+schemes are pre-existing and load-bearing, so neither was changed; the distinction is stated in
+`../where_we_are/in_building/Issues_tree.md` and is an owner decision.
+
+## What belongs here, and what does not
+
+**Belongs:** requirements, architecture, scope decisions, plans, and supporting analysis that defines
+or constrains the target system.
+
+**Does not belong:** execution logs, task reports, audits, issue status, acceptance evidence
+(→ `where_we_are/`); reusable procedure, templates, checklists (→ `how_to_build/`).
+
+If a document is a *plan about how to fix the current state* it is still a plan and lives here, with
+its execution record in `where_we_are/`.
+
+## Related
+
+- Ownership map and document classes: `../README.md`
+- Current status, evidence and open issues: `../where_we_are/README.md`
+- Method and templates for producing these documents: `../how_to_build/README.md`
+- Machine-readable traceability (kept at its consumer path): `../traceability.json`

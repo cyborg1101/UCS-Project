@@ -6,32 +6,32 @@ This file is a navigation aid. It does not replace the referenced documents and 
 
 | Task | Authoritative source | Then inspect |
 |---|---|---|
-| New product feature | `docs/Implementation Plan/MVP_Implementation_Plan.md` | Exact BRD sections/FR/BR/AC in `docs/BRD Document/BRD.md`; relevant SAD sections in `docs/architecture/SAD_v3.2.md` |
-| Requirement clarification | `docs/BRD Document/BRD.md` | MVP plan scope/decision table; identify open issues and contradictions |
-| Architecture/module boundary | `docs/architecture/SAD_v3.2.md` | `.dependency-cruiser.cjs`, current module tree, public entry points, tests |
-| Phase 0 task | `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md` | `docs/remediation/phase0/issues.md`, implementation, tests, package scripts |
-| General remediation status (all phases) | `docs/remediation/MASTER_REMEDIATION_TRACKER.md` | Issue row, linked evidence, current code/tests |
-| Security/database issue | `docs/remediation/phase0/issues.md` | Current migrations, DB tools, affected implementation and real-PostgreSQL tests |
-| Historical audits and reconciliation findings | `docs/remediation/audits/` | Current code/tests; tracker status |
-| Engineering execution evidence, ADRs and environment guides | `docs/engineering/` | Current source, package scripts and observed command output |
+| New product feature | `docs/what_to_build/General_plans/MVP_Implementation_Plan.md` | Exact BRD sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`; relevant SAD sections in `docs/what_to_build/SAD/SAD_v3.2.md` |
+| Requirement clarification | `docs/what_to_build/BRD/BRD.md` | MVP plan scope/decision table; identify open issues and contradictions |
+| Architecture/module boundary | `docs/what_to_build/SAD/SAD_v3.2.md` | `.dependency-cruiser.cjs`, current module tree, public entry points, tests |
+| Phase 0 task | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` | `docs/where_we_are/remediation/phase0/issues.md`, implementation, tests, package scripts |
+| General remediation status (all phases) | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` | Issue row, linked evidence, current code/tests |
+| Security/database issue | `docs/where_we_are/remediation/phase0/issues.md` | Current migrations, DB tools, affected implementation and real-PostgreSQL tests |
+| Historical audits and reconciliation findings | `docs/where_we_are/audits/` | Current code/tests; tracker status |
+| Engineering execution evidence, ADRs and environment guides | `docs/where_we_are/engineering_records/` | Current source, package scripts and observed command output |
 | API/event contract | Accepted SAD and relevant BRD requirements | `legacy/ts-kernel/db/schemas-contract/`, `legacy/ts-kernel/tools/contracts/`, producer/consumer code and tests |
 | API application | `legacy/ts-kernel/apps/api/src/main.ts`, `legacy/ts-kernel/apps/api/src/app.module.ts`, `legacy/ts-kernel/apps/api/.env.example` | Request-context middleware, auth guard, controller, idempotency adapter, tests |
 | Worker application | `legacy/ts-kernel/apps/worker/src/main.ts`, `legacy/ts-kernel/apps/worker/src/worker.module.ts` | Runtime services, relay/consumer wiring, config, tests |
 | Test/CI/release task | `package.json`, `vitest.workspace.ts`, `vitest.config.ts`, `.dependency-cruiser.cjs` | `legacy/ts-kernel/tools/ci/` scripts, `docs/traceability.json`, actual CI files (see .github/workflows/ci.yml (CI exists; no observed run, see README)) |
 | Module generation/demo | `legacy/ts-kernel/tools/generators/module/generate.ts`, `legacy/ts-kernel/tools/demo/phase0.ts` | `legacy/ts-kernel/tests/unit/module-generator.spec.ts`, `legacy/ts-kernel/tools/db/test-db.ts`, current module structure |
-| OpenCode configuration | `opencode.json`, `.opencode/agents/`, `.opencode/commands/`, `.opencode/skills/`, `.opencode/workflows/` | `.opencode/context/`, `docs/engineering/agent-environment.md`, installed OpenCode version |
+| OpenCode configuration | `opencode.json`, `.opencode/agents/`, `.opencode/commands/`, `.opencode/skills/`, `.opencode/workflows/` | `.opencode/context/`, `docs/how_to_build/guidelines/agent-environment.md`, installed OpenCode version |
 | Documentation navigation | `docs/README.md` | Directory ownership, document classes and naming rules |
 
 ## Authority rules
 
 1. The accepted MVP plan controls accepted MVP scope and sequencing. Never shrink the owner's accepted scope based on an agent's preference.
 2. The BRD controls business behavior and acceptance criteria, subject to explicit later owner decisions recorded in the accepted plan or an approved change.
-3. SAD v3.2 (`docs/architecture/SAD_v3.2.md`) is the binding architecture source (working authority per Migration_Remediation_Plan_Phase0.md §0, DEC-02 PENDING-CONFIRM). SAD v2.1 is historical context only.
+3. SAD v3.2 (`docs/what_to_build/SAD/SAD_v3.2.md`) is the binding architecture source (working authority per Migration_Remediation_Plan_Phase0.md §0, DEC-02 PENDING-CONFIRM). SAD v2.1 is historical context only.
 4. The Phase 0 plan controls Phase 0 execution detail, not product scope outside its remit.
 5. The remediation issue file is a diagnostic specification. Verify each issue against the current code before calling it open, fixed, or not applicable.
-6. `docs/remediation/MASTER_REMEDIATION_TRACKER.md` is the single central status record for project issues across all phases. It is not a Phase 0-only tracker, never overrides code/test evidence, and never closes an item by itself.
-7. `docs/remediation/audits/` holds dated independent reviews. Preserve their history; verify current code before treating a finding as open or closed.
-8. `docs/engineering/` holds dated execution evidence, ADRs and environment guides. An ADR's own status controls whether its decision is accepted.
+6. `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` is the single central status record for project issues across all phases. It is not a Phase 0-only tracker, never overrides code/test evidence, and never closes an item by itself.
+7. `docs/where_we_are/audits/` holds dated independent reviews. Preserve their history; verify current code before treating a finding as open or closed.
+8. `docs/where_we_are/engineering_records/` holds dated execution evidence, ADRs and environment guides. An ADR's own status controls whether its decision is accepted.
 9. The README is a dated status/handoff snapshot. It is not a substitute for code/test evidence.
 10. Do not create a per-phase tracker. New issues in any phase go into the existing Master Tracker with a unique ID.
 
@@ -55,7 +55,7 @@ The repository README says the old SAD v3 and the separate SSD file were removed
 ## Current implementation gaps (navigation only)
 
 - K-11 contract registry/client generation is partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does not. Verified 2026-11-18: `K11-T01`, `K11-T02`, `K11-T06` are satisfied; `K11-T03`, `K11-T04`, `K11-T05` are genuinely absent (no `json-schema-to-typescript`, no openapi dependency, no `db/openapi*`).
-- K-12 kernel timers **are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql` → `kernel.schedule_job` / `kernel.publish_due_jobs`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Verified by `legacy/ts-kernel/tests/integration/k12-timers.int.spec.ts` (11 passing, incl. `K12-T06`–`T08`) and `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts` (5 passing). Recurrence semantics are **replay-all** and pinned by those tests; the semantics decision remains open per `docs/engineering/adr-0001-timer-recurrence-semantics.md`.
+- K-12 kernel timers **are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql` → `kernel.schedule_job` / `kernel.publish_due_jobs`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Verified by `legacy/ts-kernel/tests/integration/k12-timers.int.spec.ts` (11 passing, incl. `K12-T06`–`T08`) and `legacy/ts-kernel/apps/worker/src/runtime/startup-order.spec.ts` (5 passing). Recurrence semantics are **replay-all** and pinned by those tests; the semantics decision remains open per `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md`.
 - K-13 files-lite is deferred to Phase 2 by the approved plan.
 - `.github/workflows/ci.yml` runs the gates with a PostgreSQL 17 service; `npm run check` includes the database/security gates. `npm run check` was executed and passed in this environment on 2026-11-18 (379 tests / 31 files). CI execution itself has **not** been observed.
 - `docs/kernel-guide.md` is absent.

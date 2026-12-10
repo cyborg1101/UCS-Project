@@ -15,7 +15,7 @@ name: Nightly
 #     `just check-blocked` is NOT applied to it: pinning exit 7 as acceptable
 #     would report a violated §23.1 condition as a pass. See
 #     .github/scripts/supply-chain-report.sh for the measured baseline and the
-#     three remediation steps, and docs/architecture/ci-02.md for the decision
+#     three remediation steps, and docs/where_we_are/engineering_records/phase-0/ci-02.md for the decision
 #     trail. Consequence: no nightly run can be green until stage 7 is fixed.
 #  2. flutter analyze reports `analyzed=false` with an explicit SKIP when the SDK
 #     is missing. That is not a pass, and the job summary says so.
@@ -371,7 +371,7 @@ jobs:
             echo ""
             echo "Stage 7 is expected to be **blocked** until the documented"
             echo "remediation lands; a red nightly is the truthful outcome, not a"
-            echo "regression. See docs/architecture/ci-02.md."
+            echo "regression. See docs/where_we_are/engineering_records/phase-0/ci-02.md."
           } >> "${GITHUB_STEP_SUMMARY}"
 
           if [ -n "${bad}" ]; then

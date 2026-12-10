@@ -6,7 +6,7 @@
  * deliberately limited to the roles and processes that exist in Phase 0.
  *
  * Source of every number:
- *   - `docs/SAD Document/HLD/SAD_v2-1.md` §10.4, table "التحجيم والقيم
+ *   - `docs/what_to_build/SAD/historical/SAD_v2-1.md` §10.4, table "التحجيم والقيم
  *     الابتدائية" (pool_size, per-process client caps, replicas, ratio column).
  *   - `db/migrations/cluster/0001_roles.sql` (the enforced CONNECTION LIMIT).
  *

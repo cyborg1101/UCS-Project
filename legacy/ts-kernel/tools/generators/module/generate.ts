@@ -1459,7 +1459,7 @@ FR/BR/AC identifiers; this file deliberately does not invent any.
 
 | BRD identifier | Test | Status |
 |---|---|---|
-| TODO (assign an approved BR/AC from docs/BRD Document/BRD.md) | TODO | not mapped |
+| TODO (assign an approved BR/AC from docs/what_to_build/BRD/BRD.md) | TODO | not mapped |
 `;
 }
 

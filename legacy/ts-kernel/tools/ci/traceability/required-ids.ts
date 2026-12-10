@@ -1,6 +1,6 @@
 /**
  * Required Phase 0 traceability IDs, derived from the authoritative plan
- * `docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md`.
+ * `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md`.
  *
  * Two kinds of IDs are required:
  *
@@ -22,7 +22,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const PHASE0_PLAN_PATH = 'docs/Implementation Plan/Phase0_Kernel_TDD_Plan.md';
+export const PHASE0_PLAN_PATH = 'docs/what_to_build/Mini_plans/phase-0-kernel/plan.md';
 
 /**
  * IDs the accepted Phase 0 plan explicitly defers or does not test in this

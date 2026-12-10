@@ -4,7 +4,7 @@
 -- Emits one normalised line per catalogue fact, sorted, so that two
 -- databases built from different chains can be diffed with plain `diff`.
 -- Nothing here judges anything: the classification lives in
--- docs/architecture/db-parity-report.md.
+-- docs/where_we_are/engineering_records/phase-0/db-parity-report.md.
 --
 -- Usage (both sides of the comparison):
 --   pg_dump-free inventory, no ownership assumptions:
@@ -14,7 +14,7 @@
 --
 -- Deliberately excluded from the comparison:
 --   * role attributes — roles are cluster-global, not per-database, so they
---     are compared against the frozen docs/architecture/baseline/roles.txt
+--     are compared against the frozen docs/where_we_are/evidence/phase-0/baseline/roles.txt
 --     instead (DB-01). Including them here would compare the same cluster
 --     with itself and prove nothing.
 --   * object bodies — a function body is compared by its signature, its

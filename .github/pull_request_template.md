@@ -9,7 +9,7 @@
 ## ADR
 
 - [ ] No architecture decision changed
-- [ ] ADR added or updated: <!-- docs/adr/NNNN-... -->
+- [ ] ADR added or updated: <!-- docs/where_we_are/decisions/adr/NNNN-... -->
 
 ## Migrations
 

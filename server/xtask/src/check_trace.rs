@@ -23,7 +23,7 @@ impl Gate for CheckTrace {
 
     fn run(&self, root: &Path) -> Verdict {
         let mut violations = Vec::new();
-        let matrix = root.join("docs/architecture/sad-0.8-status.md");
+        let matrix = root.join("docs/what_to_build/SAD/sad-0.8-status.md");
         if !matrix.exists() {
             violations.push(Violation::new(
                 "TRACE-MATRIX",

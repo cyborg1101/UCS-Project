@@ -24,7 +24,7 @@ replaced the id with base32 and widened the MAC to 128 bits.
 
 So the two sources disagree on **three** things: MAC width (8 vs 16 bytes),
 MAC encoding (base32/hex vs base64url), and the MAC input (`tenant_id ‖ id` vs
-`v2:tenantCode:uuid`). `docs/architecture/Migration_Remediation_Plan_Phase0.md`
+`v2:tenantCode:uuid`). `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`
 records this as IG-09 and routes it to DEC-08, whose status is
 `PENDING-CONFIRM`.
 

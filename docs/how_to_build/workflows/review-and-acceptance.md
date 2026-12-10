@@ -1,0 +1,39 @@
+# Workflow — review and acceptance
+
+## What "accepted" may claim
+
+Acceptance claims exactly one thing: **the component's stated acceptance criteria were verified at a
+recorded commit with recorded evidence.** It does not claim the component is complete, production-ready,
+released, or free of issues outside its criteria.
+
+## Review sequence
+
+1. **Criteria are the plan's.** Open `properties.md`; each criterion must be quoted from the plan, not
+   paraphrased to fit what was built. If the plan's criterion and the implementation disagree, the plan
+   wins and the gap is an issue.
+2. **Evidence is specific.** For each criterion, find a line in `execution_log.md` with the command,
+   the observed result, the date and the commit (`standards/evidence-standard.md`).
+3. **Evidence is on this commit.** A `PASS` from an earlier commit does not transfer.
+4. **Gates that count as evidence were shown to fail.** A gate accepted as proof must have a planted
+   violation that fails for the expected reason (ENF-01 rule; see `tools/dev/prove_gates.py`).
+5. **What is not proven is stated.** Anything unrun is `NOT RUN`/`BLOCKED` with its reason — not
+   omitted.
+6. **Issues are honest.** `Issues.md` lists what is open. An open issue that contradicts an accepted
+   criterion blocks acceptance.
+7. **The lane is singular.** The folder exists in one lane only.
+
+## Reviewer output
+
+| Field | Content |
+|---|---|
+| Decision | `accept` \| `return for work` |
+| Commit reviewed | `<hash>` |
+| Criteria | which criteria accepted, which not |
+| Evidence gaps | what would be needed |
+| Follow-ups | issues opened, tracker rows |
+
+## Independent review
+
+An independent audit (`where_we_are/audits/`) is a **separate dated record**. It does not accept a
+component and is not rewritten when the component later changes. Findings from an audit become tracker
+rows; the audit body keeps its original findings.

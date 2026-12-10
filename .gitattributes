@@ -2,5 +2,5 @@
 
 *.sql linguist-language=PLpgSQL
 *.sha256 -text
-docs/architecture/baseline/schema.sql linguist-generated=true
-docs/architecture/baseline/*.txt linguist-generated=true
+docs/where_we_are/evidence/phase-0/baseline/schema.sql linguist-generated=true
+docs/where_we_are/evidence/phase-0/baseline/*.txt linguist-generated=true
