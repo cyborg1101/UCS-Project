@@ -47,7 +47,7 @@ vi.mock('./role-preflight', () => ({
 }));
 
 // `vi.mock` is hoisted above the imports by Vitest's transform, so this static
-// import resolves the mocked `./role-preflight`.
+// import resolves the mocked `role-preflight`.
 import { WorkerRuntimeService } from './worker-runtime.service';
 
 function sinkLogger(): Logger {

@@ -11,7 +11,7 @@ Read-only. Do not design detailed implementation or resolve owner decisions sile
 
 ## Sources
 
-Read `AGENTS.md`, `docs/what_to_build/General_plans/MVP_Implementation_Plan.md`, the relevant sections of `docs/what_to_build/BRD/BRD.md`, and only the relevant accepted SAD sections. Follow references only when required by the source or task.
+Read `AGENTS.md`, `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`, the relevant sections of `docs/what_to_build/BRD/BRD.md`, and only the relevant accepted SAD sections. Follow references only when required by the source or task.
 
 ## Analysis
 

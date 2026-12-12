@@ -3,7 +3,7 @@
 #
 # The generator is a spike-selected tool, not part of the workspace build: it
 # emits TypeScript (or Dart), while `cargo xtask gen` emits the Rust/OpenAPI
-# snapshots this script consumes. See docs/where_we_are/engineering_records/spikes/SP-08.md.
+# snapshots this script consumes. See docs/where_we_are/others/engineering_records/spikes/SP-08.md.
 #
 # Usage:
 #   ./gen-client.sh                    # TypeScript, all snapshots into ./out

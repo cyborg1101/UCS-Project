@@ -3,7 +3,7 @@
 > **Authority notice (BAS-03, 2026-12-04):** The binding architecture source is
 > `docs/what_to_build/SAD/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
 > used as binding. The execution plan is `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`.
-> Working authority values are recorded as `PENDING-CONFIRM` in `docs/where_we_are/decisions/phase0-decisions-log.md`.
+> Working authority values are recorded as `PENDING-CONFIRM` in `docs/where_we_are/others/decisions/phase0-decisions-log.md`.
 
 These rules apply repository-wide unless a deeper `AGENTS.md` overrides them. They govern engineering work; they do not replace the product requirements or approved architecture.
 
@@ -28,12 +28,12 @@ All paths below are repository-root-relative. Start with the concern-specific so
 |---|---|---|
 | Functional/business requirements and acceptance criteria | `docs/what_to_build/BRD/BRD.md` | Defines what the system must do: actors, flows, business rules and functional AC. Trace behavior to exact FR/BR/AC identifiers and sections. |
 | Target system architecture | `docs/what_to_build/SAD/SAD_v3.2.md` | Defines how the architecture must be shaped: module boundaries, contracts, dependency direction and architecture decisions. This is the binding SAD (v3.2); SAD v2.1 is historical context only. Record unresolved conflicts. |
-| Accepted MVP scope, decisions, and delivery sequence | `docs/what_to_build/General_plans/MVP_Implementation_Plan.md` | Defines what is delivered and when. Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
+| Accepted MVP scope, decisions, and delivery sequence | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` | Defines what is delivered and when. Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
 | Phase 0 execution details | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` | Use for Phase 0 task sequencing and its test-first acceptance criteria. Verify status in code and tests. |
 | General remediation status (all phases) | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` | The single central record of issue status and IDs for every phase. It records status; it does not prove a fix and cannot close an item without verification evidence. |
 | Phase 0 technical issue details | `docs/where_we_are/remediation/phase0/issues.md` | Treat as a detailed technical/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
-| Historical independent audits | `docs/where_we_are/audits/` | Dated review findings. Preserve each audit's history; verify current code before treating a finding as open or closed. |
-| Engineering execution evidence | `docs/where_we_are/engineering_records/` | Dated environment guides, ADRs, verification/hardening reports and observed command results. An ADR's own status controls whether a decision is accepted. |
+| Historical independent audits | `docs/where_we_are/others/audits/` | Dated review findings. Preserve each audit's history; verify current code before treating a finding as open or closed. |
+| Engineering execution evidence | `docs/where_we_are/others/engineering_records/` | Dated environment guides, ADRs, verification/hardening reports and observed command results. An ADR's own status controls whether a decision is accepted. |
 | Documentation navigation | `docs/README.md` | Explains directory ownership, document classes and naming rules. It is navigation, not authority. |
 | Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
 | Executable engineering policy | Source, migrations, tests, `package.json`, `opencode.json`, `.dependency-cruiser.cjs`, and CI configuration | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. |
@@ -60,7 +60,7 @@ Do not resolve a conflict by silently shrinking or expanding MVP scope, reinterp
 - The BRD's MVP wording and the accepted MVP plan have a documented history of scope decisions. Use the accepted MVP plan and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP.
 - If two current authoritative sources conflict on behavior, scope, security, data ownership, or architecture, quote the exact paths/sections and stop for an owner decision.
 - `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` is the single central issue-status record for all phases. Do not create a per-phase tracker. Its status is recorded state, not automatic proof of closure.
-- Files in `docs/where_we_are/audits/` are dated historical reviews. Preserve their content; reconciliation belongs in the tracker or a separate dated reconciliation audit.
+- Files in `docs/where_we_are/others/audits/` are dated historical reviews. Preserve their content; reconciliation belongs in the tracker or a separate dated reconciliation audit.
 - Re-open source documents when starting substantial work. Do not rely on a prior chat, generated summary, agent handoff, or cached context as the sole authority.
 
 For a fast starting point, read `docs/README.md`, load `.opencode/skills/ucs-project-context/SKILL.md`, and consult `.opencode/context/source-map.md` and `.opencode/context/repository-map.md`.

@@ -18,7 +18,7 @@ and the binding architecture in `docs/what_to_build/SAD/SAD_v3.2.md`.
 2. Fill in `.github/pull_request_template.md` completely.
 3. Run the gates that apply to your change (see `.github/workflows/ci.yml`).
 4. If you change a database migration, record the migration and its checksum impact.
-5. If you change an architecture decision, add or update an ADR under `docs/where_we_are/decisions/adr/`.
+5. If you change an architecture decision, add or update an ADR under `docs/where_we_are/others/decisions/adr/`.
 
 ## Commits and pushes
 

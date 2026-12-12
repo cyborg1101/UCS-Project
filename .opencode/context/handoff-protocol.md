@@ -28,13 +28,13 @@ Not every small task needs every specialist. The Orchestrator may omit a stage o
 Every non-trivial handoff must name the sources actually used:
 
 - Requirements: exact sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`.
-- Scope/sequencing: accepted decisions in `docs/what_to_build/General_plans/MVP_Implementation_Plan.md`.
+- Scope/sequencing: accepted decisions in `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`.
 - Architecture: accepted sections in `docs/what_to_build/SAD/historical/SAD_v2-1.md`.
 - Phase 0 execution: `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md`.
 - Recorded issue status: `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`.
 - Phase 0 issue detail (when relevant): `docs/where_we_are/remediation/phase0/issues.md`.
-- Historical findings: the relevant dated file in `docs/where_we_are/audits/`.
-- Execution evidence/ADRs/environment: the relevant file in `docs/where_we_are/engineering_records/`.
+- Historical findings: the relevant dated file in `docs/where_we_are/others/audits/`.
+- Execution evidence/ADRs/environment: the relevant file in `docs/where_we_are/others/engineering_records/`.
 - Navigation only: `docs/README.md` and `.opencode/context/`.
 
 ## Recording new issues
@@ -43,7 +43,7 @@ Every non-trivial handoff must name the sources actually used:
 - Add the issue to `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`; do not create a per-phase tracker.
 - If the phase needs a detailed technical specification, put it under `docs/where_we_are/remediation/<phase>/` and link it from the tracker row.
 - Record severity, current status (`OPEN` until evidence exists), actual cause, affected files and the verification required.
-- If the issue is discovered during an audit, preserve the audit under `docs/where_we_are/audits/` and update the tracker separately. Do not rewrite the audit into the tracker.
+- If the issue is discovered during an audit, preserve the audit under `docs/where_we_are/others/audits/` and update the tracker separately. Do not rewrite the audit into the tracker.
 
 ## Updating the Master Tracker
 

@@ -110,7 +110,7 @@ SET search_path = {schema}, public, pg_temp     -- pg_temp LAST
 ```
 
 `public` stays because `pgcrypto` (`sha256`, `gen_random_uuid`) lives there. This is the
-knowledge-preserving option, recorded in `docs/where_we_are/decisions/phase0-decisions-log.md` as
+knowledge-preserving option, recorded in `docs/where_we_are/others/decisions/phase0-decisions-log.md` as
 `PENDING-CONFIRM`. Consequence: `cargo xtask check-sql` reports
 `SQL-SECDEF-POLICY-UNDECIDED` for every definer function and **fails by design** — the
 gate refuses to guess (see `server/xtask/sql-policy.toml`). The equivalent invariant is
@@ -152,4 +152,4 @@ migration and fails if a seed leaks into the chain.
 | `cargo xtask migrate` | naming, ordering, checksums, `lock_timeout` | 44 |
 | `cargo xtask check-sql` | SET/LISTEN, `SECURITY DEFINER`, FORCE RLS | 43 |
 | `db/tests/invariants.sql` | RLS, append-only, REVOKE, `search_path`, with seeded negative cases | — |
-| `docs/where_we_are/engineering_records/phase-0/db-parity-report.md` | catalogue diff against `docs/where_we_are/evidence/phase-0/baseline/` | — |
+| `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md` | catalogue diff against `docs/where_we_are/others/evidence/phase-0/baseline/` | — |

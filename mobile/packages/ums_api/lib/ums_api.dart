@@ -3,7 +3,7 @@
 /// DR-M3 (SAD §10.5): the allowed endpoints are `/bff` and `/sync` only, and the generated
 /// client must contain nothing else. This file is the hand-written stand-in for the
 /// CON-01/SP-08 output until the Dart generator is verified (it is NOT verified — see
-/// docs/where_we_are/engineering_records/spikes/SP-08.md §4). It deliberately exposes nothing outside the two
+/// docs/where_we_are/others/engineering_records/spikes/SP-08.md §4). It deliberately exposes nothing outside the two
 /// families so the DR-M3 check has a real subject.
 library;
 

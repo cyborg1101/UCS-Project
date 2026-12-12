@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # DB-07 (stage 6) — migration compatibility against the previous release.
 #
-# Clones the frozen previous-release snapshot (docs/where_we_are/engineering_records/baseline,
+# Clones the frozen previous-release snapshot (docs/where_we_are/others/engineering_records/baseline,
 # EC-05 snapshot database) and applies the branch chain to it.
 #
 # RECORDED RESULT: it does NOT apply. The first collision is
 # V202612061020 with `relation "audit_entry" already exists` (exit 44),
 # because the new chain is a rebuild for an empty database and not a delta
-# over the legacy schema. See docs/where_we_are/engineering_records/phase-0/db-parity-report.md (DB-07).
+# over the legacy schema. See docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md (DB-07).
 #
 # This script asserts that outcome rather than pretending it succeeds: a
 # "pass" here means "the recorded incompatibility still reproduces".

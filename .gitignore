@@ -34,5 +34,5 @@ pgdata/
 server/target/
 **/target/
 
-# CON-01 client generation output (see docs/where_we_are/engineering_records/spikes/SP-08.md)
+# CON-01 client generation output (see docs/where_we_are/others/engineering_records/spikes/SP-08.md)
 tools/codegen/out/

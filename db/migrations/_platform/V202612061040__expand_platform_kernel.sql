@@ -41,7 +41,7 @@ CREATE TABLE kernel.job_schedule (
 -- Tenant-filtered listing / cancellation path.
 CREATE INDEX job_schedule_tenant_due_idx ON kernel.job_schedule (tenant_id, due_at);
 -- Cross-tenant scheduler scan. Deliberately not tenant-leading; the scheduler
--- span is documented in docs/where_we_are/engineering_records/phase-0/db-01-role-inventory.md.
+-- span is documented in docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-01/reports/db-01-role-inventory.md.
 CREATE INDEX job_schedule_due_idx ON kernel.job_schedule (due_at);
 -- Idempotent scheduling: one pending job per (tenant, module, unique key).
 CREATE UNIQUE INDEX job_schedule_unique_key_idx

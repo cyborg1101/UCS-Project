@@ -263,7 +263,7 @@ describe('[K12-T06] a recurring timer that fell behind replays every missed occu
    * `publish_due_jobs` advances `due_at` by exactly one interval
    * (`due_at = r.due_at + r.recurrence_interval`), never to the next future
    * occurrence, so a job that was due N intervals ago is published N times in
-   * consecutive passes. See `docs/where_we_are/decisions/adr/adr-0001-timer-recurrence-semantics.md`
+   * consecutive passes. See `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`
    * — this test pins the behaviour that ADR describes; it does not endorse a
    * change.
    *

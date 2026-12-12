@@ -57,7 +57,7 @@ cargo xtask gen --root /home/user/webapp               # 51 on snapshot drift
 
 ## Decisions and the M5 exit audit
 
-`docs/where_we_are/engineering_records/phase-0/m5-exit-audit.md` records the exit audit. Two outcomes concern this
+`docs/where_we_are/remediation/reports/m5-exit-audit.md` records the exit audit. Two outcomes concern this
 tree:
 
 - **R-M5-01 resolved, no envelope change.** §17.2 orders events by `log_seq`, which the log
