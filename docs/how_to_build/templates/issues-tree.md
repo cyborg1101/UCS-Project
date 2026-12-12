@@ -1,6 +1,6 @@
 # Issues tree — unresolved issues across Phase 0
 
-> **Template.** Copy to `where_we_are/in_building/Issues_tree.md`. Delete guidance in *italics*.
+> **Template.** Copy to `where_we_are/remediation/Issues_tree.md`. Delete guidance in *italics*.
 >
 > **This is an index, not a tracker.** It lists unresolved issues with a link to the record that owns
 > each one. It does not restate descriptions, severities or resolutions in full; if this file and the

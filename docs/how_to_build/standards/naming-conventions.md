@@ -21,7 +21,7 @@ resolves: `BRD.md`, `SAD_v3.2.md`, `MVP_Implementation_Plan.md`. The kernel plan
 
 The SAD (§10.2) writes ADR filenames as `ADR-05-…` (uppercase, two digits). The pre-existing
 engineering ADR is `adr-0001-timer-recurrence-semantics.md` (lowercase, four digits). Both are
-recorded in `../guidelines/adr-process.md`; the owner decides before the first *SAD-numbered* ADR is
+recorded in `../policies/adr-process.md`; the owner decides before the first *SAD-numbered* ADR is
 written. Do not rename the existing file to force consistency — it is referenced by tests and reports.
 
 ## Dates

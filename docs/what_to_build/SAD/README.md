@@ -35,8 +35,8 @@ Two registers live *inside* the SAD and are indexed outside it, without any cont
 
 | SAD section | What it owns | External index |
 |---|---|---|
-| §26.1 / §26.2 | Architecture decision texts, statuses and ADR numbering | `../../how_to_build/guidelines/adr-process.md`, written ADRs in `../../where_we_are/decisions/adr/` |
-| §10.2 (`docs/runbooks/`) | The seven named operating guides | `../../how_to_build/guidelines/runbook-index.md` |
+| §26.1 / §26.2 | Architecture decision texts, statuses and ADR numbering | `../../how_to_build/policies/adr-process.md`, written ADRs in `../../where_we_are/others/decisions/adr/` |
+| §10.2 (`docs/how_to_build/policies/runbook-index.md/`) | The seven named operating guides | `../../how_to_build/policies/runbook-index.md` |
 | §28 / §0.6 | Open issue and change-request register | Project issue status lives in `../../where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` |
 
 An index records what the SAD states. It never creates, weakens or reinterprets a decision or a
@@ -60,7 +60,7 @@ the owner, and this reorganization is documentation-path-only.
 1. The SAD is version-numbered in the file name; the name must match the body (§0.1, checked by CI
    stage 8). A new version is a new file, not a silent edit of this one.
 2. A status change (e.g. Draft → Approved) is the Product Owner's act. Record the decision in
-   `../../where_we_are/decisions/phase0-decisions-log.md` or the owner decision record, and update
+   `../../where_we_are/others/decisions/phase0-decisions-log.md` or the owner decision record, and update
    the document's own control block — not a README.
 3. A decision recorded in §26.1 is implemented as an ADR file per §26.2; see
-   `../../how_to_build/guidelines/adr-process.md`.
+   `../../how_to_build/policies/adr-process.md`.

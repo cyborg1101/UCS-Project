@@ -1,6 +1,6 @@
 # سجل تنفيذ Phase 0 (سجل تشغيل — ليس تقرير G0-EXIT)
 
-- **المصدر:** `docs/architecture/Migration_Remediation_Plan_Phase0.md` (v1.1) §0 وطريقة التحقق §8.
+- **المصدر:** `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` (v1.1) §0 وطريقة التحقق §8.
 - **التاريخ:** 2026-12-04.
 - **الحالة العامة:** **Phase 0 غير مكتملة.** لم يُبلغ G0-EXIT. الشرط «ناجح» لا يُمنح إلا بدليل.
 - **الفرع:** `main`. **Push:** لم يُنفَّذ (انظر البند P-1).
@@ -10,10 +10,10 @@
 | المعرّف | المهمة | الحالة | الدليل |
 |---|---|---|---|
 | BAS-01 | إصلاح E-08 / K09-T04 | ناجح (محلياً) | `f50d542`؛ `vitest -t K09` 20/20 بعد الإصلاح؛ 3 إخفاقات من 20 قبله |
-| BAS-04 | لقطة الأساس | ناجح جزئياً (EC-05) | `docs/architecture/baseline/*`؛ بناءان متطابقان بعد إزالة `\restrict`/`\unrestrict` |
-| DOC-01 | نسخة SAD v3.2 + فهرس ADR وقالبه | ناجح جزئياً | `docs/architecture/SAD_v3.2.md` مطابق بالـhash (`db2175e9…c0012a`)؛ `docs/adr/README.md` و`docs/adr/TEMPLATE.md` (صفر ملف ADR مكتوب — مُعلَن) |
+| BAS-04 | لقطة الأساس | ناجح جزئياً (EC-05) | `docs/where_we_are/others/evidence/phase-0/baseline/*`؛ بناءان متطابقان بعد إزالة `\restrict`/`\unrestrict` |
+| DOC-01 | نسخة SAD v3.2 + فهرس ADR وقالبه | ناجح جزئياً | `docs/what_to_build/SAD/SAD_v3.2.md` مطابق بالـhash (`db2175e9…c0012a`)؛ `docs/how_to_build/policies/adr-process.md` و`docs/how_to_build/templates/adr-template.md` (صفر ملف ADR مكتوب — مُعلَن) |
 | BAS-03 | لافتات السلطة وتصحيح المراجع | ناجح جزئياً (EC-02 غير متحقق بالكامل) | انظر §2 |
-| GOV-01..05 | سجل القرارات وG0-ENTRY | ناجح (تسجيل بقيم عاملة) | `docs/architecture/decisions-log.md`؛ DEC-12..15 و16 مفتوحة |
+| GOV-01..05 | سجل القرارات وG0-ENTRY | ناجح (تسجيل بقيم عاملة) | `docs/where_we_are/others/decisions/phase0-decisions-log.md`؛ DEC-12..15 و16 مفتوحة |
 | — | typecheck بعد تعديل K09 | ناجح | `npm run typecheck` exit 0 |
 | — | lint بعد تعديل K09 | ناجح | `npm run lint` exit 0 |
 | BAS-02 | رقم تشغيل CI حقيقي | **غير متحقَّق** | يتطلب push (P-1) |
@@ -74,8 +74,8 @@
 
 | المعرّف | الحالة | الدليل |
 |---|---|---|
-| BAS-05 | ناجح (تصنيف بالدليل) | `docs/architecture/legacy-issue-register.md`؛ ادعاءات قديمة صُحّحت، والمشكلات غير المختبرة «غير متحقَّق» |
-| REP-01 | ناجح | `git mv` إلى `legacy/ts-kernel/`؛ 12 ملف SQL، hashes قبل/بعد متطابقة (`docs/architecture/baseline/sql-pre-move.sha256`) |
+| BAS-05 | ناجح (تصنيف بالدليل) | `docs/where_we_are/remediation/legacy-issue-register.md`؛ ادعاءات قديمة صُحّحت، والمشكلات غير المختبرة «غير متحقَّق» |
+| REP-01 | ناجح | `git mv` إلى `legacy/ts-kernel/`؛ 12 ملف SQL، hashes قبل/بعد متطابقة (`docs/where_we_are/others/evidence/phase-0/baseline/sql-pre-move.sha256`) |
 | REP-02 | جزئي | CONTRIBUTING، SECURITY، .editorconfig، .gitattributes، CODEOWNERS، قالب PR بمحتوى؛ **LICENSE غير موجود** لأن DEC-14 مفتوح |
 | REP-03 | ناجح | مجلدات §10.2 بـREADME يذكر مالك المهمة؛ لا `.gitkeep` وحيد |
 | REP-04 | ناجح | صفر مرجع مكسور في `.github` و`.opencode` و`AGENTS.md` و`README.md` (grep)؛ CI يعمل من `legacy/ts-kernel` |
@@ -195,7 +195,7 @@
 
 | المهمة | الحالة | الدليل |
 |---|---|---|
-| DB-01 | **ناجح** | `docs/architecture/db-01-role-inventory.md` — جرد كامل مقابل §12.2 ولقطة الأساس، مع تصنيف كل فرق ودقّة الفروق الخمسة F-01..F-05 |
+| DB-01 | **ناجح** | `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-01/reports/db-01-role-inventory.md` — جرد كامل مقابل §12.2 ولقطة الأساس، مع تصنيف كل فرق ودقّة الفروق الخمسة F-01..F-05 |
 | DB-02 | **ناجح** | 17 مجلداً (`_platform` + 16) + `db/README.md` بقواعد التسمية وطوري التنفيذ؛ `cargo xtask migrate` = **PASS** على 6 ترحيلات |
 | DB-03 | **ناجح** | `_platform/{schemas,audit,messaging,kernel,audit_guards}` + `tenancy/tenant`؛ لا جدول أعمال (NI-03) |
 | DB-04 | **ناجح** | `search_path` (DEC-13 قيمة عاملة)، `tenancy.tenant` ENABLE+FORCE، إلغاء شامل لـPUBLIC، ملكية الحرّاس لـ`migrator` |
@@ -240,7 +240,7 @@ RLS+FORCE: kernel.* (3/3)، tenancy.tenant
 
 ### 13.2 DB-05 — تقرير التكافؤ: **مكتمل**
 
-- **المادة:** `docs/architecture/db-parity-report.md` (جديد).
+- **المادة:** `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md` (جديد).
 - **الأداة:** `db/tests/parity-catalogue.sql` (جديد) — نفس الاستعلام على الطرفين.
 - **البناء:** قاعدة فارغة `ucs_m4_final` ⇒ bootstrap ⇒ `cargo xtask migrate --apply`
   = **7/7 بلا خطأ** ⇒ `db/hardening/0001` + `0002` = نجاح.
@@ -504,7 +504,7 @@ WEB-01/WEB-02/WEB-03 وMOB-01/MOB-02/MOB-03 منفَّذة في المستودع
 | `.github/workflows/ci.yml` | إعادة كتابة كاملة (11 مهمة) |
 | `.github/scripts/install-just.sh` | تثبيت `just` 1.38.0 من أرشيف الإصدار بعد التحقق من SHA-256 المنشور |
 | `.github/scripts/ci-changes.sh` | تحويل المسارات المتغيّرة إلى أشجار حسب §23.2 |
-| `docs/architecture/ci-01.md` | سجل CI-01: التصميم، الأدلة، وما لم يُتحقَّق |
+| `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/ci-01/reports/ci-01.md` | سجل CI-01: التصميم، الأدلة، وما لم يُتحقَّق |
 
 ### 15.3 البوابات الثلاث المحجوبة — مُثبَّتة لا مُعفاة
 
@@ -657,7 +657,7 @@ WEB-01/WEB-02/WEB-03 وMOB-01/MOB-02/MOB-03 منفَّذة في المستودع
 |---|---|
 | HEAD عند البدء | `18d9408` — شجرة نظيفة، 13 التزاماً قبل `origin/main` |
 | الملفات الثلاثة قبل | **غائبة** (`release.yml`، `mobile-release.yml`، `load-tests.yml`) |
-| `docs/architecture/sad-0.8-status.md` | **غائب** — وهو مُسلَّم DOC-05 لا CI-03 |
+| `docs/what_to_build/SAD/sad-0.8-status.md` | **غائب** — وهو مُسلَّم DOC-05 لا CI-03 |
 | الملفات الموجودة | `ci.yml`، `nightly.yml` فقط |
 
 ### 17.2 النص المُلزِم
@@ -721,10 +721,10 @@ load-tests       exit=1 first_line='NOT IMPLEMENTED (NI-15)'
 ### 17.6 تسجيل §0.8 — اعتمادية موثَّقة لا إغفال
 
 يشترط CI-03 تسجيل هذه الملفات في §0.8 كـ«غير منفَّذ». وهذا **لا يمكن الآن** لسبب
-موثَّق: `docs/architecture/sad-0.8-status.md` غير موجود، وإنشاؤه مُسلَّم **DOC-05**
+موثَّق: `docs/what_to_build/SAD/sad-0.8-status.md` غير موجود، وإنشاؤه مُسلَّم **DOC-05**
 (§7.4/§501)، وSAD نفسه لا يُعدَّل بقرار **DEC-15**. وكتابة جدول §0.8 جزئياً هنا
 تسبق DOC-05 وقد تتعارض مع جدوله الكامل. لذلك سُجِّل إعلان NI-15 في هذا السجل وفي
-`docs/architecture/ci-03.md`، وسطر §0.8 مسجَّل **معلَّقاً على DOC-05**.
+`docs/where_we_are/in_building/ci-03/reports/ci-03.md`، وسطر §0.8 مسجَّل **معلَّقاً على DOC-05**.
 
 فبند قائمة التحقق «الملفات الثلاثة تفشل بـNI-15 ومسجَّلة غير منفَّذ» **نصف متحقَّق**:
 سلوك الفشل منفَّذ ومُتحقَّق، أما تسجيل §0.8 فمحجوب بـDOC-05.
@@ -753,14 +753,14 @@ load-tests       exit=1 first_line='NOT IMPLEMENTED (NI-15)'
 
 ### 18.1 DOC-01 — فهرس ADR وقالبه
 
-**الفحص الأولي:** `docs/adr/` كان يحوي `README.md` بسطرين فقط ("not started")، ولا
+**الفحص الأولي:** `docs/where_we_are/others/decisions/adr/` كان يحوي `README.md` بسطرين فقط ("not started")، ولا
 `TEMPLATE.md`. وSAD v3.2 §26.1/§26.2 هما المرجع الحرفي للقرارات والترقيم.
 
 **ما نُفِّذ:**
-- `docs/adr/README.md`: فهرس يسرد كل قرار في §26.1 **بحالته منقولة حرفياً**، وعمود
+- `docs/how_to_build/policies/adr-process.md`: فهرس يسرد كل قرار في §26.1 **بحالته منقولة حرفياً**، وعمود
   «File present = No» لكل صف، وجدول الأرقام المستهلكة/المحجوزة (ADR-13/14/18/19/26/27
   مستهلكة، ADR-35 محجوز)، وأن التالي الحر هو **ADR-39** ولا يُخصَّص هنا.
-- `docs/adr/TEMPLATE.md`: بنية الملف وفق §26.2 (context → decision → alternatives →
+- `docs/how_to_build/templates/adr-template.md`: بنية الملف وفق §26.2 (context → decision → alternatives →
   consequences) + open items.
 
 **ما لم يُفعَل (مقصود):** لم يُنشأ أي ملف `ADR-NN-*.md`، ولم يُختَرع أي قرار، ولم
@@ -775,10 +775,10 @@ SAD (22 صفاً + صف الأرقام التاريخية). لا بوابة آل
 
 ### 18.2 DOC-02 — فهرس runbooks
 
-**الفحص الأولي:** `docs/runbooks/` كان يحوي `README.md` بسطر واحد ("not started")،
+**الفحص الأولي:** `docs/how_to_build/policies/runbook-index.md/` كان يحوي `README.md` بسطر واحد ("not started")،
 ولا يوجد أي من الأدلة السبعة.
 
-**ما نُفِّذ:** `docs/runbooks/README.md` يسرد **الأدلة السبعة بأسماء §10.2 حرفياً**،
+**ما نُفِّذ:** `docs/how_to_build/policies/runbook-index.md` يسرد **الأدلة السبعة بأسماء §10.2 حرفياً**،
 وكل صف حالته **«Not written»** و`File present = No`، مع قسم SAD ذي الصلة لكل دليل،
 واقتباس §21.4 (الذي يسمّي `dr-exercise.md` صراحةً ويشترط قياس RTO والتحقق من سلسلة
 التدقيق والعزل — شرط على المحتوى لا دليل وجود)، وجدول متطلبات §24.2 التشغيلية
@@ -787,7 +787,7 @@ SAD (22 صفاً + صف الأرقام التاريخية). لا بوابة آل
 **لم يُنشأ أي ملف دليل حشو** (قرار مقصود: صرّحت الخطة «لا ملفات حشو»؛ ملف بعنوان
 فقط لا يُميَّز عن دليل مُنجَز).
 
-**التحقق:** فحص وجود لكل اسم من السبعة في `docs/runbooks/` → **0/7 موجود**، وهو ما
+**التحقق:** فحص وجود لكل اسم من السبعة في `docs/how_to_build/policies/runbook-index.md/` → **0/7 موجود**، وهو ما
 يُسجّله الفهرس.
 
 ### 18.3 ENF-02 — بوابة عزل legacy
@@ -816,7 +816,7 @@ SAD (22 صفاً + صف الأرقام التاريخية). لا بوابة آل
   ضابط سليم).
 - `tools/dev/prove_gates.py`: خمس حالات سلبية + ضابط إيجابي.
 - `justfile`: وصفة مستقلة `legacy-check`.
-- `docs/architecture/enf-02.md`: سجل المهمة الكامل.
+- `docs/where_we_are/in_building/enf-02/reports/enf-02.md`: سجل المهمة الكامل.
 
 **قيد مُعلَن لا مخفي:** `pnpm-workspace.yaml` و`pubspec.yaml` يُفحصان سطراً سطراً لا
 بمُحلِّل YAML، لأن إضافة مُحلِّل تعدّل `server/Cargo.toml` وهو خارج تفويض ENF-02.

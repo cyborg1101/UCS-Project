@@ -1344,7 +1344,7 @@ Java/Spring تاريخي لا وثيقة نشطة.
 `README.md` صُحِّح إلى الحالة المُتحقَّقة. دلالات التكرار الحالية هي
 **إعادة تشغيل كل ما فات** (replay-all)، وهي الآن مثبَّتة باختبارات، لكن
 القرار النهائي ما زال مطلوباً من المالك في
-`docs/engineering/adr-0001-timer-recurrence-semantics.md`.
+`docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`.
 
 ## K-11 (عقود/توليد عملاء) — تبقى **جزئية** كما هي
 

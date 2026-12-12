@@ -29,7 +29,7 @@ duplicated in full.
 | Severity | Medium |
 | Status | `OPEN` |
 | Impact | Every missed occurrence is replayed. Behaviour is pinned by tests, but the policy is an open owner decision; changing it silently would be a behaviour change. |
-| Evidence | `../decisions/adr/adr-0001-timer-recurrence-semantics.md` — status: proposed, awaiting owner; replay-all pinned by `k12-timers.int.spec.ts` |
+| Evidence | `../../others/decisions/adr/adr-0001-timer-recurrence-semantics.md` — status: proposed, awaiting owner; replay-all pinned by `k12-timers.int.spec.ts` |
 | Root cause | Owner decision outstanding, not a defect. |
 | Master Tracker row | `where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` §K-12 |
 
@@ -42,4 +42,4 @@ _No closed issue is attached to this component record._
 
 ## Notes
 
-The 48 review issues in the Master Tracker (`SEC-*`, `API-*`, `MSG-*`, `AUD-*`, `KRN-*`, `MIG-*`, `REPO-*`, `TST-*`, and review `CI-01..CI-06`) concern this kernel and are recorded **there**, not duplicated here. They are indexed in `../Issues_tree.md`.
+The 48 review issues in the Master Tracker (`SEC-*`, `API-*`, `MSG-*`, `AUD-*`, `KRN-*`, `MIG-*`, `REPO-*`, `TST-*`, and review `CI-01..CI-06`) concern this kernel and are recorded **there**, not duplicated here. They are indexed in `../../remediation/Issues_tree.md`.

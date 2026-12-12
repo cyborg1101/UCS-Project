@@ -3,7 +3,7 @@
 > **Template.** Copy this file to `ADR-<NN>-<topic>.md`. Fill every section; delete the guidance
 > text in *italics*. The decision text and its status come from SAD v3.2 §26.1 — an ADR file
 > restates a decision the SAD already carries. It does **not** create a new decision and does not
-> change a status. Register the number in `docs/adr/README.md` before writing.
+> change a status. Register the number in `docs/how_to_build/policies/adr-process.md` before writing.
 
 | Field | Value |
 |---|---|
@@ -14,7 +14,7 @@
 | Date recorded | <YYYY-MM-DD — date this file was written, not the decision date> |
 | Owner | <Product Owner \| architecture team — per SAD §0.3/§26> |
 | Supersedes / superseded by | <ADR-nn \| none> |
-| SAD authority | `docs/architecture/SAD_v3.2.md` §26.1 (and the sections that motivate it) |
+| SAD authority | `docs/what_to_build/SAD/SAD_v3.2.md` §26.1 (and the sections that motivate it) |
 
 ## Context
 
@@ -50,7 +50,7 @@ migrations), and what remains open. Separate "consequences accepted" from "conse
 The two authoritative texts disagree on the file name, and this template does not choose between
 them:
 
-- **SAD v3.2 §10.2** shows `docs/adr/ADR-05-single-event-writer.md ... ADR-38-migrations.md`
+- **SAD v3.2 §10.2** shows `docs/where_we_are/others/decisions/adr/ADR-05-single-event-writer.md ... ADR-38-migrations.md`
   (uppercase `ADR-`, zero-padded two digits, kebab topic).
 - **`docs/README.md`** ("Naming conventions") says `adr-NNNN-<topic>.md` (lowercase, four digits).
 

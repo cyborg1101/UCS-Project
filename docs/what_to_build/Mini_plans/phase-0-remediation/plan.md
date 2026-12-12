@@ -14,12 +14,12 @@
 
 **التفويض.** أعلن المالك بتاريخ 2026-12-04 أن كل محجبات بدء التنفيذ قد حُلّت، وأمر بتنفيذ Phase 0 فوراً. يُعامَل هذا التفويض كإقرار للبنود DEC-01 وDEC-02 وDEC-04 وDEC-17 وG0-ENTRY، **لكن بلا قيم محددة لكل قرار**. لذلك:
 
-1. **القيمة العاملة (working value)** لكل DEC هي الخيار المسمّى "المقترح" في §9.2 أو الخيار الذي يحفظ المعرفة (مثلاً DEC-04 = الحجر في `legacy/`، لا الحذف). تُسجَّل في `docs/architecture/decisions-log.md` بعلامة `PENDING-CONFIRM` حتى يؤكدها المالك كتابةً.
+1. **القيمة العاملة (working value)** لكل DEC هي الخيار المسمّى "المقترح" في §9.2 أو الخيار الذي يحفظ المعرفة (مثلاً DEC-04 = الحجر في `legacy/`، لا الحذف). تُسجَّل في `docs/where_we_are/others/decisions/phase0-decisions-log.md` بعلامة `PENDING-CONFIRM` حتى يؤكدها المالك كتابةً.
 2. **لا يتوقف الوكيل عند قرار غير محسوم.** إن وُجد DEC بلا قيمة، يُسجَّل بقيمته العاملة ويُكمَل العمل. التوقف مسموح **فقط** عند: (أ) حاجة إلى صلاحية خارج المستودع (مثل دفع GitHub إن رفض المصادقة)، أو (ب) تعارض مباشر مع نص SAD v3.2 لا يمكن حله بقرار عامل، أو (ج) الوصول إلى G0-EXIT.
 3. **أدوات مفقودة ليست عائقاً.** إن كانت أداة مفقودة (cargo، pnpm، flutter، docker) يُحاول الوكيل تثبيتها أولاً من مصدرها الرسمي. إن تعذر التثبيت، يُسجَّل المعيار "غير متحقَّق" بسببه ويُكمَل ما لا يعتمد عليه.
 4. **لا تُخفَّض البوابات** لتسريع الإنجاز (R-07)، ولا يُحتسب هيكل فارغ دليلاً (MP-03).
-5. **الدفع.** يُدفع كل commit بعد اجتياز المعايير المرتبطة به. إن فشل الدفع بسبب الصلاحيات، يُسجَّل في `docs/architecture/g0-exit-report.md` ويُكمَل العمل محلياً؛ لا force-push أبداً.
-   - **رفض «المالك فقط» (owner-only):** إن ردّ `setup_github_environment` بأن عمليات GitHub للمالك فقط، فهذا **إذن خارجي** (التوقف المسموح (أ))، لا يُعاد المحاولة ولا يُستخدم أي بديل. يُسجَّل في `docs/architecture/phase0-execution-log.md` (البند P-1) مع قائمة الالتزامات غير المدفوعة، ويُكمَل العمل محلياً حتى حدود الإمكان. وعند رفع الإذن يُدفع `origin main` دون force-push.
+5. **الدفع.** يُدفع كل commit بعد اجتياز المعايير المرتبطة به. إن فشل الدفع بسبب الصلاحيات، يُسجَّل في `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` ويُكمَل العمل محلياً؛ لا force-push أبداً.
+   - **رفض «المالك فقط» (owner-only):** إن ردّ `setup_github_environment` بأن عمليات GitHub للمالك فقط، فهذا **إذن خارجي** (التوقف المسموح (أ))، لا يُعاد المحاولة ولا يُستخدم أي بديل. يُسجَّل في `docs/where_we_are/in_building/phase-0-remediation/execution_log.md` (البند P-1) مع قائمة الالتزامات غير المدفوعة، ويُكمَل العمل محلياً حتى حدود الإمكان. وعند رفع الإذن يُدفع `origin main` دون force-push.
 
 **الحالة المسجّلة في التعديل الحالي (v1.1):**
 
@@ -204,7 +204,7 @@
 | GAP-30 | بيئة التطوير | لا justfile/compose/bootstrap | `just check/test/gen/dev-up` وCompose | 10.2، 25 | — | ENV-01 |
 | GAP-31 | بيئة التطوير | مسارات Termux في 13 ملفاً؛ لا pin لأدوات Rust/pnpm/Flutter | بيئة قابلة للتكرار على Linux | 3.4 | `opencode.json` وغيره | ENV-02 (DEC-06) |
 | GAP-32 | التوثيق | README/AGENTS تسمّيان v2.1 ملزماً؛ حالة قديمة | v3.2 فقط | 0.8 | `README.md`, `AGENTS.md` | BAS-03، DOC-04 |
-| GAP-33 | التوثيق | لا `docs/architecture/SAD_v3.2.md` ولا `adr/` ولا `runbooks/` ولا `requirements/`؛ جدول §0.8 فارغ | الشجرة والجدول بدليل | 0.8، 10.2، 26 | `docs/` | DOC-01، DOC-02، DOC-05 |
+| GAP-33 | التوثيق | لا `docs/what_to_build/SAD/SAD_v3.2.md` ولا `adr/` ولا `runbooks/` ولا `requirements/`؛ جدول §0.8 فارغ | الشجرة والجدول بدليل | 0.8، 10.2، 26 | `docs/` | DOC-01، DOC-02، DOC-05 |
 | GAP-34 | التوثيق | لا check-doc؛ والـSAD نفسه غير متسق (SD-02) | فحص §30.6 يعمل وينجح | 0.6، 30.6 | — | DOC-03 (DEC-15) |
 
 ### 3.2 مصير الأصول الموروثة K-01..K-15
@@ -371,7 +371,7 @@ graph TD
   - GOV-03: إقرار مصير legacy (DEC-04) وفتح سجل DEC-05..DEC-15 مع "مطلوب قبل" لكل قرار (§9.2).
   - GOV-04: إقرار بيئة التحقق (DEC-17): أين تُشغَّل cargo/pnpm/flutter/docker بصورة موثوقة.
   - GOV-05: مراجعة `G0-ENTRY` وتسجيل نتيجتها (مفتوحة / مغلقة بسبب).
-- **ملفات:** تُنشأ: `docs/architecture/decisions-log.md` (يُنشأ في هذه المهمة لا قبلها). تُعدَّل: لا شيء. تُنقل/تُحذف: لا شيء.
+- **ملفات:** تُنشأ: `docs/where_we_are/others/decisions/phase0-decisions-log.md` (يُنشأ في هذه المهمة لا قبلها). تُعدَّل: لا شيء. تُنقل/تُحذف: لا شيء.
 - **اعتماديات:** قرارات المالك (خارجية).
 - **مخاطر:** R-02 (تفسير "بدء التنفيذ")، R-16 (SAD غير موقَّع).
 - **قبول:** DEC-01/02/04/17 لكل منها قيمة مسجَّلة وتاريخ ومالك.
@@ -389,7 +389,7 @@ graph TD
   - BAS-05: سجل ترحيل المشكلات الموروثة ISSUE-001..028: لكل واحدة تحقق من حالتها الحالية بالشيفرة/الاختبار (لا اعتماد على نص issues.md)، ثم تصنيفها: يُنقل لـ M4، يُرحَّل Phase 1، تلغيه استبدال التقنية، أو يُغلق.
   - OPT-01 (اختياري): تنظيف `kysely`/`nestjs-cls`/الاسم المستعار `@ucs/platform-files`/`workspaces`.
   - OPT-02 (اختياري): حذف قواعد الاختبار المتبقية بعد جرد قابل للتحقق (IG-08).
-- **ملفات:** تُعدَّل: `README.md`، `AGENTS.md`، `.opencode/context/source-map.md`، `tests/integration/k09-consumer.int.spec.ts` أو شيفرة الـconsumer نفسها (بحسب الجذر)، و(اختياري) `package.json` و`tsconfig.json` و`vitest.config.ts`. تُنشأ: `docs/architecture/baseline/` (لقطة + تجزئة + ناتج التشغيل)، `docs/architecture/legacy-issue-register.md`. تُحذف: لا شيء في الإلزامي.
+- **ملفات:** تُعدَّل: `README.md`، `AGENTS.md`، `.opencode/context/source-map.md`، `tests/integration/k09-consumer.int.spec.ts` أو شيفرة الـconsumer نفسها (بحسب الجذر)، و(اختياري) `package.json` و`tsconfig.json` و`vitest.config.ts`. تُنشأ: `docs/where_we_are/others/evidence/phase-0/baseline/` (لقطة + تجزئة + ناتج التشغيل)، `docs/where_we_are/remediation/legacy-issue-register.md`. تُحذف: لا شيء في الإلزامي.
 - **اعتماديات:** GOV-01.
 - **مخاطر:** R-01 (تعذر تشخيص E-08)، R-04 (CI خاص)، R-15 (لقطة من قاعدة غير نظيفة).
 - **قبول:** EC-02..EC-05.
@@ -429,7 +429,7 @@ graph TD
   - SPK-01: تشغيل SP-01 (سلوك `[users]` في PgBouncer على الإصدار المثبَّت ≥1.23) وتسجيل النتيجة، وعند الفشل اعتماد البديل المنصوص (alias لكل وحدة في `[databases]`).
   - ENV-01: `justfile` (`check test gen dev-up`) و`deploy/compose/compose.dev.yaml` و`tools/dev/bootstrap.sh`.
   - ENV-02: تثبيت الإصدارات (DEC-07) وإزالة مسارات Termux من الوثائق الحية ومن `opencode.json`.
-- **ملفات:** تُنشأ: `server/**` (بما فيها `xtask` و`tests`)، `justfile`، `deploy/compose/compose.dev.yaml`، `tools/dev/*`، `docs/architecture/spikes/SP-01.md`. تُعدَّل: `opencode.json`، ملفات `.opencode` التي فيها Termux (10)، README/`agent-environment.md`. تُنقل/تُحذف: لا شيء.
+- **ملفات:** تُنشأ: `server/**` (بما فيها `xtask` و`tests`)، `justfile`، `deploy/compose/compose.dev.yaml`، `tools/dev/*`، `docs/where_we_are/others/engineering_records/spikes/SP-01.md`. تُعدَّل: `opencode.json`، ملفات `.opencode` التي فيها Termux (10)، README/`agent-environment.md`. تُنقل/تُحذف: لا شيء.
 - **اعتماديات:** M2؛ DEC-12، DEC-13 (RST-07)، DEC-07 (RST-01)، DEC-17 (كل ما يُشغَّل)؛ RST-08 يحتاج postgres عبر docker (ENV-01).
 - **مخاطر:** R-03 (الأدوات غير مثبتة)، R-07 (جاهزية الفريق)، R-08 (هيكل بلا إنفاذ)، R-11 (SP-01 يفشل)، R-14 (عدم تطابق الحساب).
 - **قبول:** EC-08..EC-15.
@@ -448,7 +448,7 @@ graph TD
   - DB-06: اختبارات الثوابت كاملة (RLS لكل جدول، append-only، REVOKE PUBLIC، `search_path`، منع تعطيل trigger من `migrator` إن كان ذلك قراراً) تُنفَّذ بأدوار حقيقية على fixture من جدولين مستأجرَين (مصدر البيانات هنا fixtures الاختبار لا seeds الإنتاج).
   - DB-07: اختبار التوافق (مرحلة 6): تطبيق ترحيلات الفرع على لقطة الإصدار السابق وتشغيل اختبارات الإصدار السابق.
   - DB-08: فصل بذرة AA/BB من السلسلة إلى `db/seeds/dev/` (مستأجران على الأقل)، و`db/seeds/load/` يُعلَن غير منفَّذ (NI-09).
-- **ملفات:** تُنشأ: `db/migrations/**`، `db/seeds/dev/*`، `db/README.md`، `docs/architecture/db-parity-report.md`. تُعدَّل: لا شيء قديماً (الأساس في `legacy/`). تُحذف: لا شيء.
+- **ملفات:** تُنشأ: `db/migrations/**`، `db/seeds/dev/*`، `db/README.md`، `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md`. تُعدَّل: لا شيء قديماً (الأساس في `legacy/`). تُحذف: لا شيء.
 - **اعتماديات:** RST-01، RST-07، RST-08 (لتشغيل السلسلة)، BAS-04، DEC-05، DEC-10، DEC-13.
 - **مخاطر:** R-05 (إعادة فتح ثغرة)، R-06 (ضجيج في الفرق)، R-14.
 - **قبول:** EC-16، EC-17.
@@ -463,7 +463,7 @@ graph TD
   - CON-02: `contracts/events/envelope.schema.json` (حقول §17.3 بحسب DEC-09)، وهجرة الأحداث الثلاثة الحالية (`kernel.job_due`، `sample.item_created/renamed`) أو استبدالها بحسب ما تبقى من `sample` (يُحسم: `sample` ليست وحدة SAD وتبقى في legacy)، `contracts/errors/error-codes.json` بصيغة `{MODULE}-{nnn}`، و`contracts/{sync,realtime}` كمخططات هيكلية معلنة.
   - CON-03: `contracts/test-vectors/{money,time,bigint,public-id}` + `README.md` + مشغّل Rust. vectors التي تحتاج غيرها (`cbor-deterministic`, `cose-sign1`, `ble-rotating-token`, `kek-off`, `close-code`) **لا تُختلق قيمها**: تُعلَن غير منفَّذة (تعتمد SP-03/SP-04 وDEC-08).
   - CON-04: `xtask gen` لتوليد OpenAPI (utoipa) وأنواع Rust من JSON Schema، وفحص لقطات `contracts/openapi/*.json` بالمقارنة (مرحلة 6).
-- **ملفات:** تُنشأ: `contracts/**`، `server/xtask/src/gen.rs`، `tools/codegen/*`، `docs/architecture/spikes/SP-08.md`. تُعدَّل: لا شيء. تُحذف: لا شيء.
+- **ملفات:** تُنشأ: `contracts/**`، `server/xtask/src/gen.rs`، `tools/codegen/*`، `docs/where_we_are/others/engineering_records/spikes/SP-08.md`. تُعدَّل: لا شيء. تُحذف: لا شيء.
 - **اعتماديات:** RST-01، DB-03 (أسماء الأحداث/المخططات)، DEC-08، DEC-09.
 - **مخاطر:** R-12 (المولّد غير صالح)، R-14.
 - **قبول:** EC-18..EC-20.
@@ -494,14 +494,14 @@ graph TD
   - CI-01: إعادة كتابة `ci.yml` (المراحل 1–8 مع ترشيح المسارات §23.2؛ تغيير `contracts/` يشغّل الأجزاء الثلاثة)، ويشغّل legacy كوظيفة منفصلة تُحذف في Phase 1.
   - CI-02: `nightly.yml`: المجموعة الكاملة وvectors وسلسلة التوريد (cargo-deny، تدقيق pnpm، تراخيص) — المرحلة 7.
   - CI-03: `release.yml` و`mobile-release.yml` و`load-tests.yml` كملفات `workflow_dispatch` تفشل بسرعة برسالة "NOT IMPLEMENTED (NI-15)"، وتُسجَّل في §0.8 كـ"غير منفَّذ"؛ لا تُحتسب دليلاً.
-  - DOC-01: وضع `SAD_v3.2.md` في `docs/architecture/`، و`docs/adr/{README.md,TEMPLATE.md}` (جدول الأرقام المستهلكة §26.2).
-  - DOC-02: `docs/runbooks/README.md` بفهرس الأدلة السبعة وحالة كل منها "غير مكتوب" (لا ملفات حشو).
+  - DOC-01: وضع `SAD_v3.2.md` في `docs/what_to_build/SAD/`، و`docs/how_to_build/policies/adr-process.md` + `docs/how_to_build/templates/adr-template.md` (جدول الأرقام المستهلكة §26.2).
+  - DOC-02: `docs/how_to_build/policies/runbook-index.md` بفهرس الأدلة السبعة وحالة كل منها "غير مكتوب" (لا ملفات حشو).
   - DOC-03: `xtask check-doc` (§30.6) وتشغيله؛ يعتمد على DEC-15 لأن §0.6 الحالي لن يمر (SD-02).
   - DOC-04: تحديث `README.md` و`AGENTS.md` و`.opencode/**` إلى v3.2 وحالة Phase 0 الحقيقية.
-  - DOC-05: ملء جدول §0.8 بحالة وأدلة لكل صف (نسخة في `docs/architecture/sad-0.8-status.md`؛ SAD نفسه لا يُعدَّل بقرار DEC-15)، وأرشفة وثائق v2.1 بوسم السلطة.
+  - DOC-05: ملء جدول §0.8 بحالة وأدلة لكل صف (نسخة في `docs/what_to_build/SAD/sad-0.8-status.md`؛ SAD نفسه لا يُعدَّل بقرار DEC-15)، وأرشفة وثائق v2.1 بوسم السلطة.
   - ENF-01: مجموعة البراهين السلبية الموحَّدة: مجلد fixtures مخالفة لكل بوابة، ومرحلة CI تتحقق أن كل fixture **يفشل** (فشل غير متوقع = فشل).
   - ENF-02: فحص أن لا شيء في الأشجار الجديدة يعتمد على `legacy/` وأن legacy لا يدخل مسارات البناء الجديدة.
-- **ملفات:** تُنشأ: `.github/workflows/{nightly,release,mobile-release,load-tests}.yml`، `docs/adr/*`، `docs/runbooks/README.md`، `docs/architecture/{SAD_v3.2.md,sad-0.8-status.md}`، fixtures ENF. تُعدَّل: `.github/workflows/ci.yml`، `README.md`، `AGENTS.md`، `.opencode/**`. تُنقل: وثائق v2.1 (بحسب DEC-03).
+- **ملفات:** تُنشأ: `.github/workflows/{nightly,release,mobile-release,load-tests}.yml`، `docs/where_we_are/others/decisions/adr/*`، `docs/how_to_build/policies/runbook-index.md`، `docs/what_to_build/SAD/{SAD_v3.2.md,sad-0.8-status.md}`، fixtures ENF. تُعدَّل: `.github/workflows/ci.yml`، `README.md`، `AGENTS.md`، `.opencode/**`. تُنقل: وثائق v2.1 (بحسب DEC-03).
 - **اعتماديات:** M3..M6، DEC-15، DEC-03.
 - **مخاطر:** R-08، R-09 (التسلل إلى Phase 1)، R-16.
 - **قبول:** EC-23..EC-25.
@@ -517,7 +517,7 @@ graph TD
   - VER-03: تجميع تقرير الأدلة: كل EC بأمر وناتج ومرجع تشغيل (§8).
   - GAT-01: مراجعة `G0-EXIT` مع المالك وتوقيعها.
   - GAT-02: إعلان نقطة التوقف (§11): لا فرع ولا مهمة Phase 1 قبل قرار صريح.
-- **ملفات:** تُنشأ: `docs/architecture/g0-exit-report.md`. تُعدَّل/تُنقل/تُحذف: لا شيء.
+- **ملفات:** تُنشأ: `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`. تُعدَّل/تُنقل/تُحذف: لا شيء.
 - **اعتماديات:** M7.
 - **مخاطر:** R-03 (ما يتعذر تحقيقه يبقى "غير متحقَّق" لا "ناجح")، R-09.
 - **قبول:** EC-26.
@@ -534,22 +534,22 @@ graph TD
 
 | Task ID | Task | Current State | Target State | Dependencies | Priority | Files/Paths | Verification | Acceptance Criteria |
 |---|---|---|---|---|---|---|---|---|
-| GOV-01 | اعتماد تعريف Phase 0 وتسجيل DEC-16 | التعريف مقترح فقط؛ SAD-OI-13 مفتوح؛ BRD §0.4 بلا توقيع | DEC-01 وDEC-16 بقيمة وتاريخ ومالك | — | P0 | `docs/architecture/decisions-log.md` (جديد) | مراجعة المستند ببنود §10-أ | قيمة مسجَّلة لكل من DEC-01 وDEC-16 |
-| GOV-02 | إقرار سلطة SAD v3.2 ومعاملة وثائق v2.1 | README وAGENTS يسمّيان v2.1 ملزماً | DEC-02 وDEC-03 مسجَّلان | GOV-01 | P0 | `docs/architecture/decisions-log.md` | مراجعة المستند | قيمتان مسجَّلتان |
-| GOV-03 | إقرار مصير legacy وفتح سجل القرارات | لا سجل قرارات | DEC-04 مسجَّل؛ DEC-05..15 مفتوحة بعمود "مطلوب قبل" | GOV-02 | P0 | `docs/architecture/decisions-log.md` | مراجعة المستند | كل DEC له مالك وموعد "مطلوب قبل" |
-| GOV-04 | إقرار بيئة التحقق | cargo/pnpm/flutter/docker غير مثبتة في بيئة الفحص | DEC-17 مسجَّل: أين تُشغَّل أوامر التحقق وبأي إصدارات | GOV-01 | P0 | `docs/architecture/decisions-log.md` | مراجعة المستند | بيئة مسماة وإصدارات مسماة |
-| GOV-05 | مراجعة G0-ENTRY | لا بوابة | نتيجة مسجَّلة: مفتوحة أو مغلقة بسبب | GOV-01..04 | P0 | `docs/architecture/decisions-log.md` | مراجعة المستند | نتيجة صريحة بتاريخ |
+| GOV-01 | اعتماد تعريف Phase 0 وتسجيل DEC-16 | التعريف مقترح فقط؛ SAD-OI-13 مفتوح؛ BRD §0.4 بلا توقيع | DEC-01 وDEC-16 بقيمة وتاريخ ومالك | — | P0 | `docs/where_we_are/others/decisions/phase0-decisions-log.md` (جديد) | مراجعة المستند ببنود §10-أ | قيمة مسجَّلة لكل من DEC-01 وDEC-16 |
+| GOV-02 | إقرار سلطة SAD v3.2 ومعاملة وثائق v2.1 | README وAGENTS يسمّيان v2.1 ملزماً | DEC-02 وDEC-03 مسجَّلان | GOV-01 | P0 | `docs/where_we_are/others/decisions/phase0-decisions-log.md` | مراجعة المستند | قيمتان مسجَّلتان |
+| GOV-03 | إقرار مصير legacy وفتح سجل القرارات | لا سجل قرارات | DEC-04 مسجَّل؛ DEC-05..15 مفتوحة بعمود "مطلوب قبل" | GOV-02 | P0 | `docs/where_we_are/others/decisions/phase0-decisions-log.md` | مراجعة المستند | كل DEC له مالك وموعد "مطلوب قبل" |
+| GOV-04 | إقرار بيئة التحقق | cargo/pnpm/flutter/docker غير مثبتة في بيئة الفحص | DEC-17 مسجَّل: أين تُشغَّل أوامر التحقق وبأي إصدارات | GOV-01 | P0 | `docs/where_we_are/others/decisions/phase0-decisions-log.md` | مراجعة المستند | بيئة مسماة وإصدارات مسماة |
+| GOV-05 | مراجعة G0-ENTRY | لا بوابة | نتيجة مسجَّلة: مفتوحة أو مغلقة بسبب | GOV-01..04 | P0 | `docs/where_we_are/others/decisions/phase0-decisions-log.md` | مراجعة المستند | نتيجة صريحة بتاريخ |
 | BAS-01 | تشخيص وتثبيت K09-T04 (E-08) | فشل في 2 من 4 تشغيلات؛ السبب غير مشخَّص | اختبار حتمي وسبب موثَّق | GOV-01 | P0 | `tests/integration/k09-consumer.int.spec.ts` (سطر ~342)، `tools/db/test-db.ts` (~195–215)، الـconsumer | `vitest run --project integration -t K09` ×N=20 متتالية | 20/20 نجاحاً + ملاحظة تشخيص تذكر السبب والدليل |
-| BAS-02 | رصد تشغيل CI حقيقي | لم يُرصد أي تشغيل؛ API العامة 404 | معرّف تشغيل وحالة كل خطوة مسجَّلان | BAS-01 | P0 | `.github/workflows/ci.yml`، `docs/architecture/baseline/ci-run.md` (جديد) | معاينة التشغيل على GitHub بحساب المالك | معرّف تشغيل صالح وحالة كل خطوة |
+| BAS-02 | رصد تشغيل CI حقيقي | لم يُرصد أي تشغيل؛ API العامة 404 | معرّف تشغيل وحالة كل خطوة مسجَّلان | BAS-01 | P0 | `.github/workflows/ci.yml`، `docs/where_we_are/others/evidence/phase-0/baseline/ci-run.md` (جديد) | معاينة التشغيل على GitHub بحساب المالك | معرّف تشغيل صالح وحالة كل خطوة |
 | BAS-03 | تصحيح السلطة الوثائقية القديمة | 40 إشارة "SAD §" بترقيم v2.1 في 24 ملفاً؛ أسطر CI والحالة قديمة | لافتة v3.2 في README وAGENTS؛ الأسطر المعطوبة مصحَّحة | GOV-02 | P1 | `README.md` (36، 253)، `AGENTS.md` (§2، §3)، `.opencode/context/source-map.md` (17) | `grep` على v2.1 كمرجع ملزم في الوثائق النشطة | صفر وثيقة نشطة تسمّي v2.1 ملزماً |
-| BAS-04 | تجميد لقطة أساس قاعدة البيانات | لا لقطة؛ قاعدة `ucs` الحية تاريخها غير موثق | `pg_dump --schema-only` وكتالوج وتجزئة SHA-256 من قاعدة مبنية بالترحيلات الحالية على فارغة | BAS-01 | P0 | `docs/architecture/baseline/*` (جديد)، `db/migrations/**` | توليد اللقطة مرتين ومقارنة التجزئتين | تجزئتان متطابقتان ومسجَّلتان |
-| BAS-05 | سجل ترحيل المشكلات الموروثة ISSUE-001..028 | 28 مشكلة بنص issues.md؛ حالتها الراهنة غير مؤكدة بالكود | لكل مشكلة تصنيف: يُنقل لـ M4، يُرحَّل Phase 1، تلغيه التقنية، أو مغلقة بدليل | BAS-04 | P1 | `docs/issues/phase0/issues.md` (قراءة)، `docs/architecture/legacy-issue-register.md` (جديد) | مراجعة الشيفرة/الاختبار لكل مشكلة | 28/28 مصنَّفة بمرجع شيفرة أو اختبار |
+| BAS-04 | تجميد لقطة أساس قاعدة البيانات | لا لقطة؛ قاعدة `ucs` الحية تاريخها غير موثق | `pg_dump --schema-only` وكتالوج وتجزئة SHA-256 من قاعدة مبنية بالترحيلات الحالية على فارغة | BAS-01 | P0 | `docs/where_we_are/others/evidence/phase-0/baseline/*` (جديد)، `db/migrations/**` | توليد اللقطة مرتين ومقارنة التجزئتين | تجزئتان متطابقتان ومسجَّلتان |
+| BAS-05 | سجل ترحيل المشكلات الموروثة ISSUE-001..028 | 28 مشكلة بنص issues.md؛ حالتها الراهنة غير مؤكدة بالكود | لكل مشكلة تصنيف: يُنقل لـ M4، يُرحَّل Phase 1، تلغيه التقنية، أو مغلقة بدليل | BAS-04 | P1 | `docs/where_we_are/remediation/phase0/issues.md` (قراءة)، `docs/where_we_are/remediation/legacy-issue-register.md` (جديد) | مراجعة الشيفرة/الاختبار لكل مشكلة | 28/28 مصنَّفة بمرجع شيفرة أو اختبار |
 | OPT-01 | تنظيف التبعيات والاسم المستعار الميت | `kysely` و`nestjs-cls` بلا استيراد؛ `workspaces` لا يحلّ؛ `@ucs/platform-files` بلا مسار | تبعيات وإعدادات متسقة | BAS-01 | OPT | `package.json`، `tsconfig.json`، `vitest.config.ts` | `npm run check` | أخضر بنفس الأعداد |
 | OPT-02 | حذف قواعد الاختبار المتبقية | ~15 قاعدة متبقية (IG-08) | قواعد مجرودة ومحذوفة بما يمكن إثبات أنه ينتمي للاختبار | BAS-01 | OPT | PostgreSQL المحلي فقط | استعلام `pg_database` قبل وبعد | قائمة قبل/بعد |
 | REP-01 | حجر كود TS في `legacy/ts-kernel/` | الشجرة في الجذر | منقولة بـ `git mv` مع `legacy/README.md` | M1 + G0-ENTRY | P0 | `apps libs tools tests db/migrations db/schemas-contract package*.json tsconfig.json vitest.* .dependency-cruiser.cjs .eslintrc.cjs` | `git diff -M --stat`؛ `sha256sum` لملفات SQL قبل/بعد؛ `npm ci && npm run check` من `legacy/ts-kernel/` | rename بتشابه 100% للـSQL؛ بوابات legacy خضراء بنفس الأعداد |
 | REP-02 | ملفات الجذر الإلزامية | غائبة: CONTRIBUTING، SECURITY، LICENSE، `.editorconfig`، `.gitattributes`، CODEOWNERS، قالب PR | موجودة بمحتوى فعلي (LICENSE بعد DEC-14) | REP-01، DEC-14 | P1 | الجذر و`.github/` | فحص وجود وعدم خلو | كل ملف غير فارغ ومطابق لوصف §10.2 |
 | REP-03 | هيكل المجلدات العليا لـ §10.2 | غائب | كل مجلد له مالك مهمة أو إعلان NI | REP-01 | P1 | `server/ web/ mobile/ contracts/ deploy/ tools/dev tools/codegen db/seeds docs/{adr,runbooks}` | قائمة المجلدات مقابل §10.2 | لا مجلد بلا مالك مهمة ولا `.gitkeep` وحيد |
-| REP-04 | إصلاح المراجع المتضررة من النقل | مراجع لمسارات `db/migrations` و`docs/traceability` و`schemas-contract` في 15 ملفاً | لا مرجع مكسور | REP-01 | P1 | `ci.yml`، `tools/ci/*`، `tools/db/migrate.ts`، `apps/worker/src/config.ts`، `.gitignore`، `opencode.json` وغيرها | `grep` للمسارات القديمة + `npm run check` من legacy | صفر مرجع مكسور |
+| REP-04 | إصلاح المراجع المتضررة من النقل | مراجع لمسارات `db/migrations` و`docs/traceability.json` و`schemas-contract` في 15 ملفاً | لا مرجع مكسور | REP-01 | P1 | `ci.yml`، `tools/ci/*`، `tools/db/migrate.ts`، `apps/worker/src/config.ts`، `.gitignore`، `opencode.json` وغيرها | `grep` للمسارات القديمة + `npm run check` من legacy | صفر مرجع مكسور |
 
 ### 7.2 الجدول الرئيسي للمهام — Rust والبيئة (M3)
 
@@ -566,7 +566,7 @@ graph TD
 | RST-09 | `ums-test-kit` وnextest وصندوق `tests/` | Vitest-TS فقط | Testcontainers وnextest ومجلدات الاختبار الخمسة | RST-02، ENV-01 | P1 | `server/crates/platform/test-kit`، `server/tests/**`، `.config/nextest.toml` | `cargo nextest run` | تشغيل ناجح؛ كل مجلد فيه اختبار أو إعلان غير منفَّذ |
 | RST-10 | `xtask new-module` | `tools/generators/module/generate.ts` (K-14) | مولّد يحفظ ثوابت K-14 ويفرض 16 وحدة | RST-03 | P2 | `server/xtask/src/` | تشغيل على اسم صالح وآخر سابع عشر | السابع عشر مرفوض بإشارة إلى §10.7 |
 | RST-11 | آلية DR-A6/A7 | غائبة | بحسب DEC-12: منع PgPool الخام و`tokio::spawn` داخل معاملة | RST-02، DEC-12 | P1 | بحسب DEC-12 | مخالفتان مزروعتان + السليم | المخالفتان تفشلان |
-| SPK-01 | SP-01: سلوك `[users]` في PgBouncer | غير مجرَّب | نتيجة مسجَّلة وبديل عند الفشل | ENV-01 | P1 | `docs/architecture/spikes/SP-01.md` (جديد) | تشغيل PgBouncer ≥1.23 مع `pool_size` لكل مستخدم | النتيجة مسجَّلة بالإصدار الدقيق |
+| SPK-01 | SP-01: سلوك `[users]` في PgBouncer | غير مجرَّب | نتيجة مسجَّلة وبديل عند الفشل | ENV-01 | P1 | `docs/where_we_are/others/engineering_records/spikes/SP-01.md` (جديد) | تشغيل PgBouncer ≥1.23 مع `pool_size` لكل مستخدم | النتيجة مسجَّلة بالإصدار الدقيق |
 | ENV-01 | `justfile` وCompose وbootstrap | غائبة | `just check test gen dev-up` تعمل | RST-01، DEC-17 | P1 | `justfile`، `deploy/compose/compose.dev.yaml`، `tools/dev/bootstrap.sh` | `just dev-up` على نسخة نظيفة | بيئة تعمل بأمر واحد |
 | ENV-02 | تثبيت الإصدارات وإزالة Termux | Termux في 13 ملفاً؛ لا pin | إصدارات مثبّتة بحسب DEC-07؛ صفر Termux في الوثائق الحية | DEC-06، DEC-07 | P2 | `opencode.json`، ملفات `.opencode` (10)، README، `agent-environment.md` | `grep -ri termux` | صفر نتيجة في الوثائق الحية |
 
@@ -578,11 +578,11 @@ graph TD
 | DB-02 | تخطيط `db/migrations/{_platform,<schema>}` | سلسلة مسطحة | 17 مجلداً (`_platform` + 16) وقواعد التسمية و`db/README.md` | RST-08 | P0 | `db/migrations/**`، `db/README.md` | `xtask migrate` يقبل التسمية ويرفض غيرها | تسمية مخالفة تُرفض |
 | DB-03 | إعادة تعبئة الأساس في التخطيط الجديد | SQL في الجذر | الأدوار وaudit وmessaging وkernel وtenancy في أماكنها | DB-01، DB-02، DEC-05 | P0 | `db/migrations/_platform/*`، `kernel/*`، `tenancy/*` | تطبيق على قاعدة فارغة | يُطبَّق بلا خطأ؛ لا جدول أعمال (NI-03) |
 | DB-04 | تصحيحات SQL المقرَّرة | `search_path` بـ `public, pg_temp`؛ `USING (true)`؛ audit بلا FORCE | بحسب DEC-13 وDB-01 | DB-03، DEC-13 | P0 | `db/migrations/**` | `check-sql` + DB-06 | كل تصحيح له قرار مسجَّل واختبار |
-| DB-05 | فرق التكافؤ مع لقطة الأساس | لا فرق | تقرير بلا اختلاف غير مفسَّر | DB-03، DB-04، BAS-04 | P0 | `docs/architecture/db-parity-report.md` (جديد) | مقارنة كتالوج السلسلة الجديدة باللقطة | صفر اختلاف غير مفسَّر |
+| DB-05 | فرق التكافؤ مع لقطة الأساس | لا فرق | تقرير بلا اختلاف غير مفسَّر | DB-03، DB-04، BAS-04 | P0 | `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md` (جديد) | مقارنة كتالوج السلسلة الجديدة باللقطة | صفر اختلاف غير مفسَّر |
 | DB-06 | اختبارات الثوابت | تكامل TS (11 جدولاً RLS) | RLS وappend-only وREVOKE وsearch_path بأدوار حقيقية على جدولين | DB-03، RST-09 | P0 | `server/tests/security/*` | تشغيل + حالة سلبية مزروعة لكل ثابت | الإيجابية تنجح والسلبية تفشل |
 | DB-07 | اختبار توافق الترحيل مع لقطة سابقة | غير موجود | مرحلة 6 تعمل | DB-05، RST-09 | P1 | `server/tests/**`، `ci.yml` | ترحيل فرع على لقطة الأساس | ينجح؛ ترحيل كاسر مزروع يفشل |
 | DB-08 | فصل بذرة AA/BB | داخل `0003_tenants.sql` | `db/seeds/dev/` بمستأجرَين؛ `seeds/load` معلَن غير منفَّذ | DB-03 | P2 | `db/seeds/dev/*` | `grep` للبذور في `db/migrations` | لا بذرة بيانات في السلسلة |
-| CON-01 | SP-08: مولّدات عملاء OpenAPI 3.1 | غير مجرَّب | نتيجة مسجَّلة وأداة مختارة أو بديل | RST-01، DEC-17 | P1 | `docs/architecture/spikes/SP-08.md` (جديد) | توليد عميل TS وDart من عقد تجريبي | النتيجة مسجَّلة بالإصدارات |
+| CON-01 | SP-08: مولّدات عملاء OpenAPI 3.1 | غير مجرَّب | نتيجة مسجَّلة وأداة مختارة أو بديل | RST-01، DEC-17 | P1 | `docs/where_we_are/others/engineering_records/spikes/SP-08.md` (جديد) | توليد عميل TS وDart من عقد تجريبي | النتيجة مسجَّلة بالإصدارات |
 | CON-02 | `contracts/events` و`errors` وهيكل `sync`/`realtime` | 3 عقود مشتقة من Zod؛ أخطاء `{code,message,correlation_id}` | JSON Schema مصدراً؛ Envelope بحسب DEC-09 | RST-01، DEC-09، DB-03 | P0 | `contracts/**` | التحقق من الأمثلة بمخططاتها | كل مثال يطابق مخططه؛ لا عقد في مكانين |
 | CON-03 | vectors (money، time، bigint، public-id) ومشغّل Rust | لا vectors | vectors ومشغّل بتطابق تام؛ البقية معلَنة غير منفَّذة | RST-09، DEC-08 | P1 | `contracts/test-vectors/**` | vector خاطئ عمداً | الصحيح ينجح والخاطئ يفشل |
 | CON-04 | `xtask gen` وفحص اللقطات | لا توليد | توليد OpenAPI وأنواع Rust وفحص مقارنة | CON-01، CON-02 | P1 | `server/xtask/src/gen.rs`، `tools/codegen/*`، `contracts/openapi/*` | تعديل لقطة يدوياً | التعديل اليدوي يُسقط الفحص |
@@ -600,24 +600,24 @@ graph TD
 | CI-01 | إعادة كتابة `ci.yml` (المراحل 1–8) | وظيفة `verify` واحدة | مراحل 1–8 بترشيح مسارات؛ legacy وظيفة منفصلة | RST-05..09، DB-07، WEB-03، MOB-02، CON-04 | P0 | `.github/workflows/ci.yml` | تشغيل CI مرصود | كل مرحلة خضراء بمعرّف تشغيل |
 | CI-02 | `nightly.yml` | غائب | المجموعة الكاملة وvectors وsupply chain | CI-01 | P1 | `.github/workflows/nightly.yml` | تشغيل يدوي مرصود | تشغيل ناجح بمعرّف |
 | CI-03 | ملفات release ومobile-release وload-tests | غائبة | تفشل بسرعة بـ "NOT IMPLEMENTED (NI-15)" | CI-01 | P2 | `.github/workflows/{release,mobile-release,load-tests}.yml` | تشغيل يدوي | فشل برسالة صحيحة؛ مسجَّلة "غير منفَّذ" |
-| DOC-01 | SAD وADR | لا `docs/architecture/SAD_v3.2.md` ولا `adr/` | SAD منسوخ؛ `adr/README.md` و`TEMPLATE.md` | REP-03 | P1 | `docs/architecture/SAD_v3.2.md`، `docs/adr/*` | مقارنة SHA-256 بالأصل | مطابقة حرفية للأصل |
-| DOC-02 | فهرس runbooks | لا `docs/runbooks/` | فهرس بالأدلة السبعة وحالتها "غير مكتوب" | REP-03 | P2 | `docs/runbooks/README.md` | فحص وجود | سبعة أدلة مسمّاة بلا ملفات حشو |
+| DOC-01 | SAD وADR | لا `docs/what_to_build/SAD/SAD_v3.2.md` ولا `adr/` | SAD منسوخ؛ `adr/README.md` و`TEMPLATE.md` | REP-03 | P1 | `docs/what_to_build/SAD/SAD_v3.2.md`، `docs/where_we_are/others/decisions/adr/*` | مقارنة SHA-256 بالأصل | مطابقة حرفية للأصل |
+| DOC-02 | فهرس runbooks | لا `docs/how_to_build/policies/runbook-index.md/` | فهرس بالأدلة السبعة وحالتها "غير مكتوب" | REP-03 | P2 | `docs/how_to_build/policies/runbook-index.md` | فحص وجود | سبعة أدلة مسمّاة بلا ملفات حشو |
 | DOC-03 | `xtask check-doc` | غير موجود؛ SAD لا يجتاز فحصه (SD-02) | يعمل وينجح بعد DEC-15 | RST-01، DEC-15 | P1 | `server/xtask/src/check_doc.rs` | تشغيل + حالة سلبية | مخالفة مزروعة تفشل؛ الوثائق تنجح |
 | DOC-04 | تحديث README وAGENTS و`.opencode` | v2.1 وحالة قديمة | v3.2 وحالة Phase 0 الحقيقية | BAS-03، M2..M6 | P1 | `README.md`، `AGENTS.md`، `.opencode/**` | `grep` + `check:agent-config` (أو مقابله الجديد) | لا ادعاء بلا دليل |
-| DOC-05 | جدول §0.8 وأرشفة v2.1 | الجدول فارغ؛ v2.1 في `docs/SAD Document` | جدول بحالة ودليل لكل صف؛ v2.1 مؤرشفة بوسم السلطة | M3..M6، DEC-03 | P1 | `docs/architecture/sad-0.8-status.md`، `docs/SAD Document/**` | كل صف يشير لمسار ودليل | صف بلا دليل = غير مقبول |
+| DOC-05 | جدول §0.8 وأرشفة v2.1 | الجدول فارغ؛ v2.1 في `docs/SAD Document` | جدول بحالة ودليل لكل صف؛ v2.1 مؤرشفة بوسم السلطة | M3..M6، DEC-03 | P1 | `docs/what_to_build/SAD/sad-0.8-status.md`، `docs/SAD Document/**` | كل صف يشير لمسار ودليل | صف بلا دليل = غير مقبول |
 | ENF-01 | مجموعة البراهين السلبية الموحَّدة | لا | مرحلة CI تتحقق أن كل fixture مخالف يفشل | RST-05..07، WEB-02، MOB-02 | P0 | fixtures + `ci.yml` | تشغيل CI | فشل غير متوقع للـfixture = فشل المرحلة |
 | ENF-02 | عزل legacy | legacy قد يتسرب | لا اعتماد من الأشجار الجديدة على `legacy/` | REP-01 | P1 | `xtask`/فحص CI | `grep` لمسارات legacy + حالة سلبية | مرجع مزروع يفشل |
 | VER-01 | تحقق من نسخة جديدة | غير موجود | المراحل 1–8 على استنساخ جديد | CI-01..03، DOC-01..05، ENF-01..02 | P0 | CI | تشغيل مرصود | أخضر بمعرّف تشغيل |
 | VER-02 | مراجعة غياب NI | لا | صفر من NI-01..NI-15 | VER-01 | P0 | المستودع | فحوص آلية وقائمة | صفر مخالفة |
-| VER-03 | تقرير الأدلة | لا | كل EC بأمر وناتج ومرجع تشغيل | VER-01، VER-02 | P0 | `docs/architecture/g0-exit-report.md` | مراجعة | 26/26 EC بدليل أو بإعلان "غير متحقَّق" بسبب |
-| GAT-01 | مراجعة G0-EXIT | لا | مراجعة موقَّعة | VER-03 | P0 | `docs/architecture/g0-exit-report.md` | توقيع المالك | توقيع مؤرَّخ |
-| GAT-02 | إعلان نقطة التوقف | لا | إعلان وفق §11 | GAT-01 | P0 | `docs/architecture/g0-exit-report.md` | مراجعة | الإعلان مكتوب |
+| VER-03 | تقرير الأدلة | لا | كل EC بأمر وناتج ومرجع تشغيل | VER-01، VER-02 | P0 | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | مراجعة | 26/26 EC بدليل أو بإعلان "غير متحقَّق" بسبب |
+| GAT-01 | مراجعة G0-EXIT | لا | مراجعة موقَّعة | VER-03 | P0 | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | توقيع المالك | توقيع مؤرَّخ |
+| GAT-02 | إعلان نقطة التوقف | لا | إعلان وفق §11 | GAT-01 | P0 | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | مراجعة | الإعلان مكتوب |
 
 ---
 
 ## 8. Acceptance Criteria and Verification Matrix
 
-**قاعدة الدليل.** لكل EC سجل دليل في `docs/architecture/g0-exit-report.md` (VER-03) يتضمن: الأمر حرفياً، ناتجه، التاريخ، commit، ومعرّف تشغيل CI عند الاقتضاء. المعيار الذي يتعذر تشغيله في بيئة متاحة يُسجَّل **"غير متحقَّق"** مع السبب، ولا يُسجَّل "ناجح" (C-06، R-03).
+**قاعدة الدليل.** لكل EC سجل دليل في `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` (VER-03) يتضمن: الأمر حرفياً، ناتجه، التاريخ، commit، ومعرّف تشغيل CI عند الاقتضاء. المعيار الذي يتعذر تشغيله في بيئة متاحة يُسجَّل **"غير متحقَّق"** مع السبب، ولا يُسجَّل "ناجح" (C-06، R-03).
 
 **الحالة الراهنة لكل المعايير: غير متحقَّق (لم يبدأ التنفيذ).** لا يُعدّ ما ورد في §2.1 دليل اكتمال لأي EC؛ هو وصف للحالة الابتدائية فقط.
 
@@ -638,7 +638,7 @@ graph TD
 | EC-11 | check-sql بقواعده | RST-07 | تشغيل البوابة + fixtures (§8.2) | cargo | غير متحقَّق |
 | EC-12 | migrate يرفض الحالات | RST-08 | ثلاث حالات رفض + حالة سلبية لـ `lock_timeout` على PostgreSQL | cargo وdocker | غير متحقَّق |
 | EC-13 | آلية DR-A6/A7 | RST-11 | مخالفتان مزروعتان + السليم | cargo | غير متحقَّق |
-| EC-14 | نتيجة SP-01 | SPK-01 | `docs/architecture/spikes/SP-01.md` بإصدار PgBouncer الدقيق والنتيجة | docker | غير متحقَّق |
+| EC-14 | نتيجة SP-01 | SPK-01 | `docs/where_we_are/others/engineering_records/spikes/SP-01.md` بإصدار PgBouncer الدقيق والنتيجة | docker | غير متحقَّق |
 | EC-15 | بيئة قابلة للتكرار | ENV-01، ENV-02 | `just dev-up` على استنساخ جديد؛ فحص ملفات التثبيت | docker وjust | غير متحقَّق |
 | EC-16 | تكافؤ الترحيل | DB-01..05 | تقرير الفرق: صفر اختلاف غير مفسَّر | PostgreSQL | غير متحقَّق |
 | EC-17 | ثوابت DB | DB-04، DB-06، DB-07 | مجموعة `server/tests/security` + حالة سلبية لكل ثابت | cargo وdocker | غير متحقَّق |

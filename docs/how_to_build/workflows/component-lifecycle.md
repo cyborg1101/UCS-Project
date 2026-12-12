@@ -27,14 +27,14 @@ Do not create empty folders for every theoretical component in the plan.
 - `properties.md` status: `active`, `blocked`, or `awaiting-acceptance`.
 - "Blocked" and "on hold" are **metadata**, not a third folder. There is no `blocked/` lane.
 - `execution_log.md` gains a dated entry per working round.
-- Unresolved issues are referenced in `Issues.md` and indexed in `in_building/Issues_tree.md`.
+- Unresolved issues are referenced in `Issues.md` and indexed in `where_we_are/remediation/Issues_tree.md`.
 
 ## Transition to what_is_built
 
-1. Run `how_to_build/checklists/component-acceptance.md` to completion.
+1. Run `how_to_build/policies/component-acceptance.md` to completion.
 2. Set `properties.md` lane to `what_is_built`, status `accepted`.
 3. **Move the whole folder** (`git mv`). Do not copy.
-4. Remove the component's resolved blockers from `in_building/Issues_tree.md`.
+4. Remove the component's resolved blockers from `where_we_are/remediation/Issues_tree.md`.
 5. Close the corresponding Master Tracker rows **in the tracker**, with the same evidence.
 
 ## After acceptance

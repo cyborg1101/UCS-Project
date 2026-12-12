@@ -1,16 +1,15 @@
 # `how_to_build/` — reusable method
 
-Everything here is **reusable across components**: procedure, templates, rules, guidance and
-checklists. Nothing here defines product scope and nothing here records status. If a document is only
-true of one component, it belongs in `../where_we_are/`, not here.
+Everything here is **reusable across components**: procedure, templates, rules and policy. Nothing here
+defines product scope and nothing here records status. If a document is only true of one component, it
+belongs in `../where_we_are/`, not here.
 
 | Folder | Holds | Use it when |
 |---|---|---|
 | `workflows/` | Repeatable multi-step sequences | You are starting, reviewing, accepting, handing off or closing work |
 | `templates/` | Blank, copyable record structures | You are creating a record (component, issue, audit, plan, ADR) |
 | `standards/` | Enforceable project conventions | You need the one rule, not advice |
-| `guidelines/` | Recommended practice and explanation | You need to understand how or why |
-| `checklists/` | Human-operated acceptance/review gates | You are signing something off |
+| `policies/` | Recommended practice, explanation, and human-operated gates | You need the reasoning, or you are signing something off |
 
 ## Contents
 
@@ -33,23 +32,28 @@ true of one component, it belongs in `../where_we_are/`, not here.
 | `component-execution-log.md` | `<component>/execution_log.md` |
 | `component-issues.md` | `<component>/Issues.md` |
 | `component-edit-log.md` | `<component>/edit_log.md` |
-| `issues-tree.md` | `where_we_are/in_building/Issues_tree.md` |
-| `audit-report.md` | `where_we_are/audits/<scope>-audit-YYYY-MM-DD.md` |
-| `work-item.md` | A dated task report in `where_we_are/engineering_records/` |
+| `issues-tree.md` | `where_we_are/remediation/Issues_tree.md` |
+| `audit-report.md` | `where_we_are/others/audits/<scope>-audit-YYYY-MM-DD.md` |
+| `work-item.md` | A dated task report; place it in the owning component's `reports/` |
 | `adr-template.md` | An ADR file (SAD §26.2 structure) |
 | `plan.md` | A mini plan under `what_to_build/Mini_plans/<phase>/plan.md` |
 | `migration-report.md` | A documented documentation/data migration |
 
-### `guidelines/`
+### `policies/`
 
-| File | Explains |
+Recommended practice, explanation, and the human-operated acceptance/review gates:
+
+| File | Explains / gates |
 |---|---|
 | `adr-process.md` | ADR index, numbering rules, consumed numbers, and the **open filename discrepancy** |
 | `brd-authoring.md` | How a BRD is structured, and how this project's BRD was built |
+| `documentation-handling.md` | Canonical-home rule, duplicate policy, historical-record labelling |
 | `runbook-index.md` | The seven SAD-named operating guides and their true status (**0 of 7 written**) |
 | `agent-environment.md` | How the repository-local OpenCode environment is configured and operated |
 | `agent-evaluation.md` | The manual, repeatable agent-quality evaluation suite |
-| `documentation-handling.md` | Canonical-home rule, duplicate policy, historical-record labelling |
+| `component-acceptance.md` | Gate: accepting a component into `what_is_built/` |
+| `issue-closure.md` | Gate: closing a Master Tracker row |
+| `documentation-review.md` | Gate: reviewing a documentation change |
 
 ### `standards/`
 
@@ -59,19 +63,18 @@ true of one component, it belongs in `../where_we_are/`, not here.
 | `identifier-conventions.md` | Which prefix belongs to which plan, and that IDs are never renumbered |
 | `naming-conventions.md` | File naming for records, audits, ADRs, phase specs |
 
-### `checklists/`
+## Why `policies/`
 
-| File | Operated by |
-|---|---|
-| `component-acceptance.md` | Whoever accepts a component into `what_is_built/` |
-| `issue-closure.md` | Whoever closes a Master Tracker row |
-| `documentation-review.md` | Whoever reviews a documentation change |
+The former `guidelines/` and `checklists/` folders were merged into `policies/`. Both answered the same
+question — *what is the agreed practice, and what must hold before we sign?* — and keeping them apart
+made a reader check two indexes to find one rule. The documents themselves moved unchanged; only their
+folder changed.
 
 ## What is deliberately **not** here
 
 - **No documentation-validation automation, CI check, script or link-checker.** This was an explicit
-  constraint of the reorganization: `checklists/` are operated by a human, and the one documentation
-  gate that does exist (`cargo xtask check-doc`) belongs to the SAD, not to this tree.
+  constraint of the reorganization: the gates in `policies/` are operated by a human, and the one
+  documentation gate that does exist (`cargo xtask check-doc`) belongs to the SAD, not to this tree.
 - **No invented process gates.** These workflows describe practice that already exists in `AGENTS.md`,
   `.opencode/context/handoff-protocol.md` and the remediation plan's execution protocol. Where a
   workflow adds nothing to those sources it links to them instead of restating them.

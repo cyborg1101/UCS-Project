@@ -2,13 +2,13 @@
 
 | Date | Change | Rationale | Behaviour affected | Verification | Commit / PR |
 |---|---|---|---|---|---|
-| 2026-12-10 | Record created; `docs/architecture/phase0-execution-log.md` moved here unchanged as `execution_log.md` | The accepted plan needs a work record in `where_we_are/`, separate from the plan itself | None — documentation only, content byte-identical | `git diff -M --stat` shows a 100% rename; `wc -l` = 1189 before and after | this commit |
+| 2026-12-10 | Record created; `docs/where_we_are/in_building/phase-0-remediation/execution_log.md` moved here unchanged as `execution_log.md` | The accepted plan needs a work record in `where_we_are/`, separate from the plan itself | None — documentation only, content byte-identical | `git diff -M --stat` shows a 100% rename; `wc -l` = 1189 before and after | this commit |
 | 2026-12-10 | Added `properties.md`, `Issues.md`, `plan-reference.md` | Instantiate the four-file component record | None, documentation only | Files reviewed against `how_to_build/templates/component-*` | this commit |
 
 ## Notes
 
 The execution log's **content was not edited**. Its internal references to old paths (e.g.
-`docs/architecture/Migration_Remediation_Plan_Phase0.md`) are historical: they record where things were
+`docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`) are historical: they record where things were
 when each round was executed. They were deliberately left intact per the migration rule that a
 historical record is not rewritten. The current path of each referenced file is in
-`../engineering_records/reorganizations/docs-restructuring-2026-12-10.md`.
+`../../others/engineering_records/reorganizations/docs-restructuring-2026-12-10.md`.

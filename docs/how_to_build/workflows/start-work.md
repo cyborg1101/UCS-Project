@@ -20,7 +20,7 @@ Never start a write task on top of unexplained uncommitted work.
 | Build/change product behaviour | BRD → SAD → MVP plan (§2 decisions, §3 scope) |
 | Work a Phase 0 kernel task | `what_to_build/Mini_plans/phase-0-kernel/plan.md` |
 | Work a migration/gate task | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7 |
-| Pick up an open issue | `where_we_are/in_building/Issues_tree.md` → its owning record |
+| Pick up an open issue | `where_we_are/remediation/Issues_tree.md` → its owning record |
 
 ## 3. Claim the lane
 

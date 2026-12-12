@@ -60,5 +60,5 @@ Produce a migration report from `templates/migration-report.md` under
 
 ## 8. Verify
 
-Run `checklists/documentation-review.md`. This is a manual review; there is no doc-validation CI gate,
+Run `policies/documentation-review.md`. This is a manual review; there is no doc-validation CI gate,
 and none is to be added.

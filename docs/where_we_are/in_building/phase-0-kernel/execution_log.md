@@ -7,7 +7,7 @@ entry corrects one that was wrong, and says so.
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
-| 2026-12-10 | Record created; K-01..K-15 status transcribed, no component accepted | `../engineering_records/phase-0/` + root README | per-component acceptance is the next owner decision |
+| 2026-12-10 | Record created; K-01..K-15 status transcribed, no component accepted | `../../others/engineering_records/phase-0/` + root README | per-component acceptance is the next owner decision |
 | 2026-11-18 | Last recorded full local check: 379 tests / 31 files | `npm run check` (dated snapshot) | re-run before relying on it |
 
 ---

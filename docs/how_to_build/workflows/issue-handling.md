@@ -13,7 +13,7 @@ component's records and references the tracker; it does not replace it.
 2. **Add the row to the Master Tracker** with: severity, state `OPEN`, actual cause (or "not
    established"), affected files, and the verification that would close it.
 3. **Record it in the component's `Issues.md`** with impact, evidence and a link to the tracker row.
-4. **Index it in `where_we_are/in_building/Issues_tree.md`** if it is unresolved — blockers first.
+4. **Index it in `where_we_are/remediation/Issues_tree.md`** if it is unresolved — blockers first.
 5. **If an audit found it**, the audit keeps its original findings; the tracker row is separate. Do not
    rewrite the audit into the tracker.
 
@@ -29,7 +29,7 @@ component's records and references the tracker; it does not replace it.
 
 ## Closing
 
-Run `checklists/issue-closure.md`. If any box fails, the row stays `OPEN`.
+Run `policies/issue-closure.md`. If any box fails, the row stays `OPEN`.
 
 ## Deferring
 

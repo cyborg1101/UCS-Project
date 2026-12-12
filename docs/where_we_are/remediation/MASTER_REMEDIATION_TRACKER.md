@@ -9,7 +9,7 @@
 > **المصدر الأساسي:** تقرير مراجعة مشروع UCS بتاريخ 2026-11-18 (48
 > بنداً).\
 > **المصدر المقارن:**
-> `docs/engineering/phase0-hardening-and-repository-hygiene-report.md`.
+> `docs/where_we_are/others/engineering_records/phase-0/phase0-hardening-and-repository-hygiene-report.md`.
 
 ------------------------------------------------------------------------
 
@@ -34,16 +34,16 @@ snapshot المشروع المرفق وتقرير Hardening. لا تعني أن 
   ----------------------------------------------------------------------------------------------------------
   المسار                                                                 الاستخدام
   ---------------------------------------------------------------------- -----------------------------------
-  `docs/remediation/MASTER_REMEDIATION_TRACKER.md`                       الحالة الرئيسية لكل بند
+  `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`                       الحالة الرئيسية لكل بند
 
-  `docs/remediation/audits/review-2026-11-18.md`                         تقرير المراجعة الأصلي التفصيلي
+  `docs/where_we_are/others/audits/review-2026-11-18.md`                         تقرير المراجعة الأصلي التفصيلي
 
-  `docs/engineering/phase0-hardening-and-repository-hygiene-report.md`   سجل أعمال Hardening ونتائج التحقق
+  `docs/where_we_are/others/engineering_records/phase-0/phase0-hardening-and-repository-hygiene-report.md`   سجل أعمال Hardening ونتائج التحقق
                                                                          المبلغ عنها
 
-  `docs/engineering/rls-threat-model.md`                                 حدود RLS ونموذج التهديد
+  `docs/where_we_are/others/engineering_records/security/rls-threat-model.md`                                 حدود RLS ونموذج التهديد
 
-  `docs/engineering/adr-0001-timer-recurrence-semantics.md`              قرار Timer Recurrence المقترح
+  `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`              قرار Timer Recurrence المقترح
 
   `docs/traceability.json`                                               تتبع متطلبات Phase 0
 
@@ -52,7 +52,7 @@ snapshot المشروع المرفق وتقرير Hardening. لا تعني أن 
   ----------------------------------------------------------------------------------------------------------
 
 إذا لم يكن تقرير المراجعة الأصلي موجوداً في
-`docs/remediation/audits/review-2026-11-18.md`، انسخه إلى هذا المسار دون تغيير
+`docs/where_we_are/others/audits/review-2026-11-18.md`، انسخه إلى هذا المسار دون تغيير
 محتواه.
 
 ------------------------------------------------------------------------
@@ -744,7 +744,7 @@ GitHub CI run لم تتم مشاهدته في بيئة إعداد التقرير
 -   **المنجز:** تقرير Hardening يوثق إزالة `Ai/UCS-Project-main/`
     و`session-ses_e149.md` و`env-fix.md` و`apps/.gitkeep` بعد التحقق من
     عدم فقد محتوى فريد؛ وتحديث README وcontext maps.
--   **المتبقي:** التأكد من وجود تقرير المراجعة الأصلي في `docs/remediation/audits/`؛
+-   **المتبقي:** التأكد من وجود تقرير المراجعة الأصلي في `docs/where_we_are/others/audits/`؛
     معالجة مرجع `docs/kernel-guide.md` المفقود (إنشاء أو إزالة المرجع)؛
     مراجعة Known Issues وREADME؛ تسجيل commit.
 -   **القبول:** لا نسخ مكررة/ملفات جلسات غير مقصودة؛ التوثيق يطابق الكود
@@ -819,7 +819,7 @@ GitHub CI run لم تتم مشاهدته في بيئة إعداد التقرير
 ### Wave 0 --- Baseline
 
 1.  تثبيت branch/commit والـ working tree.
-2.  وضع تقرير المراجعة الأصلي في `docs/remediation/audits/review-2026-11-18.md`.
+2.  وضع تقرير المراجعة الأصلي في `docs/where_we_are/others/audits/review-2026-11-18.md`.
 3.  مراجعة هذا Tracker وتأكيد الحالات.
 4.  تشغيل كل gates والاختبارات وتسجيل baseline.
 5.  إعادة إنتاج نتائج Hardening المهمة قبل أي تعديل.

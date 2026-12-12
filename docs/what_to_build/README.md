@@ -10,9 +10,27 @@ Nothing here records whether work is done; that belongs in `../where_we_are/`.
 | `SAD/SAD_v3.2.md` | System Architecture Document v3.2 | **Draft for Approval** (binding target) |
 | `SAD/historical/SAD_v2-1.md` | SAD v2.1 | **Superseded / historical** |
 | `SAD/resources/` | Function-layer classification and all-functions-by-module analysis | Supporting analysis |
-| `General_plans/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
+| `General_plans/rising_up/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
 | `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Draft for review |
 | `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
+
+## Layout
+
+```text
+what_to_build/
+├── BRD/                    # business requirements + source resources
+├── SAD/                    # target architecture (+ historical/ + resources/)
+├── General_plans/
+│   └── rising_up/          # the accepted MVP general plan lives here, and only here
+└── Mini_plans/             # one folder per phase of the general plan
+    ├── phase-0-kernel/plan.md
+    └── phase-0-remediation/plan.md
+```
+
+`General_plans/` holds nothing except `rising_up/`. The plan files that used to sit directly under
+`General_plans/` were moved into `rising_up/` without content change; the old names are gone from this
+tree and are recorded in
+`../where_we_are/others/engineering_records/reorganizations/docs-restructuring-2026-12-12.md`.
 
 ## The rule that governs this whole directory
 
@@ -33,7 +51,7 @@ Consequences, applied without exception in this reorganization:
 
 | Level | ID scheme used | Documents |
 |---|---|---|
-| General plan | `MVP` (scope, decisions, sequence) | `General_plans/MVP_Implementation_Plan.md` |
+| General plan | `MVP` (scope, decisions, sequence) | `General_plans/rising_up/MVP_Implementation_Plan.md` |
 | Mini plans | `P0-KERNEL`, `P0-REMED` (phases of the general plan) | `Mini_plans/*/plan.md` |
 
 Task/component identifiers are **inherited, never renumbered**: `K-01..K-15` belong to the kernel
@@ -45,7 +63,7 @@ remediation plan.
 uses `CI-01..CI-06` for *review issues* (e.g. "CI-01 — RLS gate does not cover every table"), which
 are different units from the remediation-plan *tasks* `CI-01..CI-03` (pipelines). Both numbering
 schemes are pre-existing and load-bearing, so neither was changed; the distinction is stated in
-`../where_we_are/in_building/Issues_tree.md` and is an owner decision.
+`../where_we_are/remediation/Issues_tree.md` and is an owner decision.
 
 ## What belongs here, and what does not
 
@@ -62,5 +80,6 @@ its execution record in `where_we_are/`.
 
 - Ownership map and document classes: `../README.md`
 - Current status, evidence and open issues: `../where_we_are/README.md`
-- Method and templates for producing these documents: `../how_to_build/README.md`
+- Method and templates for producing these documents: `../how_to_build/README.md` (workflows,
+  templates, standards, policies)
 - Machine-readable traceability (kept at its consumer path): `../traceability.json`

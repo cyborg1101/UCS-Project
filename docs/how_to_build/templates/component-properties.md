@@ -7,7 +7,7 @@
 |---|---|
 | Component ID | `<K-xx \| DB-xx \| CON-xx \| CI-xx \| DOC-xx \| ENF-xx \| …>` |
 | Name | <short name> |
-| Parent General plan | `what_to_build/General_plans/MVP_Implementation_Plan.md` §<n> |
+| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` §<n> |
 | Parent Mini plan | `what_to_build/Mini_plans/<phase>/plan.md` §<n> |
 | Status lane | `what_is_built` \| `in_building` |
 | Status | `accepted` \| `active` \| `blocked` \| `awaiting-acceptance` |
