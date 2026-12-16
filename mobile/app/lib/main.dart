@@ -7,6 +7,7 @@ import 'package:ums_core/ums_core.dart';
 /// What the start page renders. Kept as data so the widget layer stays trivial and the
 /// analyser has real types to check.
 final class StartPageModel {
+  /// Creates the start page model.
   const StartPageModel({
     required this.title,
     required this.subtitle,

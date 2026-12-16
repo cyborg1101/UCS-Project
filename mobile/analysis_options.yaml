@@ -12,6 +12,7 @@ analyzer:
     always_declare_return_types: error
   exclude:
     - '**/*.g.dart'
+    - 'fixtures/**'
 
 linter:
   rules:
