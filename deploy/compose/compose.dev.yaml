@@ -1,0 +1,50 @@
+# Local development stack (SAD v3.2 §10.2; ENV-01).
+#
+# Pinned by digest so a clean clone on a clean machine pulls exactly the images
+# that were verified. Both digests are for the multi-arch manifest lists.
+#
+#   postgres 17          sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+#   pgbouncer 1.23.1-p3  sha256:377dec3c0e4a66a1077ec043e16a26ed5702a6d954011a7983a1457c2e070b1d
+#
+# Dev-only credentials and trust auth; never reuse these outside local machines.
+name: ucs-dev
+
+services:
+  postgres:
+    image: mirror.gcr.io/library/postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  pgbouncer:
+    image: mirror.gcr.io/edoburu/pgbouncer:v1.23.1-p3@sha256:377dec3c0e4a66a1077ec043e16a26ed5702a6d954011a7983a1457c2e070b1d
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: postgres
+      AUTH_TYPE: trust
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "100"
+      DEFAULT_POOL_SIZE: "5"
+      LISTEN_PORT: "5432"
+    ports:
+      - "127.0.0.1:6432:5432"
+
+volumes:
+  postgres-data:

@@ -165,22 +165,10 @@ new-module name stamp:
 # Docker is NOT present in every environment; the recipe fails fast and says so rather
 # than pretending, and ENV-01 stays recorded as unverified where it is.
 #
-# Bring up the local dev stack (needs Docker Compose).
+# Bring up the local dev stack (needs Docker Compose). Pinned images and the
+# readiness check live in deploy/compose/compose.dev.yaml + tools/dev/bootstrap.sh.
 dev-up:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    compose="{{root}}/deploy/compose/compose.dev.yaml"
-    if ! command -v docker >/dev/null 2>&1; then
-        echo "dev-up: docker is not installed in this environment." >&2
-        echo "dev-up: ENV-01's 'just dev-up on a clean clone' is therefore NOT verified here." >&2
-        echo "dev-up: the Rust gates, web workspace and mobile rules do not need it." >&2
-        exit 69
-    fi
-    if [ ! -f "$$compose" ]; then
-        echo "dev-up: $$compose is missing (ENV-01, M3 — not this milestone)." >&2
-        exit 69
-    fi
-    docker compose -f "$$compose" up -d
+    bash {{root}}/tools/dev/bootstrap.sh {{root}}/deploy/compose/compose.dev.yaml
 
 # ---------------------------------------------------------------------------
 # db
