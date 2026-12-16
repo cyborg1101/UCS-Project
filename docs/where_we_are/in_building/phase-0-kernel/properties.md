@@ -40,6 +40,11 @@ The plan's exit deliverable is the sample-module demo (plan §1). It is **not** 
 | AC-2 | K-11 client generation (TS/Dart + drift) | **Not met** — K11-T03/T04/T05 absent; `check:traceability` reports K-11 partial |
 | AC-3 | K-13 files-lite | **Deferred** to Phase 2 by the accepted plan — a scope statement, not a defect |
 
+Reconciliation note (2026-12-16): the Phase 0 exit gate is governed by the remediation plan
+EC matrix; see `../../others/engineering_records/phase-0/g0-exit-report.md`. Plan §3.2
+replaces legacy K-11 with CON-02/CON-04; SP-08's Dart generator leg remains recorded as not
+verified while `mobile/` analysis itself now runs with pinned Flutter in Nightly.
+
 ## Canonical plan link
 
 - Plan: `what_to_build/Mini_plans/phase-0-kernel/plan.md` §4 (K-01..K-15), 5 (deferrals)

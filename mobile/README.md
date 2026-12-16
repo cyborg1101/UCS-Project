@@ -2,8 +2,10 @@
 
 Flutter application and the Dart pub workspace.
 
-**Owner task:** MOB-01..MOB-03 (M6). **Status:** structure implemented; **Dart/Flutter
-verification is NOT done** — the SDK is absent from this environment.
+**Owner task:** MOB-01..MOB-03 (M6). **Status:** structure implemented and analysed by
+pinned Flutter 3.50.3 / Dart 3.14.3 in Nightly `49907982584`: `flutter pub get` and
+`flutter analyze` returned `No issues found!` (`analyzed=true`). DR-M1..M3 fixtures pass 4/4.
+This is analysis of the Phase 0 structure only; no feature, request, or build artifact is claimed.
 
 ## What exists
 
@@ -17,20 +19,19 @@ verification is NOT done** — the SDK is absent from this environment.
 | `android/` | README only — no business code, no Gradle build. |
 | `fixtures/` | One violating fixture per DR-M rule, plus a clean control. |
 
-## What is NOT verified — stated plainly
+## Verification
 
-`dart pub get` and `flutter analyze` were **not run**, because `dart` and `flutter` are
-absent. **No claim is made that the Dart code analyses cleanly.** EC-22 requires
-"`mobile/` analyses", so EC-22 is **not met** on that half; only the DR-M half is met.
-
-To close it, on a machine with the SDK:
+Run on a machine with the pinned SDK (Nightly does this automatically):
 
 ```bash
 cd mobile
-dart pub get
-flutter analyze          # must exit 0
+flutter pub get
+flutter analyze          # No issues found! (verified in Nightly 49907982584)
 node ../tools/dev/check-mobile.mjs
 ```
+
+The local development environment used for Phase 0 initially lacked the SDK; the
+pinned Flutter action in Nightly now performs the analysis and fails the job on any issue.
 
 ## DR-M1..M3 (SAD §10.5)
 

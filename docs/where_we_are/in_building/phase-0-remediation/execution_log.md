@@ -1187,3 +1187,42 @@ CI، كي لا يُقرأ الأخضر كإصلاح للمستند.
 
 **لم يُنفَّذ في هذا الدور:** لا `commit` ولا `push`، ولا تعديل SAD، ولا سطر واحد في
 الـallowlist لإخفاء إنذار كاذب، ولا إضعاف قاعدة فحص.
+
+## 21. إقفال M3/M7/M8 — SP-01، ENV-01، nightly أخضر، DOC-05، Flutter analyze (2026-12-16)
+
+**الحالة:** كل ECs لها دليل تشغيل مرصود حتى `059a02b3`؛ `G0-EXIT` جاهز في
+`docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` وينتظر فقط
+توقيعات المالك (القرارات المعلّقة وGAT-01). لم يُفتح G0-EXIT رسمياً ولم يبدأ أي عمل Phase 1.
+
+### 21.1 ما أُنجز ودُفع إلى `main`
+
+| Commit | التغيير |
+|---|---|
+| `42895c51` | DOC-05 (`sad-0.8-status.md` + `check-trace` exit 46)؛ DEC-13 سياسة SQL وقيم عمل `PENDING-CONFIRM`؛ RST-11 `check-runtime` (DR-A6/A7) + fixtures + prove؛ تحديث justfile وprove_gates. CI `49902077074` أخضر. |
+| `50e5fe4b` | إصلاح nightly: بناء لقطة legacy باسم `ucs` ثم `ALTER DATABASE ucs RENAME TO ucs_baseline_a` (ترحيلات legacy تثبّت اسم `ucs`). CI `49903950133` وNightly `49903950554` أخضران. |
+| `07897b01` | إضافة وظيفة SP-01 إلى nightly: `db/tests/sp-01-pgbouncer-users.sh` (PgBouncer 1.23.1 عبر `mirror.gcr.io`). فشل SP-01 في `49904870514` بسبب Docker Hub HTTP 429 فقط. |
+| `cd9bd4a8` | تحويل صورة PgBouncer إلى `mirror.gcr.io/edoburu/pgbouncer:v1.23.1-p3`؛ Nightly `49905563520` أخضر (SP-01: 4037ms/4034ms). |
+| `5c2ec61c` | ENV-01: `deploy/compose/compose.dev.yaml` (Digest-pinned postgres 17 + pgbouncer 1.23.1) + `tools/dev/bootstrap.sh` + `just dev-up`؛ Nightly `49906123819` أخضر (job ENV-01 `153806290781`). |
+| `82b64bf8` | تحديث تقارير CI-02/ENF-02/deploy/tools + `SP-01.md`؛ تشغيل Flutter 3.50.3 مثبّت في nightly. فشل mobile في `49907356399` لأخطاء lint حقيقية، وفشل SP-01 بسبب عتبة توقيت 3234ms. |
+| `e572427c` | SP-01 يقيس عدد backends الفعلي من `pg_stat_activity` (3 عملاء→2، 2→1)؛ Nightly `49907689274` SP-01 أخضر. |
+| `059a02b3` | إصلاح `flutter analyze`: إضافة `flutter_lints`، استثناء `fixtures/**` من التحليل، توثيق constructor. CI `49907983032` وNightly `49907982584` أخضران؛ `flutter analyze: PASS` و`analyzed=true` (job `153813414255`). |
+
+### 21.2 نتائج nightlies المؤكدة
+
+| Run | Commit | النتيجة |
+|---|---|---|
+| `49903950554` | `50e5fe4b` | SUCCESS (كل المراحل بما فيها Database وLegacy وstage 7) |
+| `49905563520` | `cd9bd4a8` | SUCCESS (SP-01) |
+| `49906123819` | `5c2ec61c` | SUCCESS (ENV-01 dev-up) |
+| `49907689274` | `e572427c` | FAIL فقط في mobile lint (SP-01 أخضر بالطريقة الجديدة) |
+| `49907982584` | `059a02b3` | SUCCESS (كل الوظائف: Rust, Web, Mobile+flutter analyze, Database, Supply-chain, Legacy, SP-01, ENV-01) |
+
+### 21.3 إغلاق البنود
+
+- **SP-01/EC-14:** `SP-01.md` يسجّل النتيجة: PgBouncer 1.23.1 يفرض `pool_size` لكل مستخدم في `[users]`؛ لا حاجة لـ alias في `[databases]`.
+- **ENV-01/EC-15:** `just dev-up` نجح على استنساخ نظيف؛ الصور مثبّتة بالـdigest.
+- **EC-22:** `flutter analyze` يعمل فعلياً على SDK مثبّت (Flutter 3.50.3 / Dart 3.14.3) بدون أي ملاحظات.
+- **EC-23/EC-25:** CI وNightly أخضران بمعرّفات تشغيل؛ DOC-05 والـ§0.8 وفهرسا ADR/runbooks مستوفاة.
+- **EC-11/EC-13:** البوابتان تعملان بقيم العمل (`PENDING-CONFIRM`) وتوقيعا DEC-13 وDEC-12 مطلوبان من المالك.
+- **EC-26/G0-EXIT:** تقرير `g0-exit-report.md` معدّ؛ ينتظر توقيع GAT-01 وتوقيعات DEC-01/02/04/17 (وغيرها من صفوف `PENDING-CONFIRM`).
+

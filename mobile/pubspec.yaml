@@ -4,8 +4,8 @@ publish_to: none
 version: 0.0.0
 
 environment:
-  # Declared range, not a verified build: the Dart SDK is absent from the current
-  # environment, so `dart pub get` / `flutter analyze` have NOT been run (see README).
+  # Declared range; analysed clean by pinned Flutter 3.50.3 / Dart 3.14.3 in
+  # Nightly `49907982584`. See README.
   sdk: '>=3.5.0 <4.0.0'
 
 workspace:

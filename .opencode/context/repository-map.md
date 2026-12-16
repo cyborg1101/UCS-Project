@@ -23,9 +23,18 @@ This map describes the current repository snapshot, not a permanent architecture
 | `legacy/ts-kernel/tools/db/` | Migration and test-database tooling. |
 | `legacy/ts-kernel/tools/contracts/` | Contract conversion and compatibility helpers. |
 | `legacy/ts-kernel/tools/eslint-rules/` | Local lint rules, including the money-number guard. |
+| `server/` | Rust workspace: 49 crates (`xtask`, 14 platform crates, 16×2 module crates, `ums-server`, tests) with enforcement gates. |
+| `db/` | Re-established PostgreSQL migration chain (`_platform/`, `tenancy/`), seeds, and stage/SP-01 test scripts. |
+| `contracts/` | JSON Schema event contracts, OpenAPI snapshot, and vectors. |
+| `web/` | pnpm workspace: `apps/admin`, `apps/proctor`, shared `@ums/http`. |
+| `mobile/` | Dart pub workspace analysed with pinned Flutter in Nightly. |
+| `deploy/compose/` | `compose.dev.yaml` — digest-pinned Postgres 17 + PgBouncer 1.23.1 dev stack (ENV-01). |
+| `tools/dev/` | Bootstrap, mobile rule checker, gate negative-proof fixtures (`bootstrap.sh`, `check-mobile.mjs`, `prove_gates.py`, `make_gate_fixtures.py`). |
 | `docs/README.md` | Documentation navigation guide: directory ownership, source-by-question, document classes and naming rules. |
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
 | `docs/where_we_are/others/engineering_records/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
+| `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | G0-EXIT evidence matrix (VER-03), prepared 2026-12-16; owner signatures pending. |
+| `docs/what_to_build/SAD/sad-0.8-status.md` | SAD §0.8 status matrix with path/evidence per row (DOC-05). |
 | `docs/where_we_are/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
 | `docs/what_to_build/BRD/` | Business requirements, the BRD writing guide and supporting source material. |
 | `docs/where_we_are/others/engineering_records/` | Binding SAD v3.2 (`SAD_v3.2.md`), decisions log, baselines and Phase 0 execution log. |
@@ -51,11 +60,12 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - `vitest.workspace.ts` defines named `unit` and `integration` projects. `vitest.config.ts` supplies shared settings and aliases.
 - `.dependency-cruiser.cjs` still permits `legacy/ts-kernel/libs/modules/*/src/index.ts` in its module import exception. This is weaker than the intended public-facade-only rule.
 - The only business module currently present is `sample`; planned academic and other product modules must not be treated as implemented.
-- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service (11 jobs). **Observed:** `CI` run `48109686742` at `94e43e7` — all 11 jobs successful. `nightly.yml`, `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered but have **zero runs**.
+- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. **Observed 2026-12-16:** CI run `49907983032` at `059a02b3` green; Nightly run `49907982584` at `059a02b3` green (Rust, Web, Mobile + `flutter analyze`, Database + stage-6 parity, Supply-chain, Legacy, SP-01, ENV-01). `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered placeholders whose jobs fail with `NOT IMPLEMENTED (NI-15)` (CI-03 runs `49884455963`, `49884512360`, `49884519718`).
 - `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.
 - `docs/kernel-guide.md` is not present.
 - **K-12 kernel timers are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Recurrence semantics are `due_at + interval` (replay-all) and are pinned by tests; the coalesce decision is an open owner decision recorded in `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`.
-- K-11 client generation remains partial: event schemas and `check:contracts` exist; OpenAPI/TypeScript/Dart client generation does **not**. K-13 files-lite is deferred to Phase 2.
+- K-11/CON-01 status: event contracts, OpenAPI snapshot and TypeScript client generation exist (SP-08 TypeScript PASS); Dart generator leg remains recorded as not verified. K-13 files-lite is deferred to Phase 2.
+- TOOLS-DEV: `tools/dev/bootstrap.sh` + `deploy/compose/compose.dev.yaml` implement `just dev-up` (ENV-01, verified Nightly `49907982584`); `db/tests/sp-01-pgbouncer-users.sh` measures PgBouncer 1.23.1 per-user pool_size (SP-01, verified same run). `docs/where_we_are/others/engineering_records/spikes/SP-01.md` records the result; `g0-exit-report.md` holds the EC-01..EC-26 verification matrix with owner signatures pending.
 - **Idempotency is verified end to end over HTTP** (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). There is still **no production write route**, so no product endpoint is claimed idempotent; the suite drives a test-only Nest module.
 - Nest DI in this repo is **explicit-token only**: `tsx`/esbuild does not emit `design:paramtypes`, so an implicit `constructor(private x: Type)` yields `undefined`. Guards: `legacy/ts-kernel/apps/worker/src/worker.module.spec.ts`, `legacy/ts-kernel/apps/api/src/dependency-injection.spec.ts`.
 - Repository hygiene pass removed a committed chat transcript, a stale duplicate snapshot (`Ai/`), a prompt dump and `legacy/ts-kernel/apps/.gitkeep`. Do not reintroduce transcripts or duplicate trees.

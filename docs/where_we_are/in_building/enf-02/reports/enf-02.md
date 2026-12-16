@@ -3,7 +3,7 @@
 **Task:** ENF-02 — enforce that nothing in the new trees depends on `legacy/`, per
 `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4.
 **Authority:** SAD v3.2 §10.2 (repository layout), R-10 (dual maintenance), DEC-04 (legacy quarantine).
-**Date:** 2026-12-08. **Status: implemented, wired into CI/nightly, and observed green (2026-12-16)** — `just legacy-check` runs in CI runs `49903950133` and `49906124242`, and in nightly; the historical "not wired" text in §5 is superseded by this line.
+**Date:** 2026-12-08. **Status: implemented, wired into CI/nightly, and observed green (2026-12-16)** — `just legacy-check` runs in CI runs `49903950133` and `49906124242`, and in nightly `49907982584`; the historical "not wired" text in §5 is superseded by this line.
 
 ---
 

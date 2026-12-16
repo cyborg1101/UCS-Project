@@ -56,7 +56,7 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 | EC-25 — §0.8 table filled with a path and evidence per row, ADR index, runbook index | **Met** | `docs/what_to_build/SAD/sad-0.8-status.md` delivered; ADR/runbook indexes in `how_to_build/policies/` |
 | EC-26 — clean-clone verification and the `G0-EXIT` report | **Report prepared; owner signature pending** | `g0-exit-report.md` prepared with evidence; GAT-01 not yet signed |
 | EC-11 (`search_path` clause) | **Met with working value** | `check-sql` green with DEC-13 working value (`{schema}, public, pg_temp` + one exception); DEC-13 remains `PENDING-CONFIRM` pending owner signature |
-| EC-22 (mobile half) | **Met** (pending final Nightly run) | `flutter analyze` runs with pinned Flutter 3.50.3 in Nightly; see `g0-exit-report.md` |
+| EC-22 (mobile half) | **Met** | `flutter analyze` ran with pinned Flutter 3.50.3 and returned `No issues found!` (`analyzed=true`) in Nightly `49907982584` job `153813414255`; DR-M1..M3 4/4 fixtures green |
 
 ## Acceptance criteria
 
