@@ -177,8 +177,13 @@ impl Gate for CheckSql {
 pub enum SqlPolicy {
     /// DEC-13 has no owner decision yet: refuse rather than pick a policy.
     Undecided,
-    /// Require this exact `search_path` literal (lower-case, normalised spacing).
-    RequireSearchPath(String),
+    /// Require this exact `search_path` value (lower-case, normalised spacing).
+    /// `{schema}` is replaced by the schema of the function being checked, unless
+    /// the qualified function name has a recorded exception.
+    RequireSearchPath {
+        required: String,
+        exceptions: std::collections::BTreeMap<String, String>,
+    },
 }
 
 impl SqlPolicy {
@@ -217,9 +222,35 @@ impl SqlPolicy {
                             "search_path_mode=REQUIRE needs security_definer.search_path",
                         )
                     })?;
-                Ok(Self::RequireSearchPath(normalise(
-                    &required.to_ascii_lowercase(),
-                )))
+                let mut exceptions = std::collections::BTreeMap::new();
+                if let Some(list) = value
+                    .get("security_definer")
+                    .and_then(|v| v.get("search_path_exceptions"))
+                    .and_then(toml::Value::as_array)
+                {
+                    for item in list {
+                        let raw = item.as_str().ok_or_else(|| {
+                            Violation::new(
+                                "SQL-POLICY",
+                                "search_path_exceptions entries must be strings",
+                            )
+                        })?;
+                        let (name, value) = raw.split_once('=').ok_or_else(|| {
+                            Violation::new(
+                                "SQL-POLICY",
+                                "search_path_exceptions entry must be 'schema.function = value'",
+                            )
+                        })?;
+                        exceptions.insert(
+                            name.trim().to_ascii_lowercase(),
+                            normalise(&value.trim().to_ascii_lowercase()),
+                        );
+                    }
+                }
+                Ok(Self::RequireSearchPath {
+                    required: normalise(&required.to_ascii_lowercase()),
+                    exceptions,
+                })
             }
             other => Err(Violation::new(
                 "SQL-POLICY",
@@ -230,15 +261,16 @@ impl SqlPolicy {
 
     fn evaluate_security_definer(&self, rel: &str, lower: &str) -> Vec<Violation> {
         let mut out = Vec::new();
-        let mut rest = lower;
-        while let Some(pos) = rest.find("security definer") {
-            let after = &rest[pos + "security definer".len()..];
+        let mut cursor = 0usize;
+        while let Some(found) = lower[cursor..].find("security definer") {
+            let pos = cursor + found;
+            let after = &lower[pos + "security definer".len()..];
             // Statement end heuristic: the next `;` or `$$` body start.
             let end = after.find(';').unwrap_or(after.len());
             let statement = &after[..end];
 
             // EXECUTE must be revoked from PUBLIC somewhere after the function.
-            let tail = &rest[pos..];
+            let tail = &lower[pos..];
             if !tail.contains("revoke") || !tail.contains("from public") {
                 out.push(Violation::new(
                     "SQL-SECDEF-PUBLIC",
@@ -255,25 +287,86 @@ impl SqlPolicy {
                         "{rel}: SECURITY DEFINER search_path cannot be checked: DEC-13 is open (SAD §12.2 vs SD-01)"
                     ),
                 )),
-                Self::RequireSearchPath(required) => {
-                    let has_set = statement.contains("set search_path");
-                    if !has_set {
+                Self::RequireSearchPath {
+                    required,
+                    exceptions,
+                } => {
+                    if let Some(actual) = pinned_search_path(statement) {
+                        let (schema, name) = function_parts(&lower[..pos]);
+                        let qualified = format!(
+                            "{}.{}",
+                            schema.clone().unwrap_or_default(),
+                            name.unwrap_or_default()
+                        );
+                        let expected = if let Some(exception) = exceptions.get(&qualified) {
+                            exception.clone()
+                        } else {
+                            match schema {
+                                Some(schema) => required.replace("{schema}", &schema),
+                                None => required.clone(),
+                            }
+                        };
+                        if actual != expected {
+                            out.push(Violation::new(
+                                "SQL-SECDEF-SEARCHPATH",
+                                format!(
+                                    "{rel}: search_path '{actual}' does not equal the policy '{expected}'"
+                                ),
+                            ));
+                        }
+                    } else {
                         out.push(Violation::new(
                             "SQL-SECDEF-SEARCHPATH",
                             format!("{rel}: SECURITY DEFINER without SET search_path (§12.2)"),
-                        ));
-                    } else if !statement.contains(required.as_str()) {
-                        out.push(Violation::new(
-                            "SQL-SECDEF-SEARCHPATH",
-                            format!("{rel}: search_path does not equal the policy '{required}'"),
                         ));
                     }
                 }
             }
 
-            rest = &rest[pos + "security definer".len()..];
+            cursor = pos + "security definer".len();
         }
         out
+    }
+}
+
+/// Extract the `search_path` value pinned in a function header.
+fn pinned_search_path(statement: &str) -> Option<String> {
+    let idx = statement.find("search_path")?;
+    let after = &statement[idx + "search_path".len()..];
+    let (_, value) = after.split_once('=')?;
+    let end = [" as ", ";", "\n", " language "]
+        .iter()
+        .filter_map(|terminator| value.find(*terminator))
+        .min()
+        .unwrap_or(value.len());
+    let value = value[..end].trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(normalise(&value.to_ascii_lowercase()))
+    }
+}
+
+/// Extract `(schema, name)` from the nearest `FUNCTION` declaration before pos.
+fn function_parts(prefix: &str) -> (Option<String>, Option<String>) {
+    let Some(idx) = prefix.rfind("function ") else {
+        return (None, None);
+    };
+    let head = prefix[idx + "function ".len()..].trim_start();
+    let raw: String = head
+        .chars()
+        .take_while(|c| !c.is_whitespace() && *c != '(')
+        .collect();
+    let raw = raw.trim_matches('"');
+    if let Some((schema, name)) = raw.split_once('.') {
+        (
+            Some(schema.trim_matches('"').to_string()),
+            Some(name.trim_matches('"').to_string()),
+        )
+    } else if raw.is_empty() {
+        (None, None)
+    } else {
+        (None, Some(raw.to_string()))
     }
 }
 
@@ -404,7 +497,10 @@ mod tests {
 
     #[test]
     fn require_policy_accepts_and_rejects() {
-        let policy = SqlPolicy::RequireSearchPath("pg_catalog, exam".into());
+        let policy = SqlPolicy::RequireSearchPath {
+            required: "pg_catalog, exam".into(),
+            exceptions: Default::default(),
+        };
         let good = "create function f() returns int security definer set search_path = pg_catalog, exam as $$ select 1 $$; revoke all on function f() from public;";
         assert!(policy.evaluate_security_definer("x.sql", good).is_empty());
         let bad = "create function f() returns int security definer as $$ select 1 $$; revoke all on function f() from public;";
@@ -416,11 +512,38 @@ mod tests {
 
     #[test]
     fn missing_public_revoke_is_a_violation() {
-        let policy = SqlPolicy::RequireSearchPath("pg_catalog, exam".into());
+        let policy = SqlPolicy::RequireSearchPath {
+            required: "pg_catalog, exam".into(),
+            exceptions: Default::default(),
+        };
         let sql = "create function f() returns int security definer set search_path = pg_catalog, exam as $$ select 1 $$;";
         assert_eq!(
             policy.evaluate_security_definer("x.sql", sql)[0].rule,
             "SQL-SECDEF-PUBLIC"
         );
+    }
+
+    #[test]
+    fn require_policy_substitutes_schema_and_honours_exceptions() {
+        let mut exceptions = std::collections::BTreeMap::new();
+        exceptions.insert(
+            "messaging.legacy_age".to_string(),
+            "public, pg_temp".to_string(),
+        );
+        let policy = SqlPolicy::RequireSearchPath {
+            required: "{schema}, public, pg_temp".into(),
+            exceptions,
+        };
+        let good = "create or replace function audit.f() returns int language sql security definer set search_path = audit, public, pg_temp as $$ select 1 $$; revoke all on function audit.f() from public;";
+        assert!(policy.evaluate_security_definer("x.sql", good).is_empty());
+        let wrong_schema = "create or replace function kernel.f() returns int language sql security definer set search_path = audit, public, pg_temp as $$ select 1 $$; revoke all on function kernel.f() from public;";
+        assert_eq!(
+            policy.evaluate_security_definer("x.sql", wrong_schema)[0].rule,
+            "SQL-SECDEF-SEARCHPATH"
+        );
+        let exception = "create or replace function messaging.legacy_age() returns interval language sql security definer set search_path = public, pg_temp as $$ select 1 $$; revoke all on function messaging.legacy_age() from public;";
+        assert!(policy
+            .evaluate_security_definer("x.sql", exception)
+            .is_empty());
     }
 }

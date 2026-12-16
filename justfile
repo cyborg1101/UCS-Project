@@ -59,6 +59,15 @@ rust-check:
     # every exception it applies, so a green run here is "no unrecorded finding",
     # not "the SAD is consistent". See docs/where_we_are/others/decisions/phase0-decisions-log.md DEC-15.
     cd {{server}} && cargo xtask check-doc --root {{root}}
+    # RST-11 / DEC-12 working value (PENDING-CONFIRM): DR-A6 (no raw PgPool in
+    # module crates) and DR-A7 (no tokio::spawn inside a transaction-scoped fn).
+    cd {{server}} && cargo xtask check-runtime --root {{root}}
+    # Moved here from `check-blocked`: DEC-13 working value (PENDING-CONFIRM) is
+    # recorded in server/xtask/sql-policy.toml as `{schema}, public, pg_temp`.
+    cd {{server}} && cargo xtask check-sql --root {{root}}
+    # Moved here from `check-blocked`: DOC-05 delivered
+    # docs/what_to_build/SAD/sad-0.8-status.md and the gate checks all eight rows.
+    cd {{server}} && cargo xtask check-trace --root {{root}}
 
 # The web workspace: lint, typecheck, build, tests, and the DR-W negative proof.
 web-check:
@@ -70,55 +79,25 @@ mobile-check:
     @echo "== mobile (MOB-02..03) =="
     node {{root}}/tools/dev/check-mobile.mjs
 
-# ENF-02 integration note (deliberately NOT part of `check`, NOT wired into a CI
-# job yet). Adding a stage to CI changes what the pipeline runs, and ENF-02's
-# integration is a separate decision from implementing the gate; `just check` must
-# keep exactly the green set it has today (WEB-03). Wiring it is one
-# `just legacy-check` step in the `rust-gates` job (or its own job), which is the
-# change review should approve. The dependency is recorded in
-# docs/where_we_are/in_building/enf-02/reports/enf-02.md.
+# ENF-02 is wired into CI as `just legacy-check` in the `rust-gates` job (ci.yml)
+# and the nightly `rust` job. `just check` keeps its existing green set (WEB-03).
 
 # ENF-02: legacy isolation — no dependency edge into `legacy/` (exit 52).
 legacy-check:
     @echo "== legacy isolation (ENF-02) =="
     cd {{server}} && cargo xtask check-legacy --root {{root}}
 
-# check-sql   43  DEC-13 open (SECURITY DEFINER search_path). SAD §12.2 vs SD-01.
-# check-trace 46  DOC-05 not delivered (docs/what_to_build/SAD/sad-0.8-status.md absent).
-#
-# `check-doc` is no longer listed: DEC-15 was approved (2026-12-09, recorded
-# allowlist option) and the gate now passes, so it moved to `rust-check`.
-#
-# When a decision closes a gate it should start passing: move it from here to
-# `rust-check` in the same change.
-#
-# A shebang recipe, not a line list: `set -e` would abort the recipe the moment a gate
-# exits non-zero, so the exit code could never be inspected. The whole body runs under
-# `set +e` and turns the expected code into a pass, anything else into a failure.
+# Phase 0 closed both decision-blocked gates: DEC-13 has a recorded working
+# value in server/xtask/sql-policy.toml, and DOC-05 delivered
+# docs/what_to_build/SAD/sad-0.8-status.md. `check-sql` and `check-trace` now run
+# positively in `rust-check`. This recipe remains as an explicit statement that
+# nothing is pinned red rather than silently leaving an empty pin list.
 
-# Pin the exact exit codes of the gates that are red by decision (not waived).
+# Verify no gate is being kept red by a stale pin.
 check-blocked:
-    #!/usr/bin/env bash
-    set -uo pipefail
-    echo "== gates red by decision (pinned, not waived) =="
-    failed=0
-    pin() {
-        local gate="$1" want="$2" why="$3" code=0
-        ( set +e; cd "{{server}}" && cargo xtask "$gate" --root "{{root}}" >/dev/null 2>&1 ); code=$?
-        if [ "$code" -eq "$want" ]; then
-            printf '  %-12s exit=%s (expected: %s)\n' "$gate" "$code" "$why"
-        else
-            printf '  %-12s exit=%s (EXPECTED %s — investigate)\n' "$gate" "$code" "$want" >&2
-            failed=1
-        fi
-    }
-    pin check-sql 43 "DEC-13 open"
-    pin check-trace 46 "DOC-05 pending"
-    if [ "$failed" -ne 0 ]; then
-        echo "check-blocked: FAIL (a gate changed state; update this file deliberately)" >&2
-        exit 1
-    fi
-    echo "check-blocked: PASS (both still exactly as documented)"
+    @echo "== blocked gates (must be empty) =="
+    @echo "  none — check-sql (DEC-13 working value) and check-trace (DOC-05) run in rust-check"
+    @echo "check-blocked: PASS (no decision-blocked gates remain)"
 
 # ---------------------------------------------------------------------------
 # test

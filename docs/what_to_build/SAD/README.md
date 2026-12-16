@@ -13,6 +13,7 @@
 | Path | Document | Status |
 |---|---|---|
 | `SAD_v3.2.md` | Full target architecture: repository layout, contracts, migrations, security, CI/CD, ADR register (§26), issue register (§28) | Approved |
+| `sad-0.8-status.md` | DOC-05 actual-status matrix for the eight §0.8 components (status, path, evidence), validated by `cargo xtask check-trace` | Supporting status record |
 | `historical/SAD_v2-1.md` | SAD v2.1 (the earlier binding architecture) | **Superseded / historical only** |
 | `resources/UCS_305_Functions_Layer_Classification.md` | Function-to-layer classification used to test module boundaries | Supporting analysis |
 | `resources/UCS_All_Functions_By_Module.md` | Exhaustive function list by module, the module-ownership reference | Supporting analysis |

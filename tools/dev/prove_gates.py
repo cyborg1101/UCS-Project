@@ -47,6 +47,8 @@ CASES = [
     ("check-legacy", "legacy/npm-dep", "LEGACY-NPM-DEP", 52),
     ("check-legacy", "legacy/pnpm-workspace", "LEGACY-NPM-WORKSPACE", 52),
     ("check-legacy", "legacy/pubspec", "LEGACY-PUB-DEP", 52),
+    ("check-runtime", "runtime/dr-a6", "DR-A6", 53),
+    ("check-runtime", "runtime/dr-a7", "DR-A7", 53),
 ]
 
 # (gate, fixture) that must PASS
@@ -57,6 +59,7 @@ CLEAN = [
     ("migrate", "migrate/clean"),
     ("check-doc", "doc/clean"),
     ("check-legacy", "legacy/clean"),
+    ("check-runtime", "runtime/clean"),
 ]
 
 

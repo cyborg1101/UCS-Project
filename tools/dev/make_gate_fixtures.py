@@ -9,7 +9,7 @@ import json
 import pathlib
 import shutil
 
-ROOT = pathlib.Path("/home/user/webapp/tests/fixtures/gates")
+ROOT = pathlib.Path(__file__).resolve().parents[2] / "tests/fixtures/gates"
 
 
 def w(path: pathlib.Path, text: str) -> None:
@@ -112,7 +112,7 @@ def arch_fixtures() -> None:
 
 def pools_fixtures() -> None:
     base = ROOT / "pools"
-    limits = pathlib.Path("/home/user/webapp/server/xtask/limits-13.4.toml").read_text()
+    limits = (ROOT.parents[2] / "server/xtask/limits-13.4.toml").read_text()
 
     # POOLS-SUM-CLIENTS: the role files add up past the documented 101.
     d = base / "clients-drift"
@@ -433,6 +433,26 @@ def legacy_fixtures() -> None:
       "name: ums_core\npublish_to: none\nversion: 0.0.0\n")
 
 
+def runtime_fixtures() -> None:
+    """RST-11 (plan DEC-12 working value): DR-A6 and DR-A7 source rules."""
+    base = ROOT / "runtime"
+
+    # DR-A6: a module crate touches a raw PgPool instead of the tenant boundary.
+    d = base / "dr-a6"
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "use sqlx::PgPool;\n\npub fn uses(_pool: &PgPool) {}\n")
+
+    # DR-A7: tokio::spawn inside a transaction-scoped function.
+    d = base / "dr-a7"
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "pub async fn bad() {\n    let _tx = tenant_tx();\n    tokio::spawn(async {});\n}\n")
+
+    # clean control: ordinary module source with no engine usage or in-tx spawn.
+    d = base / "clean"
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "pub fn ok() -> u32 {\n    1\n}\n")
+
+
 def main() -> None:
     if ROOT.exists():
         shutil.rmtree(ROOT)
@@ -442,6 +462,7 @@ def main() -> None:
     migrate_fixtures()
     doc_fixtures()
     legacy_fixtures()
+    runtime_fixtures()
     count = sum(1 for p in ROOT.rglob("*") if p.is_file())
     print(f"wrote {count} fixture files under {ROOT}")
 

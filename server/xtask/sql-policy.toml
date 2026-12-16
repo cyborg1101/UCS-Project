@@ -1,15 +1,24 @@
 # SECURITY DEFINER search_path policy — gate input for `cargo xtask check-sql`.
 #
-# DEC-13 is OPEN (plan §9.2, SAD defect SD-01). SAD v3.2 §12.2 literally says
-#   SET search_path = pg_catalog, {schema}
-# while the legacy repository used
-#   SET search_path = {schema}, public, pg_temp
-# and the plan records that applying §12.2 literally can reopen temporary-table
-# shadowing. The plan forbids guessing a value, so this file records UNDECIDED and
-# `check-sql` refuses with SQL-SECDEF-POLICY-UNDECIDED instead of choosing.
+# DEC-13 working value (plan §0, recorded PENDING-CONFIRM in
+# docs/where_we_are/others/decisions/phase0-decisions-log.md):
 #
-# To activate a decision, the owner records it in docs/where_we_are/others/decisions/phase0-decisions-log.md
-# and changes search_path_mode to REQUIRE with the exact literal below.
+#   SET search_path = {schema}, public, pg_temp
+#
+# This is the spelling already applied by the 22 Phase 0 SECURITY DEFINER
+# functions in db/migrations/ (DB-04/DB-05). SAD v3.2 §12.2 literally says
+#   SET search_path = pg_catalog, {schema}
+# while the applied migrations keep the schema first and pg_temp last so a
+# temporary table cannot shadow a module table (SD-01). The owner signature on
+# DEC-13 turns this working value into the accepted policy; until then the gate
+# checks against the recorded value rather than leaving the rule unenforced.
+#
+# The one recorded exception is messaging.outbox_unpublished_age: it was ported
+# from legacy migration 0009 with `public, pg_temp` (it formats qualified names
+# itself) and is listed explicitly here instead of being silently accepted.
 [security_definer]
-search_path_mode = "UNDECIDED"
-# search_path = "pg_catalog, {schema}"
+search_path_mode = "REQUIRE"
+search_path = "{schema}, public, pg_temp"
+search_path_exceptions = [
+  "messaging.outbox_unpublished_age = public, pg_temp",
+]
