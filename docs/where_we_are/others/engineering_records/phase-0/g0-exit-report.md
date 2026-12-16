@@ -16,6 +16,9 @@ the DEC-17 working platform. Latest green runs at `059a02b3`:
 | CI (`ci.yml`) | `49907983032` | **SUCCESS** |
 | Nightly (`nightly.yml`) | `49907982584` | **SUCCESS** |
 
+Final documentation checkpoint `6da583a1`: CI `49909169476` and Nightly `49909429426` both
+**SUCCESS** (docs/mobile comment changes only; no executable code changed after `059a02b3`).
+
 Earlier green runs at `50e5fe4b` / `cd9bd4a8` / `5c2ec61c` are recorded in
 `docs/where_we_are/in_building/ci-02/reports/ci-02.md` and execution log §21.
 
