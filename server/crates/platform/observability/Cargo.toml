@@ -8,4 +8,4 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ums-config = { path = "../config"  }
+ums-config = { version = "0.0.0", path = "../config"  }

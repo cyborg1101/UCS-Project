@@ -9,14 +9,12 @@ name: Nightly
 #
 # Two honesty rules govern this file:
 #
-#  1. Stage 7 (supply chain) is genuinely non-compliant today. The gate exits 78
-#     ("documented baseline blocker") rather than 0, so this job FAILS. It is not
-#     given `continue-on-error`, and the expected-exit pattern from
-#     `just check-blocked` is NOT applied to it: pinning exit 7 as acceptable
-#     would report a violated §23.1 condition as a pass. See
-#     .github/scripts/supply-chain-report.sh for the measured baseline and the
-#     three remediation steps, and docs/where_we_are/in_building/ci-02/reports/ci-02.md for the decision
-#     trail. Consequence: no nightly run can be green until stage 7 is fixed.
+#  1. Stage 7 (supply chain) must be green. CI-02 cleared the documented
+#     blockers, so the gate expects zero findings and fails on any real
+#     vulnerability, license problem or wildcard. It is never given
+#     `continue-on-error`, and its exit code is never pinned as acceptable.
+#     See .github/scripts/supply-chain-report.sh and
+#     docs/where_we_are/in_building/ci-02/reports/ci-02.md.
 #  2. flutter analyze reports `analyzed=false` with an explicit SKIP when the SDK
 #     is missing. That is not a pass, and the job summary says so.
 
@@ -213,10 +211,10 @@ jobs:
         run: bash db/tests/stage6-compat.sh
 
   # ---------------------------------------------------------------------------
-  # §23.1 stage 7 — supply chain. Runs; fails while blocked.
+  # §23.1 stage 7 — supply chain. Fails on any real finding.
   # ---------------------------------------------------------------------------
   supply-chain:
-    name: "Stage 7: supply chain (blocked — see report)"
+    name: "Stage 7: supply chain"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -245,8 +243,8 @@ jobs:
         working-directory: web
         run: pnpm install --frozen-lockfile
 
-      # Exit 0 = compliant; 78 = documented blocker still present (FAILS this
-      # job by design); 79 = baseline drift. Never converted to success.
+      # Exit 0 = compliant; 79 = drift/failure (a new vulnerability, license
+      # problem or wildcard). Never converted to success.
       #
       # NOT piped to `tee`: a pipeline's status is the last command's, so
       # `script | tee` would report tee's success and hide a blocked stage 7.
@@ -369,9 +367,8 @@ jobs:
             echo "| Supply chain (7) | ${{ needs.supply-chain.result }} |"
             echo "| Legacy | ${{ needs.legacy.result }} |"
             echo ""
-            echo "Stage 7 is expected to be **blocked** until the documented"
-            echo "remediation lands; a red nightly is the truthful outcome, not a"
-            echo "regression. See docs/where_we_are/in_building/ci-02/reports/ci-02.md."
+            echo "Stage 7 must be green; any supply-chain finding fails the nightly."
+            echo "See docs/where_we_are/in_building/ci-02/reports/ci-02.md."
           } >> "${GITHUB_STEP_SUMMARY}"
 
           if [ -n "${bad}" ]; then

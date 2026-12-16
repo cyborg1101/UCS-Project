@@ -10,25 +10,25 @@ workspace = true
 
 [dependencies]
 # The composition root may depend on everything (SAD §10.3).
-ums-config = { path = "../../crates/platform/config"  }
-ums-problem = { path = "../../crates/platform/problem"  }
-ums-observability = { path = "../../crates/platform/observability"  }
-ums-db = { path = "../../crates/platform/db"  }
-ums-messaging = { path = "../../crates/platform/messaging"  }
-ums-realtime = { path = "../../crates/platform/realtime"  }
-ums-identity = { path = "../../crates/modules/identity"  }
-ums-tenancy = { path = "../../crates/modules/tenancy"  }
-ums-academic = { path = "../../crates/modules/academic"  }
-ums-cohorts = { path = "../../crates/modules/cohorts"  }
-ums-facilities = { path = "../../crates/modules/facilities"  }
-ums-attendance = { path = "../../crates/modules/attendance"  }
-ums-qbank = { path = "../../crates/modules/qbank"  }
-ums-exam = { path = "../../crates/modules/exam"  }
-ums-aigrading = { path = "../../crates/modules/aigrading"  }
-ums-integrity = { path = "../../crates/modules/integrity"  }
-ums-payment = { path = "../../crates/modules/payment"  }
-ums-conversations = { path = "../../crates/modules/conversations"  }
-ums-files = { path = "../../crates/modules/files"  }
-ums-notifications = { path = "../../crates/modules/notifications"  }
-ums-reporting = { path = "../../crates/modules/reporting"  }
-ums-kernel = { path = "../../crates/modules/kernel"  }
+ums-config = { version = "0.0.0", path = "../../crates/platform/config"  }
+ums-problem = { version = "0.0.0", path = "../../crates/platform/problem"  }
+ums-observability = { version = "0.0.0", path = "../../crates/platform/observability"  }
+ums-db = { version = "0.0.0", path = "../../crates/platform/db"  }
+ums-messaging = { version = "0.0.0", path = "../../crates/platform/messaging"  }
+ums-realtime = { version = "0.0.0", path = "../../crates/platform/realtime"  }
+ums-identity = { version = "0.0.0", path = "../../crates/modules/identity"  }
+ums-tenancy = { version = "0.0.0", path = "../../crates/modules/tenancy"  }
+ums-academic = { version = "0.0.0", path = "../../crates/modules/academic"  }
+ums-cohorts = { version = "0.0.0", path = "../../crates/modules/cohorts"  }
+ums-facilities = { version = "0.0.0", path = "../../crates/modules/facilities"  }
+ums-attendance = { version = "0.0.0", path = "../../crates/modules/attendance"  }
+ums-qbank = { version = "0.0.0", path = "../../crates/modules/qbank"  }
+ums-exam = { version = "0.0.0", path = "../../crates/modules/exam"  }
+ums-aigrading = { version = "0.0.0", path = "../../crates/modules/aigrading"  }
+ums-integrity = { version = "0.0.0", path = "../../crates/modules/integrity"  }
+ums-payment = { version = "0.0.0", path = "../../crates/modules/payment"  }
+ums-conversations = { version = "0.0.0", path = "../../crates/modules/conversations"  }
+ums-files = { version = "0.0.0", path = "../../crates/modules/files"  }
+ums-notifications = { version = "0.0.0", path = "../../crates/modules/notifications"  }
+ums-reporting = { version = "0.0.0", path = "../../crates/modules/reporting"  }
+ums-kernel = { version = "0.0.0", path = "../../crates/modules/kernel"  }

@@ -8,7 +8,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ums-problem = { path = "../problem"  }
-ums-observability = { path = "../observability"  }
-ums-messaging = { path = "../messaging"  }
-ums-authn = { path = "../authn"  }
+ums-problem = { version = "0.0.0", path = "../problem"  }
+ums-observability = { version = "0.0.0", path = "../observability"  }
+ums-messaging = { version = "0.0.0", path = "../messaging"  }
+ums-authn = { version = "0.0.0", path = "../authn"  }

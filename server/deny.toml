@@ -6,6 +6,12 @@ yanked = "deny"
 allow = ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0"]
 confidence-threshold = 0.9
 
+# Workspace crates are `publish = false` (proprietary, DEC-14). Their license
+# status is not a supply-chain risk because they are never distributed; only
+# registry dependencies are license-checked.
+[licenses.private]
+ignore = true
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

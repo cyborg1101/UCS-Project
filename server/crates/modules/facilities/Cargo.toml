@@ -8,9 +8,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ums-problem = { path = "../../platform/problem"  }
-ums-db = { path = "../../platform/db"  }
-ums-messaging = { path = "../../platform/messaging"  }
-ums-audit = { path = "../../platform/audit"  }
-ums-idempotency = { path = "../../platform/idempotency"  }
-ums-facilities-api = { path = "../facilities-api"  }
+ums-problem = { version = "0.0.0", path = "../../platform/problem"  }
+ums-db = { version = "0.0.0", path = "../../platform/db"  }
+ums-messaging = { version = "0.0.0", path = "../../platform/messaging"  }
+ums-audit = { version = "0.0.0", path = "../../platform/audit"  }
+ums-idempotency = { version = "0.0.0", path = "../../platform/idempotency"  }
+ums-facilities-api = { version = "0.0.0", path = "../facilities-api"  }

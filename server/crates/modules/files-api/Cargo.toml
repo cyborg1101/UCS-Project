@@ -8,6 +8,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ums-problem = { path = "../../platform/problem"  }
-ums-public-id = { path = "../../platform/public-id"  }
-ums-messaging = { path = "../../platform/messaging"  }
+ums-problem = { version = "0.0.0", path = "../../platform/problem"  }
+ums-public-id = { version = "0.0.0", path = "../../platform/public-id"  }
+ums-messaging = { version = "0.0.0", path = "../../platform/messaging"  }
