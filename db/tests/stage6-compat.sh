@@ -20,20 +20,21 @@ set -u
 
 SNAP="${SNAP_DB:-ucs_baseline_a}"
 WORK="${WORK_DB:-ucs_m4_compat}"
-PSQL="${PSQL:-sudo -u postgres psql}"
+PSQL="${PSQL:-psql -h ${PGHOST:-127.0.0.1} -p ${PGPORT:-5432} -U ${PGUSER:-postgres}}"
+read -r -a PSQL_ARR <<< "$PSQL"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 cd "$ROOT" || exit 2
 
 # 1. Clone the previous-release snapshot. A template copy needs no active
 #    connections on the source, which is why it is used instead of pg_dump.
-$PSQL -q -d postgres -c "DROP DATABASE IF EXISTS $WORK" >/dev/null || exit 2
-$PSQL -q -d postgres -c "CREATE DATABASE $WORK TEMPLATE $SNAP OWNER migrator" >/dev/null || exit 2
+"${PSQL_ARR[@]}" -q -d postgres -c "DROP DATABASE IF EXISTS $WORK" >/dev/null || exit 2
+"${PSQL_ARR[@]}" -q -d postgres -c "CREATE DATABASE $WORK TEMPLATE $SNAP OWNER migrator" >/dev/null || exit 2
 echo "stage6: cloned $SNAP -> $WORK"
 
 # 2. Confirm this really is the previous release, so a silently empty clone
 #    cannot produce a false pass.
-APPLIED=$($PSQL -X -q -d "$WORK" -tAc \
+APPLIED=$("${PSQL_ARR[@]}" -X -q -d "$WORK" -tAc \
   "SELECT count(*) FROM public.schema_migrations" 2>/dev/null || echo 0)
 echo "stage6: previous-release migrations already applied = $APPLIED"
 if [ "$APPLIED" -lt 5 ]; then

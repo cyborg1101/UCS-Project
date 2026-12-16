@@ -207,6 +207,24 @@ jobs:
           key: cargo-nightly-db-${{ hashFiles('server/Cargo.lock', 'server/rust-toolchain.toml') }}
           restore-keys: cargo-nightly-db-
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: legacy/ts-kernel/package-lock.json
+
+      # Stage 6 compares the branch chain against the previous release. That
+      # snapshot is the quarantined TS kernel's schema built from its own
+      # migrations, recreated here so a fresh CI container can reproduce it.
+      - name: Build previous-release snapshot database (legacy TS kernel)
+        working-directory: legacy/ts-kernel
+        env:
+          PGDATABASE: ucs_baseline_a
+        run: |
+          npm ci
+          npm run db:roles
+          npm run db:migrate
+
       # One script, shared with ci.yml, so the delicate ordering exists once.
       - name: Database chain
         run: bash .github/scripts/db-chain.sh
@@ -324,6 +342,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Bootstrap legacy database roles
+        run: npm run db:roles
+
+      - name: Apply legacy database migrations
+        run: npm run db:migrate
+
+      - name: Build integration-test template
+        run: npm run db:template
 
       - name: Full legacy check
         run: npm run check
