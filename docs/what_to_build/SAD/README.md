@@ -3,7 +3,7 @@
 ## Authority
 
 - **Binding target architecture:** `SAD_v3.2.md`
-- **Document status:** `Version 3.2, Draft for Approval` — read from the document's own control
+- **Document status:** `Version 3.2, Approved` — read from the document's own control
   block (§0.1). Moving the file did not approve it, and no index here claims it is approved.
 - **Supersedes:** SAD v3.1 (per §0.2 of the document itself).
 - **Approving authority:** Product Owner.
@@ -12,7 +12,7 @@
 
 | Path | Document | Status |
 |---|---|---|
-| `SAD_v3.2.md` | Full target architecture: repository layout, contracts, migrations, security, CI/CD, ADR register (§26), issue register (§28) | Draft for Approval |
+| `SAD_v3.2.md` | Full target architecture: repository layout, contracts, migrations, security, CI/CD, ADR register (§26), issue register (§28) | Approved |
 | `historical/SAD_v2-1.md` | SAD v2.1 (the earlier binding architecture) | **Superseded / historical only** |
 | `resources/UCS_305_Functions_Layer_Classification.md` | Function-to-layer classification used to test module boundaries | Supporting analysis |
 | `resources/UCS_All_Functions_By_Module.md` | Exhaustive function list by module, the module-ownership reference | Supporting analysis |

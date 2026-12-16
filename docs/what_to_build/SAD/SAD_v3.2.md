@@ -4,27 +4,30 @@ Integrated University Management System (UMS)
 
 Version 3.2, Draft for Approval
 
-Section 0: Document Control
 
-0.1 Document Data
+---
+
+# Section 0: Document Control
+
+## 0.1 Document Data
 
 | Item | Value |
-|---|---|
+| --- | --- |
 | Document type | System Architecture Document (SAD) |
 | Version | 3.2 |
-| Status | Draft for Approval |
+| Status | Approved |
 | Supersedes | Version 3.1 |
-| Approved file name | SAD_v3.2.md, stored in docs/architecture/ |
+| Approved file name | SAD_v3.2.md, stored in docs/what_to_build/SAD/ |
 | Naming rule | SAD_v{major}.{minor}.md; the version number in the file name must match the version number in the body (automated check in 30.6) |
 | Approving authority | Product Owner |
 | Geographic scope | Republic of the Sudan |
 | Language | English |
 | Audience | Backend, web, and mobile engineers, the operator (ST-10), the security reviewer, and the Product Owner |
 
-0.2 Version History
+## 0.2 Version History
 
 | Version | Previous name | Description |
-|---|---|---|
+| --- | --- | --- |
 | 1.1 | SAD v3 | First integrated architecture, on Java and Spring Modulith |
 | 2.0 | SAD.V2 | Move to NestJS and Rust under decision D-01. Its items V-01 to V-41: items V-01 to V-32 are merged, V-33 is corrupted, and the texts of V-34 to V-41 are missing (Appendix C) |
 | 2.2 | — | Document cleanup, unified status table, and sizing corrections (W-01 to W-32) |
@@ -34,17 +37,17 @@ Section 0: Document Control
 
 The document is self-contained. Everything stated in previous versions about NestJS, Node.js, or Kotlin as an application framework, or about internal gRPC, is cancelled by decision D-02.
 
-0.3 References and Their Official Status
+## 0.3 References and Their Official Status
 
 | Code | Reference | Official status | Effect |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | ANX | The signed architectural annex | Signed by the Product Owner on 28/9/2026 | Binding, and takes precedence |
 | D-02 | Technology decision: Rust for the backend, React with TypeScript for web, Flutter with Dart for mobile, and Kotlin or Java for native capabilities only | Binding. [To be completed before signing: decision date and minutes or signature reference] | Supersedes D-01 |
 | BRD | Business Requirements Document, version 1.0 | Draft, signature field empty | Binding on condition that it is signed (SAD-OI-13). Every item in it marked "assumption requiring ratification" remains so here |
 | REF-A to REF-D | The four functional documents | Annexes to the BRD | Detailed reference |
 | EXT | External references (Appendix F) | For information | Reviewed at every release |
 
-0.4 Precedence Rule
+## 0.4 Precedence Rule
 
 In case of conflict, precedence applies in this order:
 
@@ -55,10 +58,10 @@ In case of conflict, precedence applies in this order:
 
 Any item that affects the annex or an item tagged [Approved] takes effect only through a signed change request (28.3). This version has one pending change request, CR-02.
 
-0.5 Status Tags
+## 0.5 Status Tags
 
 | Tag | Meaning |
-|---|---|
+| --- | --- |
 | [Approved] | Derived from the annex or from a ratified decision, and not reopened except by a change request |
 | [Proposed] | A decision of this document, which becomes [Approved] when it is signed |
 | [CR] | Affects the annex or an [Approved] item, and takes effect only with the signature of the change request itself |
@@ -68,7 +71,7 @@ Any item that affects the annex or an item tagged [Approved] takes effect only t
 
 Combination rule: "[Approved], [Gate] G-x" means the principle is approved and its operation is conditional on the gate. Unmeasured numeric values never carry the [Approved] tag.
 
-0.6 Unified Decision Status Table
+## 0.6 Unified Decision Status Table
 
 The "Blocks" column has three values:
 
@@ -79,7 +82,7 @@ The "Blocks" column has three values:
 An automated check in CI (30.6) verifies that every SAD-OI, every ADR, every gate, and every spike (SP) mentioned in sections 22, 26, and 28 exists in this table, and that every identifier is defined in exactly one place.
 
 | # | Decision or issue | Status | Blocks | Blocked part | Resolver or evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Modular Monolith with sixteen modules | [Approved] | — | — | Annex |
 | 2 | PostgreSQL, PgBouncer, and Nginx | [Approved] | — | — | Annex |
 | 3 | Outbox on PostgreSQL, and no Broker in the first release | [Approved] | — | — | Annex §11 |
@@ -124,10 +127,10 @@ An automated check in CI (30.6) verifies that every SAD-OI, every ADR, every gat
 | 39 | Inventory of the actual implementation status of the repository (0.8) | [To be completed] | No | — | Team |
 | 40 | Non-blocking issues: SAD-OI-07, SAD-OI-10, SAD-OI-11, SAD-OI-17, and SAD-OI-20 | [Open] | No | — | 28.1 |
 
-0.7 Change Log of Version 3.2
+## 0.7 Change Log of Version 3.2
 
 | # | Change | Reason | Section |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Y-01 | Reordering the document according to arc42, with a table mapping old numbers to new (Appendix E) | Logical sequence and sections with a single responsibility | Entire document |
 | Y-02 | The final repository tree, dependency rules, naming, and the method of adding a module or feature | In 3.1, 6.6 was a brief table | 10 |
 | Y-03 | The internal structure of the crates, the composition root, dependency injection, and error handling | Undocumented | 7.2 to 7.5 |
@@ -151,16 +154,16 @@ An automated check in CI (30.6) verifies that every SAD-OI, every ADR, every gat
 
 The change log of version 3.1 (X-01 to X-42) is summarized in Appendix B.
 
-0.8 Implementation Status and Verification Scope
+## 0.8 Implementation Status and Verification Scope
 
 | Item | Status |
-|---|---|
+| --- | --- |
 | What the document describes | A target design. A component's appearance here does not mean it is implemented |
 | Inspection of the current repository | [To be completed] The author of this version could not inspect the repository contents. The table below is filled in before signing |
 | Filling rule | Filled in for each component: nonexistent, initial skeleton, partially implemented, or implemented and tested, with a link to the path in the repository |
 
 | Component | Actual status | Path |
-|---|---|---|
+| --- | --- | --- |
 | Rust workspace and the sixteen modules | [To be completed] | server/ |
 | Platform crates | [To be completed] | server/crates/platform/ |
 | The two web apps | [To be completed] | web/apps/ |
@@ -172,39 +175,45 @@ The change log of version 3.1 (X-01 to X-42) is summarized in Appendix B.
 
 As long as the repository does not match Section 10, it is moved toward it gradually by a separate decision, and restructuring is not imposed all at once.
 
-Section 1: Purpose and Scope
 
-1.1 Purpose
+---
+
+# Section 1: Purpose and Scope
+
+## 1.1 Purpose
 
 This document describes the architecture of a SaaS system serving multiple universities, with data isolation for each university (tenant), and hosting exclusively inside Sudan. The system serves the Owner, the Main Admin, the Sub Admin, the lecturer, the student, and serves the proctor through temporary access.
 
-1.2 Interfaces
+## 1.2 Interfaces
 
 | Interface | Users | Technology |
-|---|---|---|
+| --- | --- | --- |
 | Admin app (admin) | The Owner and admins | Web with React and TypeScript |
 | Proctor portal (proctor) | The proctor | Responsive web with the same technology |
 | Mobile app | The lecturer and student | Android with Flutter and Dart, and Kotlin inside ums_native only |
 | Backend | — | Rust |
 
-1.3 What the Document Covers and What It Does Not
+## 1.3 What the Document Covers and What It Does Not
 
 The document covers: modules and their boundaries, data ownership, communication, database connection management, events, security, clients, offline work, repository organization, deployment, recovery, testing, CI/CD, monitoring, privacy, and operations.
 
 It does not cover: visual interface design, detailed table schemas except what is needed for correctness and security, and the project plan and its scheduling.
 
-1.4 Functional Scope
+## 1.4 Functional Scope
 
 All BRD functions are within scope and in the first release, including: FR-AUTH, FR-OWN, FR-ADM, FR-FAC, FR-ATT, FR-EXM, FR-CHT, FR-PRC, FR-PAY, FR-CHA, FR-FIL, FR-LEC, FR-DSH, FR-NOT, and FR-SET (Section 29).
 
 Out-of-scope matches Section 3.2 of the BRD: no integration with payment gateways, no iOS, no video, and no camera proctoring. Choosing Flutter does not bring iOS into scope, and SC-OUT-09 and NFR-PLT-006 remain as they are.
 
-Section 2: Architectural Drivers and Quality Attributes
 
-2.1 Governing Quality Attributes
+---
+
+# Section 2: Architectural Drivers and Quality Attributes
+
+## 2.1 Governing Quality Attributes
 
 | Code | Attribute | Measurable target | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | QA-01 | Peak performance | 2,000 concurrent examinees, p95 under 2s, and zero loss in answers | NFR-PERF-003/004, AC-051 |
 | QA-02 | Availability | 99.9% within exam windows, and 99.5% monthly | NFR-AVL-001/002 |
 | QA-03 | Resilience | The failure of a single component does not stop a running exam or lose committed data | NFR-AVL-006, CN-04, CN-05 |
@@ -212,10 +221,10 @@ Section 2: Architectural Drivers and Quality Attributes
 | QA-05 | Separability | Separating any module without changing data ownership or contracts | Annex §9 and §11 |
 | QA-06 | Data integrity | Zero loss and zero duplication in delivery, money, and events under a single failure, with PostgreSQL as the sole source of truth. This differs from the disaster RPO (21.2) | AC-007, BR-044 |
 
-2.2 Quality Scenarios
+## 2.2 Quality Scenarios
 
 | # | Attribute | Source | Stimulus | Environment | Response | Measure |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | QS-01 | QA-01 | 2,000 students | Request for the unlock key at T0 | Peak | Key delivery | p95 under 2s with Jitter from 0 to 10 seconds (LT-01) |
 | QS-02 | QA-03 | Failure | Valkey stops | Exam in progress | Sync continues without cache | p95 does not exceed 3s, and S-01 and S-08 pass (LT-05) |
 | QS-03 | QA-03 | Failure | The Primary stops | Exam in progress | Automatic promotion of the synchronous replica | Zero loss in confirmed transactions, and write stoppage under 60s (LT-06) |
@@ -224,12 +233,15 @@ Section 2: Architectural Drivers and Quality Attributes
 | QS-06 | QA-03 | Failure | OpenBao stops | Exam window | Token issuance continues | Zero forced user logouts within 4 hours (S-07) |
 | QS-07 | QA-05 | The developer | Separating a module | Evolution | Replacing the adapter only | Zero change in the calling code (10.8) |
 
-Section 3: Constraints, Principles, and Solution Strategy
 
-3.1 Constraints
+---
+
+# Section 3: Constraints, Principles, and Solution Strategy
+
+## 3.1 Constraints
 
 | Constraint | Architectural effect | Section |
-|---|---|---|
+| --- | --- | --- |
 | CN-01: Hosting inside Sudan | Self-hosting, open-source components, and no managed cloud services | 19, 3.4 |
 | CN-02 and CN-03: Anti-cheating limits | Heuristic monitoring, human judgment, and declaring the limits to the student (FR-PRC-020) | 9.4 |
 | CN-04 and CN-05: Unstable connectivity and electricity | Offline-First, pre-delivered packs, and batched sync | 16 |
@@ -245,10 +257,10 @@ Section 3: Constraints, Principles, and Solution Strategy
 | Annex §12: Kubernetes or Compose | Architectural boundaries are independent of the deployment tool | 19.2 |
 | Google Play policies | targetSdk 36 or later for new apps and updates from 31/8/2026, and developer verification | 9.7 |
 
-3.2 Principles
+## 3.2 Principles
 
 | Code | Principle | Enforcement mechanism |
-|---|---|---|
+| --- | --- | --- |
 | P-01 | Module boundaries are enforced automatically | An interface crate and an implementation crate for each module, cargo xtask check-arch in CI, and Lint rules in web and mobile (10.5) |
 | P-02 | Each module has a Schema and a role, and no cross-module GRANT | Automated GRANT test (12.2) |
 | P-03 | PostgreSQL is the sole source of truth, and Valkey is for acceleration only, including for security: revocation and critical limits | Explicit prohibition (14.1), and test S-08 |
@@ -265,10 +277,10 @@ Section 3: Constraints, Principles, and Solution Strategy
 | P-14 | Native code for platform capabilities only | 9.3 |
 | P-15 | No dependence on a specific product where a standard interface exists (S3, OIDC, OpenTelemetry) | ADR-32, and dependency review (Appendix D) |
 
-3.3 Solution Strategy
+## 3.3 Solution Strategy
 
 | Driver | Deciding decision | ADR |
-|---|---|---|
+| --- | --- | --- |
 | QA-01, CN-11 | Pre-delivered packs, batched sync, a Pool per module, and Jitter at opening | ADR-10, ADR-20 |
 | QA-03, CN-04 | Offline-First, the closing code, synchronous Patroni, and in-memory signing keys | ADR-10, ADR-16, ADR-17 |
 | QA-04 | RLS with FORCE, the signed public identifier, DPoP, and WS tickets | ADR-17, ADR-33 |
@@ -278,10 +290,10 @@ Section 3: Constraints, Principles, and Solution Strategy
 | CN-02, CN-03 | The native capabilities boundary, and human judgment | ADR-29, ADR-34 |
 | P-13 | Generated contracts and shared test vectors | ADR-21, ADR-37 |
 
-3.4 Technology Stack [D-02 Approved; libraries Proposed]
+## 3.4 Technology Stack [D-02 Approved; libraries Proposed]
 
 | Layer | Technologies |
-|---|---|
+| --- | --- |
 | Backend | Rust (stable, with the version pinned in rust-toolchain.toml), Tokio, axum, sqlx, serde, thiserror, ciborium (CBOR), coset (COSE), utoipa (OpenAPI), tracing with OpenTelemetry, rust_decimal, and aws-sdk-s3 or object_store (S3 interface) |
 | Web | React, TypeScript (strict), Vite, React Router, TanStack Query, Zustand, i18next, Vitest, Playwright, axe, and pnpm workspaces |
 | Mobile | Flutter, Dart, Riverpod, Drift with SQLite3MultipleCiphers (Y-04), Dio, Pigeon, WorkManager, and Dart pub workspaces |
@@ -297,8 +309,12 @@ Section 3: Constraints, Principles, and Solution Strategy
 
 Licenses and component health are in Appendix D.
 
-Section 4: Context (C4 – Level 1)
 
+---
+
+# Section 4: Context (C4 – Level 1)
+
+```mermaid
 flowchart LR
     subgraph Users["Users"]
       Owner["Owner - Web"]
@@ -334,13 +350,18 @@ flowchart LR
     Dist -.->|"app binary"| Lect
     Dist -.->|"app binary"| Stud
     Stud -.->|"transfer outside system"| Bank
+```
 
 No external connection carries data that identifies the student, except authentication, which takes place directly between the user's device and Google. The proctor and the institutional device do not pass through Google. Details are in 15.6.
 
-Section 5: Containers (C4 – Level 2) and Request Path
 
-5.1 Container Diagram
+---
 
+# Section 5: Containers (C4 – Level 2) and Request Path
+
+## 5.1 Container Diagram
+
+```mermaid
 flowchart TB
     subgraph Clients["Clients"]
       W["Admin and Owner Web - React TS - DPoP"]
@@ -396,13 +417,14 @@ flowchart TB
     WS -->|"startup: ticket verify key"| KMS
     API -.->|"metrics, logs, traces"| OBS
     BG -.->|"metrics, logs, traces"| OBS
+```
 
 External calls (FCM, SMTP, and AI) leave from the jobs role only, and from outside any transaction (P-05).
 
-5.2 Request Path
+## 5.2 Request Path
 
 | Step | Layer | What happens | What does not happen |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Client | HTTPS/JSON, an access token with DPoP and Nonce, a Correlation-ID, and an Idempotency-Key for every write | The mobile app does not call /api/v1 |
 | 2 | Nginx | TLS, routing, body limits (1MB for /api and /sync, 256KB for /bff, and 25MB for upload), a per-IP limit on unauthenticated paths with an allowlist for NAT addresses (11.2), and WS upgrade | No IP limits on authenticated paths |
 | 3 | The Kernel | Verifying the token and DPoP, checking revocation from memory, identifying the tenant, decoding the public identifier, the rate limit, the concurrency quota (7.1), then calling the module's public interface | No reading of any module's Schema |
@@ -413,14 +435,17 @@ External calls (FCM, SMTP, and AI) leave from the jobs role only, and from outsi
 | 8 | The Relay | The single writer to messaging.event_log | — |
 | 9 | Consumers | The offset and the Inbox in the consumer's Schema | — |
 
-Section 6: Modules, Their Boundaries, and Data Ownership
 
-6.1 The Sixteen Modules [Approved – names]
+---
+
+# Section 6: Modules, Their Boundaries, and Data Ownership
+
+## 6.1 The Sixteen Modules [Approved – names]
 
 All modules are written in Rust. Each module has an interface crate ums-{module}-api and an implementation crate ums-{module} (10.6).
 
 | # | Module | Schema | Responsibility | Owned data (examples) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Identity | identity | Accounts, Google verification, token issuance, roles, Sub Admin permissions, devices and their keys, loans, sessions, revocation, the proctor, the directory, and token signing keys | user, account_directory, device, device_key_ref, device_loan, refresh_token, token_revocation, dpop_jti_used, signing_key_ref, proctor_access, permission_matrix, consent_record |
 | 2 | Tenancy | tenancy | Universities, subscription, counters, settings, flags, and NAT addresses | tenant, subscription, billing_counter, ai_usage_counter, tenant_settings, feature_flag, tenant_key_ref |
 | 3 | Academic | academic | Programs, courses, and the grading scale | program, course, grading_scale |
@@ -438,10 +463,10 @@ All modules are written in Rust. Each module has an interface crate ums-{module}
 | 15 | Reporting | reporting | Read copies, the dashboard, export, and owner indicators | dashboard_projection, finance_stats, exam_stats, platform_metrics |
 | 16 | Kernel | kernel | Routing, the BFF, the Sync, verification, the Saga, contracts, leases, timers, and WS ticket issuance | saga_instance, saga_step, contract_registry, leader_lease, job_schedule |
 
-6.2 Platform Components [Approved – placement]
+## 6.2 Platform Components [Approved – placement]
 
 | Component | Placement |
-|---|---|
+| --- | --- |
 | Audit | Schema audit. Writing through audit.append(), chaining through audit.chain_pending(), and reading from the asynchronous replica |
 | Messaging | Schema messaging. Appending through messaging.relay_batch() from the Relay leader, reading through messaging.read_subscribed(), and the lease in messaging.writer_lease |
 | Sync Gateway | An edge with the path /sync/v1 within the Kernel's boundaries, separable (Annex §16) |
@@ -449,7 +474,7 @@ All modules are written in Rust. Each module has an interface crate ums-{module}
 | Settings | Each module owns its settings, and a unified screen aggregates them. Numeric values are configurable per university without deployment (NFR-SCL-002) |
 | Platform crates | Tenant context in the transaction, module Pools, the Outbox and Inbox, Idempotency, audit, cache, the public identifier, monitoring, and storage abstraction (10.6) |
 
-6.3 Decisive Ownership Decisions
+## 6.3 Decisive Ownership Decisions
 
 Ownership of student data is distributed:
 
@@ -465,16 +490,16 @@ Other ownership decisions:
 - Exam packs are a technical ownership of ExamSessions in a private Bucket named exam-pkg, with no record in files.file_object.
 - The question bank snapshot is copied to exam.bank_snapshot when it is confirmed.
 
-6.3.1 Eligibility to Enter the Exam [Proposed – ADR-22, SAD-OI-14]
+### 6.3.1 Eligibility to Enter the Exam [Proposed – ADR-22, SAD-OI-14]
 
 | Gate | Source | Nature | What is shown to the student |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | financial_ok | payment.balance_changed | Deprivation (BR-031) | "Barred: incomplete fees" |
 | attendance_ok | attendance.ratio_updated | Deprivation (BR-031) | "Barred: attendance ratio" |
 | documents_verified | cohort.document_verified and identity.account_status_changed | An access restriction, not a deprivation (FR-AUTH-015, AC-003) | "Missing document: …" |
 
 | Case | Behavior |
-|---|---|
+| --- | --- |
 | The local copy says "eligible" | Accepted without an additional hop |
 | The local copy says "not eligible" | One confirmation read from the source module's public interface (hop 2) before rejection |
 | The confirmation proves the negative | Rejection with a specific reason, and a "Request lifting of deprivation" button (FR-EXM-034/035). And no conditional sitting at all |
@@ -483,7 +508,7 @@ Other ownership decisions:
 
 The proctor sees the status and does not decide (BR-032). Conditional sitting applies only when the deprivation status is technically unknown. Eligibility is rechecked at three moments: when the pack is downloaded, when its link is renewed, and when the unlock key or the hall code is requested.
 
-6.3.2 Enforcing ELIGIBILITY_PENDING in the Database
+### 6.3.2 Enforcing ELIGIBILITY_PENDING in the Database
 
 1. exam_paper carries the column eligibility_state with the values CLEAR, PENDING, and REJECTED. The value changes only through exam.resolve_eligibility(), which writes an Audit entry in the same transaction.
 2. exam.publish_grades() and exam.publish_semester_results() refuse to execute as long as a PENDING paper is within their scope, and return a list of these papers (FR-ADM-034). And a CHECK constraint on exam.result prevents publishing a result for a paper that is not CLEAR.
@@ -492,10 +517,10 @@ The proctor sees the status and does not decide (BR-032). Conditional sitting ap
 
 This is verified by an integration test that attempts publishing through all paths: general publishing, custom publishing, summing semester results, export, and archive.
 
-6.4 Data Ownership Matrix
+## 6.4 Data Ownership Matrix
 
 | Entity | Owner | Readers | Read pattern |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | User / Device | Identity | Kernel, Cohorts, Notifications, ExamSessions | Public interface + user_display |
 | Tenant | Tenancy | Kernel, Reporting | Public interface + tenancy.tenant_status_changed |
 | Course | Academic | Cohorts, Facilities, ExamSessions, QBank, Reporting | course_ref |
@@ -511,10 +536,10 @@ This is verified by an integration test that attempts publishing through all pat
 | File Object | Files | Everyone | Signed links |
 | Audit Entry | Audit | The Main Admin only | Read and export interface |
 
-6.5 Cross-Language Data Correctness Rules [Proposed – ADR-21]
+## 6.5 Cross-Language Data Correctness Rules [Proposed – ADR-21]
 
 | Data | Rust | TypeScript | Dart |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Money numeric(14,2) | rust_decimal, sent as a string | A string then decimal.js, and Number is prohibited by a Lint rule | A string then Decimal, and double is prohibited |
 | bigint | i64, sent as a string | BigInt or a string | A 64-bit int, parsed from a string |
 | UUID | UUIDv7 | A string | UUIDv7 |
@@ -527,12 +552,15 @@ The format of the signed sync item: the payload is deterministic CBOR containing
 
 Verification: the vectors in contracts/test-vectors/ run in CI on Rust and Dart, and on TypeScript for the money and timestamp rules. Any difference in the result fails the build (11.6).
 
-Section 7: Backend Architecture
 
-7.1 The Unified Runtime and the Release Unit [D-02 Approved; details Proposed – ADR-20]
+---
+
+# Section 7: Backend Architecture
+
+## 7.1 The Unified Runtime and the Release Unit [D-02 Approved; details Proposed – ADR-20]
 
 | Concept | Definition | Count |
-|---|---|---|
+| --- | --- | --- |
 | Modular Monolith | 16 modules with boundaries enforced in a single Cargo workspace, and a database with a Schema and a role for each module | 1 |
 | Release Unit | The ums-server image, the ums-web image, the migrations, and the deployment manifest, under a single version number | 1 per release |
 | Container Image | ums-server: the binary with Typst, libvips, and 7zz. And ums-web: the static bundles on an unprivileged web server | Two images |
@@ -542,7 +570,7 @@ Section 7: Backend Architecture
 The Android app is outside the release unit, and has an independent version number and a compatibility contract (9.7).
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | Release | A single repository and a single number for ums-server, ums-web, and the migrations |
 | Roles | The code is identical, and the role determines only three things: the paths, the consumers and tasks, and the Pools (13.4) |
 | Communication between modules | An in-process function call through a trait (11.3) |
@@ -553,10 +581,11 @@ The Android app is outside the release unit, and has an independent version numb
 
 A future scaling option, not enabled: deploying a second api group with the same image for the exam's /sync/v1 traffic, with a recalculation of 13.4.
 
-7.2 The Internal Structure of the Module [Proposed – ADR-36]
+## 7.2 The Internal Structure of the Module [Proposed – ADR-36]
 
 Each module is a pair of crates. The interface crate is the module's public contract, and the implementation crate carries everything else and its types are pub(crate).
 
+```mermaid
 flowchart LR
     subgraph API["ums-exam-api - public"]
       T["trait ExamFacade"]
@@ -580,9 +609,10 @@ flowchart LR
     APP --> INF
     FAC -.->|"implements"| T
     APP -->|"calls other modules via"| OTHER["ums-identity-api, ums-payment-api, ..."]
+```
 
 | Layer inside the implementation crate | Responsibility | Allowed to use | Prohibited from using |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | domain/ | Pure domain rules, types, and state machines | Nothing outside std and the pure platform crates (ums-problem) | sqlx, axum, and Tokio IO |
 | application/ | Commands and queries, and opening the transaction through tenant_tx() | domain, infra, and the traits of other modules outside the transaction | Calling another module or an external service inside the transaction (P-05) |
 | infra/ | sqlx repositories, Outbox writing, and audit | The platform crates | Business logic |
@@ -592,7 +622,7 @@ flowchart LR
 | facade.rs | Implementation of the interface trait | application | Passing a transaction or a connection |
 | module.rs | The registration function called by the composition root (7.3) | Everything above | — |
 
-7.3 The Composition Root and Dependency Injection [Proposed – ADR-36]
+## 7.3 The Composition Root and Dependency Injection [Proposed – ADR-36]
 
 - The only composition root is server/bin/ums-server, and it is the only place that depends on the implementation crates.
 - No dependency injection framework is used. Constructor injection with Arc is used: the root builds each module in order, and passes each module only the interfaces of the modules it needs.
@@ -601,12 +631,12 @@ flowchart LR
 - The Kernel places the Middleware (authentication, DPoP, tenant, rate limit, and quota) above the module routes. The Kernel crate does not depend on the implementation crates, and the root is the one that merges the Router.
 - Circular dependencies between modules are prohibited at the level of the interface crates. If two modules need each other in both directions, this is resolved with an event instead of a synchronous call.
 
-7.4 The Kernel
+## 7.4 The Kernel
 
-7.4.1 Components
+### 7.4.1 Components
 
 | Component | Function | Boundaries |
-|---|---|---|
+| --- | --- | --- |
 | API Router | /api/v1/{module} for the web and the portal | No business rules |
 | Mobile BFF | Aggregated endpoints such as GET /bff/v1/student/home, with parallel calls and one hop per module | No module calls another module through it |
 | Sync Gateway | Verifies the token, DPoP, and COSE for each item with the key cnf.jkt, handles clock skew with server_time_offset, splits the batch across modules, and returns a signed receipt for each item | The Idempotency key is the arbiter |
@@ -617,11 +647,11 @@ flowchart LR
 | Contract Registry | Generated OpenAPI (utoipa), JSON Schema, and consumer documentation | Compatibility check (11.6) |
 | Ops view | Consumer lag, suspended events, and the DLQ | No access to the DLQ tables |
 
-7.4.2 Prohibitions
+### 7.4.2 Prohibitions
 
 The Kernel is prohibited from: owning business tables, accessing any module's Schema, computing a grade, balance, or eligibility, business authentication logic, and storing anything beyond the Saga identifiers and their states.
 
-7.4.3 The Request Context
+### 7.4.3 The Request Context
 
 {
   "correlation_id": "01J9Z...ULID", "tenant_id": "uuid", "user_id": "uuid",
@@ -633,10 +663,10 @@ The Kernel is prohibited from: owning business tables, accessing any module's Sc
 
 permission_scope is invalidated by the event identity.permissions_changed within seconds (14.3).
 
-7.5 Errors and Asynchronous Concurrency [Proposed]
+## 7.5 Errors and Asynchronous Concurrency [Proposed]
 
 | Item | Rule |
-|---|---|
+| --- | --- |
 | Module errors | Each module has an errors enum using thiserror in domain/ or application/, and each value has a fixed code (such as EXAM-012) |
 | Conversion to HTTP | The ums-problem crate converts errors to application/problem+json (RFC 9457) with an Arabic message (11.1). Internal messages and SQL errors are not leaked |
 | anyhow | Allowed in the composition root and tools only |
@@ -644,10 +674,10 @@ permission_scope is invalidated by the event identity.permissions_changed within
 | Cancellation | Every handler respects the request timeout. A transaction that is cancelled rolls back entirely |
 | Graceful shutdown | On SIGTERM: stop accepting requests, complete in-flight ones within 25 seconds, release the leadership leases, and zeroize the keys |
 
-7.6 Background Processing
+## 7.6 Background Processing
 
 | Component | Role | Mechanism |
-|---|---|---|
+| --- | --- | --- |
 | Consumers | jobs | Polling messaging.read_subscribed(sub, after) with optional wake-up through Valkey (relay:wake), and processing with the Inbox template (10.9) |
 | Sagas | jobs | Idempotent steps with the key saga_id:step (17.8) |
 | Timers | scheduler | kernel.job_schedule, a single leader with a lease and an epoch, and the event kernel.job_due for each (task, tenant) |
@@ -655,16 +685,19 @@ permission_scope is invalidated by the event identity.permissions_changed within
 | The Relay | relay | The single writer with a fenced lease (17.2) |
 | External adapters | jobs | AI, SMTP, FCM, and ClamAV, outside any transaction |
 
-Section 8: Web Architecture [Proposed – ADR-30]
 
-8.1 The Two Apps
+---
+
+# Section 8: Web Architecture [Proposed – ADR-30]
+
+## 8.1 The Two Apps
 
 The two apps are admin (administration and the Owner) and proctor (the proctor portal), and they use shared packages in web/packages. They are served together from the ums-web image.
 
-8.2 The Structure
+## 8.2 The Structure
 
 | Layer | Decision |
-|---|---|
+| --- | --- |
 | Build | Vite, TypeScript in strict mode, and pnpm workspaces |
 | Organization | By feature (Feature-based): each feature is in src/features/{feature}/ with the folders api/, components/, hooks/, routes/, and types/. No feature imports from another feature, and composition happens in src/app/ (10.3) |
 | Routing | React Router |
@@ -676,7 +709,7 @@ The two apps are admin (administration and the Owner) and proctor (the proctor p
 | Real time | WebSocket to /ws with tickets (15.3), and polling every 5 seconds on disconnection, in @ums/realtime |
 | Errors | React error boundaries, and sending crashes to the monitoring server inside Sudan (24.1) |
 
-8.3 Security in the Web
+## 8.3 Security in the Web
 
 - The DPoP key is in WebCrypto as non-extractable, and stored in IndexedDB.
 - The access token is in memory only, and the refresh token is in an HttpOnly cookie.
@@ -691,27 +724,30 @@ Losing the DPoP key because of browser data clearing is equivalent to a new devi
 - The new binding goes through SAGA-03 with a fast approval path: the Main Admin approves the Sub Admin, and the Owner approves the Main Admin.
 - Self re-binding is excluded because it violates AC-004.
 
-8.4 Build and Deployment
+## 8.4 Build and Deployment
 
 - Static bundles with names that carry the content fingerprint, served from ums-web with security headers (HSTS, CSP, and X-Content-Type-Options).
 - No secrets inside the bundle.
 - The front-end version number matches the server version (7.1).
 
-8.5 Testing
+## 8.5 Testing
 
 - Vitest for units and components, next to the code under test.
 - Playwright for critical flows: login, financial confirmation, publishing, the portal, and scanning closing codes (22.1).
 - Visual snapshots to check RTL.
 - A basic accessibility check with axe (NFR-USE-004).
 
-Section 9: Mobile Architecture [Proposed – ADR-29, [Gate] G-MOB]
 
-9.1 The Layers
+---
+
+# Section 9: Mobile Architecture [Proposed – ADR-29, [Gate] G-MOB]
+
+## 9.1 The Layers
 
 The app follows the official Flutter recommendation: a UI layer (Views and ViewModels), a data layer (Repositories and Services), and an optional domain layer (Use Cases) added only when needed (Source). In this system, Use Cases are mandatory for critical logic (the exam, sync, and attendance), and optional for the rest.
 
 | Layer | Decision |
-|---|---|
+| --- | --- |
 | View | Flutter with RTL and internationalization, dark and light modes, and a changeable font size (NFR-USE-003) |
 | ViewModel and state | Riverpod. One ViewModel per View |
 | Domain | Use Cases in pure Dart |
@@ -727,14 +763,14 @@ The app follows the official Flutter recommendation: a UI layer (Views and ViewM
 TLS Pinning plan:
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | What is pinned | The SPKI fingerprint of the current intermediate certificate key, of a backup key kept offline, and of the replacement intermediate's key |
 | Number of fingerprints | At least three in each release |
 | Rotation | The new key is added in an app release at least 90 days before it is used |
 | Failure | The connection is rejected (Fail closed). And because old versions are forced to update (9.7), the risk remains confined to the compatibility window |
 | Emergency | The backup key allows issuing a new certificate without interruption |
 
-9.2 Local Storage
+## 9.2 Local Storage
 
 - The local database is encrypted with SQLite3MultipleCiphers, integrated through build hooks in the sqlite3 package with Drift 2.32 or later (Source). The presence of encryption is checked at startup with PRAGMA cipher, and the app refuses to work on an unencrypted database. The integration is proven in SP-05.
 - The database key is random, wrapped with an AES key in the Android Keystore (StrongBox if available, SAD-OI-08).
@@ -743,12 +779,12 @@ TLS Pinning plan:
 - Updating the app does not erase local_outbox (M-09).
 - Uninstalling loses whatever was not synced, so the interface shows a warning as long as local_outbox has items.
 
-9.3 The Native Capabilities Boundary (P-14)
+## 9.3 The Native Capabilities Boundary (P-14)
 
 Kotlin or Java is allowed inside ums_native only, and through Pigeon, for these capabilities:
 
 | Capability | Detail |
-|---|---|
+| --- | --- |
 | BLE | Broadcasting and scanning, at a rate of 10 students per second per scanner |
 | Exam mode | Screen pinning or Lock Task (below), and FLAG_SECURE (FR-PRC-001 to 003) |
 | Platform monitoring | Platform events (FR-PRC-004) |
@@ -762,16 +798,16 @@ And prohibited inside ums_native: business logic, score calculation, and network
 Screen pinning and Lock Task: in true Lock Task mode, the device is restricted to a single app or a list of allowed apps, which requires that the app be allowed by a DPC that has Device Owner privilege. As for calling startLockTask() without this permission, it triggers screen pinning, and the user can exit it (Source).
 
 | Device type | What actually happens | Effect |
-|---|---|---|
+| --- | --- | --- |
 | Personal (no Device Owner) | Screen pinning: a confirmation prompt appears to the user, and they can exit | Exit is not prevented. It is monitored and an EXIT_RETURN event with weight 20 is recorded (9.4), and the proctor is notified in real time |
 | Institutional (Device Owner) | True Lock Task with an allowlist of the app alone, and no exit except by calling stopLockTask() from the app | An actual lock (9.5) |
 
 The permissions screen shows this difference to the student before the exam (FR-PRC-019, FR-PRC-020, and NFR-SEC-012).
 
-9.4 Anti-Cheating
+## 9.4 Anti-Cheating
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | Weights (FR-PRC-006) | A voice assistant 30, the clipboard 20, return after exit (EXIT_RETURN) 20, the notification shade 5, and the gyroscope 5 |
 | Thresholds | A warning at 40% (FR-PRC-009), and a referral at 70% (FR-PRC-010) |
 | Cap | 100 per session, with no decay, and no transfer between sessions (AC-019/020, BR-034) |
@@ -780,10 +816,10 @@ The permissions screen shows this difference to the student before the exam (FR-
 | Not cheating | Restarts and clock anomalies (BR-039, AC-016) |
 | Disclosure | A permissions screen before the exam explaining the limits, including that exit is possible on a personal device but is monitored (FR-PRC-019/020, NFR-SEC-012) |
 
-9.5 Institutional Devices [Proposed – ADR-34]
+## 9.5 Institutional Devices [Proposed – ADR-34]
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | Management | The device is Device Owner, and is provisioned via QR at factory reset, with an MDM tool hosted inside Sudan. The candidate is Headwind MDM (open source) or a simple DPC inside ums_native, resolved in SP-06 |
 | Exam mode | A Dedicated Device with true Lock Task (9.3) |
 | Authentication | 1. The proctor scans the student's card barcode in the portal. 2. The portal issues an 8-character loan code, valid for 5 minutes and one use. 3. The student enters it on the device. 4. Identity binds the device to a device_loan record (the student and the session), and issues an access token scoped to the session only, without a refresh token. There is no Google account on the device |
@@ -792,16 +828,16 @@ The permissions screen shows this difference to the student before the exam (FR-
 | Bluetooth attendance | Not available on the loaned device, and QR or the barcode is used |
 | Funding | SAD-OI-17 |
 
-9.6 Notifications and Background
+## 9.6 Notifications and Background
 
 - FCM for opaque wake-up only, then the app fetches the content from /bff/v1.
 - When FCM is absent, the server is polled when the app is opened, and through WorkManager every 15 minutes at the minimum.
 - Manufacturers' battery-saving restrictions are tested in M-04, and the user is shown guidance for exempting the app from them.
 
-9.7 Release, Distribution, and Compatibility
+## 9.7 Release, Distribution, and Compatibility
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | targetSdk | 36 or later. From 31 August 2026, new apps and their updates must target Android 16 (API 36) or later to be accepted for publishing on Google Play (Source). The limit is reviewed annually |
 | minSdk | According to SAD-OI-08. Secure key import into the Keystore is available from Android 9 (API 28) (Source) |
 | Developer verification | Protection began on 30 September 2026 for participating stores in Brazil, Indonesia, Singapore, and Thailand, and the global rollout begins in January 2027 with seven distributors including Google Play, then expands gradually over months to all countries and all installation sources on certified devices (Source). The decision: register the developer identity and the app package before the first production release, including an APK or MDM copy if chosen, otherwise installation on certified devices in Sudan will fail once the global rollout reaches it |
@@ -810,9 +846,12 @@ The permissions screen shows this difference to the student before the exam (FR-
 | Forced update | Not imposed inside an exam window, and announced at least 7 days in advance |
 | Signing | The signing key is in the developer account, and a backup copy is held by two custodians (such as the OpenBao custodians) |
 
-Section 10: Repository Organization [Proposed – ADR-36]
 
-10.1 Principles
+---
+
+# Section 10: Repository Organization [Proposed – ADR-36]
+
+## 10.1 Principles
 
 1. A single repository (Monorepo) containing the backend, web, mobile, contracts, migrations, deployment, and documentation, because the release unit is one (7.1) and the contracts are shared across three languages.
 2. Each build system owns its subtree: Cargo in server/, pnpm in web/, and Dart pub in mobile/. There is no overarching build tool that combines them, and coordination is through a justfile at the root and CI by affected paths (23.2).
@@ -820,8 +859,9 @@ Section 10: Repository Organization [Proposed – ADR-36]
 4. Unit tests next to the code, integration tests inside each crate or package in tests/, and cross-system tests only in tests/ at the root.
 5. Generated files are generated in CI and not edited by hand. What is kept of them in the repository (OpenAPI snapshots) is checked by automated comparison.
 
-10.2 The Final Tree
+### 10.2 The Final Tree
 
+```text
 /
 ├── README.md                         # Overview, getting-started commands, and links to documents
 ├── CONTRIBUTING.md                   # Workflow, review, and commit rules
@@ -842,22 +882,29 @@ Section 10: Repository Organization [Proposed – ADR-36]
 │       └── load-tests.yml            # Manual: LT-01 to LT-10 on the measurement environment
 │
 ├── docs/
-│   ├── architecture/
-│   │   └── SAD_v3.2.md               # This document
-│   ├── adr/
-│   │   ├── README.md                 # ADR index and the table of consumed numbers (26.2)
-│   │   ├── TEMPLATE.md
-│   │   └── ADR-05-single-event-writer.md ... ADR-38-migrations.md
-│   ├── requirements/                 # BRD and REF-A to REF-D (reference copies)
-│   ├── runbooks/                     # Operating guides (24.2)
-│   │   ├── valkey-failure.md
-│   │   ├── openbao-unseal.md
-│   │   ├── postgres-failover-manual.md
-│   │   ├── dlq-handling.md
-│   │   ├── key-rotation.md
-│   │   ├── dr-exercise.md
-│   │   └── exam-window-readiness.md
-│   └── api/                          # Documentation generated from contracts/ (not edited by hand)
+│   ├── README.md                     # Documentation ownership and navigation
+│   ├── traceability.json             # Machine-readable requirement traceability
+│   ├── what_to_build/                # Authoritative requirements, architecture, and plans
+│   │   ├── BRD/
+│   │   │   └── BRD.md
+│   │   ├── SAD/
+│   │   │   ├── SAD_v3.2.md           # This document
+│   │   │   └── historical/
+│   │   ├── General_plans/
+│   │   │   └── rising_up/
+│   │   └── Mini_plans/
+│   │       ├── phase-0-kernel/
+│   │       └── phase-0-remediation/
+│   ├── how_to_build/                 # Reusable method, templates, standards, and policies
+│   │   ├── workflows/
+│   │   ├── templates/
+│   │   ├── standards/
+│   │   └── policies/
+│   └── where_we_are/                 # Current state, evidence, and decisions
+│       ├── what_is_built/
+│       ├── in_building/
+│       ├── remediation/
+│       └── others/
 │
 ├── contracts/                        # Source of truth for cross-language contracts (11.6)
 │   ├── openapi/
@@ -1061,11 +1108,12 @@ Section 10: Repository Organization [Proposed – ADR-36]
 └── tools/
     ├── dev/                          # bootstrap.sh, local certificate generation, and seed data
     └── codegen/                      # Generator configurations (TS, Dart, and Rust), invoked by just gen
+```
 
-10.3 The Structure of the Backend Crates
+## 10.3 The Structure of the Backend Crates
 
 | Path | Package | Contents | Depends on |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | crates/platform/* | ums-{name} | Technical capabilities with no domain knowledge | External crates, and lower platform crates only |
 | crates/modules/{m}-api | ums-{m}-api | The interface trait, the DTOs, and the generated event payload types | ums-problem, ums-public-id, and the public types of ums-messaging only |
 | crates/modules/{m} | ums-{m} | The implementation (7.2) | The platform crates, ums-{m}-api, and the interface crates of other modules |
@@ -1077,7 +1125,7 @@ The layering order of the platform crates (a lower one does not depend on a high
 
 Shared versions are defined once in [workspace.dependencies] and inherited by every crate, so the workspace shares a single Cargo.lock and a single output folder (Source).
 
-10.4 The Structure of Web and Mobile
+## 10.4 The Structure of Web and Mobile
 
 Web:
 
@@ -1092,10 +1140,10 @@ Mobile:
 - A ViewModel does not call ums_api or ums_native directly, but only through a repository or a Use Case.
 - Repositories do not know each other, and combining two repositories happens in a ViewModel or a Use Case.
 
-10.5 Dependency Rules and How They Are Enforced
+## 10.5 Dependency Rules and How They Are Enforced
 
 | # | Rule | Enforcement mechanism |
-|---|---|---|
+| --- | --- | --- |
 | DR-A1 | An implementation crate does not depend on another module's implementation crate | cargo xtask check-arch on cargo metadata |
 | DR-A2 | No crate other than ums-server and ums-system-tests depends on the implementation crates | Likewise |
 | DR-A3 | Platform crates do not depend on any module crate | Likewise |
@@ -1110,16 +1158,16 @@ Mobile:
 | DR-M2 | A feature does not import from another feature | A custom Lint rule |
 | DR-M3 | The allowed endpoints are /bff and /sync only | The generated client contains nothing else |
 
-10.6 Naming Rules
+## 10.6 Naming Rules
 
 | Element | Rule | Example |
-|---|---|---|
+| --- | --- | --- |
 | Module crate | ums-{module} and ums-{module}-api, with fixed English names | ums-exam, ums-exam-api |
 | Platform crate | ums-{capability} | ums-object-store |
 | Schema | A short singular name (6.1) | exam, cohort |
 | Database role | app_{schema}, and owner_{schema} | app_exam |
 | Event | {module}.{entity}_{past_verb} | exam.paper_finalized |
-| Migration file | V{yyyymmddHHMM}_{expand|contract}{desc}.sql | V202611011200__expand_add_close_anchor.sql |
+| Migration file | V{yyyymmddHHMM}_{expand | contract}{desc}.sql | V202611011200__expand_add_close_anchor.sql |
 | HTTP path | /api/v1/{module}/{resource}, and /bff/v1/{role}/{view} | /bff/v1/student/home |
 | Web package | @ums/{name} | @ums/http |
 | Dart package | ums_{name} | ums_core |
@@ -1130,7 +1178,7 @@ Mobile:
 
 Note: the Schema of the Cohorts module is named cohort, the Schema of the Conversations module is named conversation, and the Schema of the Notifications module is named notification. As for the crates of these modules, they carry the module name: ums-cohorts, ums-conversations, and ums-notifications.
 
-10.7 Adding a New Backend Module
+## 10.7 Adding a New Backend Module
 
 Adding a seventeenth module affects an [Approved] decision (sixteen modules), so it happens only through a change request. After it is signed, the following steps are followed:
 
@@ -1141,7 +1189,7 @@ Adding a seventeenth module affects an [Approved] decision (sixteen modules), so
 5. Adding the event schemas in contracts/events/{m}/.
 6. Adding the module to 6.1, 6.4, and 17.4 in this document, and to CODEOWNERS.
 
-10.8 Adding a Feature, and Separating a Module in the Future
+## 10.8 Adding a Feature, and Separating a Module in the Future
 
 A backend feature: a command or query in application/, a handler in http/ with utoipa documentation, updating the interface trait if another module needs it, applying the mandatory template (10.9), adding the path to the authorization matrix and test S-02, then just gen to update the snapshots and clients.
 
@@ -1155,10 +1203,10 @@ Separating a module into an independent service (not planned now):
 4. The events and the Envelope remain as they are.
 5. A new ADR is written to justify the separation.
 
-10.9 Mandatory Implementation Templates [Proposed – ADR-24]
+## 10.9 Mandatory Implementation Templates [Proposed – ADR-24]
 
 | Template | What it enforces |
-|---|---|
+| --- | --- |
 | Write command | tenant_tx(), then Idempotency, the work, the Outbox, and the audit in a single transaction, and no external call |
 | Event consumer | inbox(event_id) and the offset in the processing transaction, the sequencing rule, and the DLQ |
 | Background task | kernel.job_due per tenant, short transactions, and spawn_blocking for heavy work |
@@ -1169,12 +1217,15 @@ Separating a module into an independent service (not planned now):
 | New authenticated path | Authorization with the four layers, a rate limit, and adding it to S-02 |
 | Migration | expand or contract only, and compatible with the previous version (12.9) |
 
-Section 11: Interfaces and Communication Patterns
 
-11.1 API Guidelines [Proposed – ADR-15]
+---
+
+# Section 11: Interfaces and Communication Patterns
+
+## 11.1 API Guidelines [Proposed – ADR-15]
 
 | Item | Rule |
-|---|---|
+| --- | --- |
 | Style | REST/JSON with OpenAPI 3.1 generated from the code (Source). No internal gRPC |
 | Versioning | In the path: /api/v1, /bff/v1, and /sync/v1. A breaking change requires v2 |
 | Deprecation | The Deprecation and Sunset headers (RFC 8594), and a grace period of at least 6 months. And no deprecation within a running semester |
@@ -1184,10 +1235,10 @@ Section 11: Interfaces and Communication Patterns
 | Headers | Correlation-ID, DPoP, DPoP-Nonce (in the response), Retry-After with 429 and 503, and X-App-Version from mobile |
 | Sizes | 1MB for /api and /sync, 256KB for /bff, and 25MB for upload |
 
-11.2 Rate Limits [Proposed, configurable per university]
+## 11.2 Rate Limits [Proposed, configurable per university]
 
 | Path | Key | Default limit |
-|---|---|---|
+| --- | --- | --- |
 | Login and the proctor portal (unauthenticated) | IP at Nginx, with an allowlist for declared NAT addresses | 600 per minute for an allowed address, and 30 per minute for others |
 | /sync/v1 | (tenant, device) | 12 per minute, and delivery and the return event are always allowed |
 | /bff and /api | (tenant, user) | 120 per minute |
@@ -1197,7 +1248,7 @@ Section 11: Interfaces and Communication Patterns
 
 When Valkey fails, a local per-instance limit is applied, strict for login and the portal. And LT-09 is tested with 2,000 examinees behind a single NAT address.
 
-11.3 Communication Between Modules [Proposed – ADR-28]
+## 11.3 Communication Between Modules [Proposed – ADR-28]
 
 - Synchronous reads go through a trait in {m}-api injected from the composition root. The inputs and outputs are DTOs that accept neither a transaction nor a connection.
 - Writing is in the owning module only, and multi-module operations go through a Saga or events.
@@ -1209,21 +1260,21 @@ P-05 is enforced with four mechanisms:
 3. The check-arch check and pub(crate) types.
 4. Code review.
 
-11.4 The Two-Hop Rule
+## 11.4 The Two-Hop Rule
 
 Hop 1 to the module, and hop 2 is a single optional read. And an in-process call counts as a hop.
 
 | Scenario | Pattern |
-|---|---|
+| --- | --- |
 | Eligibility | A local copy, and the negative is confirmed with hop 2 |
 | The student's home window | Parallel aggregation in the BFF |
 | Publishing grades | A command in ExamSessions, then events |
 | Scheduling an exam | SAGA-02 |
 
-11.5 Latency Budget (p95) [Proposed]
+## 11.5 Latency Budget (p95) [Proposed]
 
 | Segment | Budget |
-|---|---|
+| --- | --- |
 | Network with TLS | 600ms |
 | Nginx and the Kernel | 30ms |
 | Module logic | 100ms |
@@ -1235,10 +1286,10 @@ Hop 1 to the module, and hop 2 is a single optional read. And an in-process call
 
 This is a design budget, and it is verified in LT-01 to LT-03.
 
-11.6 Contracts and Code Generation [Proposed – ADR-37]
+## 11.6 Contracts and Code Generation [Proposed – ADR-37]
 
 | Contract | Source of truth | Generated | Compatibility check |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | HTTP (/api, /bff, and /sync) | Rust code with utoipa annotations | The snapshots contracts/openapi/*.json, then @ums/api-client (TS) and ums_api (Dart) | CI regenerates and fails if the snapshot differs and was not updated. And comparison with the previous release's snapshot fails when a field or path is removed or its type changed without v2 |
 | Events | contracts/events/*/.schema.json | Rust types in {m}-api | A breaking change requires a new schema_version, and the consumer remains able to read the previous version until the log is drained (90 days) |
 | Sync item and receipt | contracts/sync/*.cddl | Hand-written encoding in Rust and Dart, guarded by the vectors | The server accepts the current op_version and the two previous versions (16.1) |
@@ -1248,19 +1299,22 @@ This is a design budget, and it is verified in LT-01 to LT-03.
 
 The generator names are resolved in SP-08, on condition that they support OpenAPI 3.1.
 
-Section 12: Data Architecture
 
-12.1 The Structure
+---
+
+# Section 12: Data Architecture
+
+## 12.1 The Structure
 
 PostgreSQL 16 or later, with three replicas inside Sudan: Primary, Sync Replica, and Async Reporting Replica.
 
 - Module Schemas: identity, tenancy, academic, cohort, facilities, attendance, qbank, exam, aigrading, integrity, payment, conversation, files, notification, reporting, and kernel.
 - Platform Schemas: messaging and audit.
 
-12.2 Roles and Permissions [Proposed]
+## 12.2 Roles and Permissions [Proposed]
 
 | Role | Type | Permissions |
-|---|---|---|
+| --- | --- | --- |
 | owner_{schema} | NOLOGIN | Owns the tables and functions, and is used by the migration tool only |
 | app_{schema} (16 roles) | LOGIN through PgBouncer | DML on the module Schema, and EXECUTE on audit.append() and messaging.read_subscribed(). And in identity, no permission on account_directory |
 | app_relay | LOGIN | EXECUTE on {schema}.outbox_fetch(), {schema}.outbox_ack(), messaging.relay_batch(), and messaging.writer_lease_*(), and no permission on any table |
@@ -1279,7 +1333,7 @@ General rules:
 - Every SECURITY DEFINER function is defined with SET search_path = pg_catalog, {schema}, and EXECUTE is revoked from PUBLIC. And this is checked automatically (check-sql).
 - Credentials are read from OpenBao when the process starts.
 
-12.3 Tenant Isolation with RLS
+## 12.3 Tenant Isolation with RLS
 
 ALTER TABLE exam.exam_paper ENABLE ROW LEVEL SECURITY;
 ALTER TABLE exam.exam_paper FORCE ROW LEVEL SECURITY;
@@ -1301,14 +1355,14 @@ COMMIT;
 5. Cross-tenant operations are performed with the event kernel.job_due for each (task, tenant).
 6. The backup is encrypted, and export per tenant is by an application tool that runs in its context, and is tested quarterly (NFR-SEC-008).
 
-12.4 Identifiers and Types
+## 12.4 Identifiers and Types
 
 The internal key is UUIDv7, money is numeric(14,2) in Sudanese pounds, timestamps are timestamptz UTC, and the Correlation-ID is in ULID format.
 
-12.5 Deletion and Retention
+## 12.5 Deletion and Retention
 
 | Data | Policy | Source |
-|---|---|---|
+| --- | --- | --- |
 | The academic and financial record | No deletion, and correction through corrective entries | BR-044, BR-053 |
 | payment.transaction | No DELETE for any role | FR-PAY-026 |
 | Sensitive documents | Deletion or anonymization 5 years after graduation or the end of the relationship, with prior notice | NFR-SEC-010/011, AC-038 |
@@ -1323,10 +1377,10 @@ The internal key is UUIDv7, money is numeric(14,2) in Sudanese pounds, timestamp
 
 Monthly partitioning covers integrity.integrity_event, exam.answer, messaging.event_log, and audit.audit_entry. Future partitions are created in advance by a scheduled task, and failure to create them raises an alert.
 
-12.6 Read and Write Routing [Proposed – ADR-23]
+## 12.6 Read and Write Routing [Proposed – ADR-23]
 
 | Access category | Destination | Guarantee mechanism |
-|---|---|---|
+| --- | --- | --- |
 | Every write | Primary (ums) | The app_* roles on ums only |
 | A read that requires the latest state, or precedes a write, or is inside a transaction | Primary | Inside tenant_tx() |
 | The dashboard, statistics, export, and audit | ums_ro | reporting_reader and audit_reader do not exist on ums |
@@ -1335,8 +1389,9 @@ Monthly partitioning covers integrity.integrity_event, exam.answer, messaging.ev
 
 The dashboard shows the time of the last update (pg_last_xact_replay_timestamp), and a "may be delayed" mark appears with an alert if the lag exceeds 60 seconds.
 
-12.7 The Logical Data Ownership Diagram
+## 12.7 The Logical Data Ownership Diagram
 
+```mermaid
 flowchart LR
     subgraph identity
       U["user"] --- DV["device"] --- DK["device_key_ref"]
@@ -1358,13 +1413,15 @@ flowchart LR
     SP -.->|"student_ref"| PA
     LB -.->|"payment.balance_changed"| EL
     EL -.->|"eligibility_projection"| PA
+```
 
 There are no foreign keys (FK) across Schemas. References between modules are by identifier only, and consistency is through events.
 
-12.8 Critical State Machines [Proposed]
+## 12.8 Critical State Machines [Proposed]
 
 The exam paper:
 
+```mermaid
 stateDiagram-v2
     [*] --> ISSUED: package generated
     ISSUED --> IN_PROGRESS: key or hall code at T0
@@ -1380,11 +1437,13 @@ stateDiagram-v2
     REFERRED --> VOIDED: admin decision with Audit
     FINALIZED --> [*]
     VOIDED --> [*]
+```
 
 eligibility_state (CLEAR, PENDING, and REJECTED) is an independent dimension that intersects with these states, and publishing requires FINALIZED with CLEAR.
 
 The financial transaction (completed in Y-06):
 
+```mermaid
 stateDiagram-v2
     [*] --> SUBMITTED: receipt uploaded
     SUBMITTED --> PRELIMINARY_CONFIRMED: sub-admin
@@ -1394,13 +1453,14 @@ stateDiagram-v2
     [*] --> FINAL_CONFIRMED: cash BR-043
     FINAL_CONFIRMED --> [*]
     REJECTED --> [*]
+```
 
 FINAL_CONFIRMED is a final state that is neither modified nor deleted (FR-PAY-026). Correction is done with a new corrective transaction that refers to the original and goes through the same state cycle, so the balance changes by the difference (BR-044, SAGA-06).
 
-12.9 Migration Strategy [Proposed – ADR-38]
+## 12.9 Migration Strategy [Proposed – ADR-38]
 
 | Item | Rule |
-|---|---|
+| --- | --- |
 | Organization | db/migrations/{schema}/, and a _platform/ folder for roles and the messaging and audit Schemas |
 | Ordering | A global order by the timestamp in the file name across all folders. And cargo xtask migrate rejects a duplicated timestamp or an insertion between two applied migrations |
 | Execution | A one-time migrate task with the migrator role before the roles are updated (a Helm pre-upgrade Job or a Compose step). Each migration is recorded in a tracking table with a checksum, and changing an applied file fails the execution |
@@ -1411,45 +1471,48 @@ FINAL_CONFIRMED is a final state that is neither modified nor deleted (FR-PAY-02
 | Testing | CI applies all migrations to an empty database, then applies the branch's migrations to the previous release's schema snapshot, then runs the previous release's tests on the new schema to verify compatibility |
 | Seeds | db/seeds/dev for development with at least two tenants, and db/seeds/load for measurement. And no seeds in production other than the first tenant and the Owner account through the creation tool (25.4) |
 
-Section 13: Database Connection Management [Explicit Priority]
 
-13.1 The Layers
+---
+
+# Section 13: Database Connection Management [Explicit Priority]
+
+## 13.1 The Layers
 
 | Layer | Role | Implementation |
-|---|---|---|
+| --- | --- | --- |
 | The module Pool in each process | Limits concurrency and isolates modules (Bulkhead) | sqlx::PgPool per module, with a minimum of 0 and idle_timeout 30s, and created only for the modules listed in the role's Pools file |
 | PgBouncer 1.23 or later | Aggregates connections and defines the backend connections per role | pool_mode = transaction, pool_size per user in the [users] section, reserve_pool_size = 0, and an active instance and a standby behind a VIP |
 | PostgreSQL | The final limit | CONNECTION LIMIT per role equal to pool_size, and max_connections = 100 |
 
 | The number | Meaning | Where it is defined |
-|---|---|---|
+| --- | --- | --- |
 | Client connections | What the processes' Pools open to PgBouncer | The ΣClients column in 13.4 |
 | Backend connections | What PgBouncer opens to PostgreSQL | pool_size per role |
 | The hard limit | What PostgreSQL accepts | CONNECTION LIMIT |
 
 reserve_pool_size applies to each Pool individually, so it is set to 0. And the PgBouncer documentation supports setting pool_size and the connection limit per user in the [users] section (Source). SP-01 verifies the behavior in the pinned version, otherwise an alias per module is used in [databases].
 
-13.2 Transaction Pooling Constraints
+## 13.2 Transaction Pooling Constraints
 
 | Constraint | Handling |
-|---|---|
+| --- | --- |
 | SET does not persist between transactions | set_config(..., true) only |
 | Prepared Statements | max_prepared_statements = 200 in PgBouncer, and sqlx with the extended protocol |
 | LISTEN/NOTIFY and session locks | Prohibited. Leaders use leases with an epoch, and locks use pg_advisory_xact_lock |
 | An external call during a transaction | Prohibited (P-05) |
 | Long transactions | Split into transactions not exceeding one second, and heavy scans go to ums_ro |
 
-13.3 Timeouts
+## 13.3 Timeouts
 
 | Setting | Interactive (api) | Background (jobs, relay, and scheduler) |
-|---|---|---|
+| --- | --- | --- |
 | Timeout for borrowing from the module Pool | 1,000ms | 30s |
 | Maximum connection lifetime | 30 minutes | 30 minutes |
 | statement_timeout | 5s (default, configurable per query up to 30s) | 300s |
 | idle_in_transaction_session_timeout | 10s | 60s |
 | lock_timeout | 2s | 10s |
 
-13.4 Sizing [Principle Approved; values Proposed, [Gate] G-POOL]
+## 13.4 Sizing [Principle Approved; values Proposed, [Gate] G-POOL]
 
 The calculation method: for each database role app_{schema}:
 
@@ -1461,7 +1524,7 @@ The calculation method: for each database role app_{schema}:
 cargo xtask check-pools fails in CI in two cases: if the ratio exceeds the ceiling, or if the sum exceeds the limit.
 
 | Role | pool_size | api ×3 | jobs ×2 | scheduler ×2 | relay ×2 | ΣClients | Ratio | Ceiling |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | app_exam | 14 | 4×3 = 12 | 2×2 = 4 | — | — | 16 | 1.14 | 1.25 |
 | app_integrity | 7 | 2×3 = 6 | 1×2 = 2 | — | — | 8 | 1.14 | 1.25 |
 | app_identity | 7 | 2×3 = 6 | 1×2 = 2 | — | — | 8 | 1.14 | 1.25 |
@@ -1482,14 +1545,14 @@ cargo xtask check-pools fails in CI in two cases: if the ratio exceeds the ceili
 | app_relay | 1 | — | — | — | 1×2 = 2 | 2 | 2.00 | 2.0 |
 | app_audit_chainer | 1 | — | — | 1×2 = 2 | — | 2 | 2.00 | 2.0 |
 | reporting_reader, audit_reader, ops_operator | 6 connections in total in the pilot profile; the detailed distribution per role is fixed in the deployment settings | — | — | — | — | 6 | — | — |
-| **Total on the Primary for the core roles** | **69** | | | | | **101** | | |
+| **Total on the Primary for the core roles** | **69** |  |  |  |  | **101** |  |  |
 
 The realtime role opens no database connection.
 
 The `max_connections = 100` budget on the Primary:
 
 | Item | Count |
-|---|---:|
+| --- | --- |
 | Core application roles | 69 |
 | `superuser_reserved_connections` | 3 |
 | Patroni and monitoring (`postgres_exporter`) | 4 |
@@ -1505,7 +1568,7 @@ Restored sizing notes:
 
 The numeric values are proposed and are fixed after LT-01 to LT-06 and LT-09 succeed on the actual server (SAD-OI-05).
 
-13.5 Peak Mitigation
+## 13.5 Peak Mitigation
 
 Peak mitigation relies on six mechanisms:
 
@@ -1516,7 +1579,7 @@ Peak mitigation relies on six mechanisms:
 5. Responding with 503 and Retry-After instead of waiting in a queue.
 6. Moving reports to ums_ro.
 
-13.6 Monitoring and Alerting
+## 13.6 Monitoring and Alerting
 
 The following metrics are monitored: cl_waiting, sv_active, and maxwait from PgBouncer, the borrowing time for each module Pool, and the connections per role compared with CONNECTION LIMIT.
 
@@ -1526,15 +1589,18 @@ Alert rules:
 - maxwait greater than one second.
 - Usage above 80% of the limit.
 
-Section 14: Valkey and the Cache
 
-14.1 Allowed and Prohibited Uses
+---
+
+# Section 14: Valkey and the Cache
+
+## 14.1 Allowed and Prohibited Uses
 
 | Allowed | Prohibited (P-03) |
-|---|---|
+| --- | --- |
 | Cache-aside for reads, Pub/Sub for real time and wake-up, non-critical rate limits, single-use WS tickets (SET NX), dpop_jti as a first layer, and the revocation pulse | A source of truth for any data. The revocation list's source is identity.token_revocation (X-08). And Valkey is not relied on for any security limit without a local fallback |
 
-14.2 Keys and Timeouts
+## 14.2 Keys and Timeouts
 
 - Key format: {env}:{module}:{tenant_id}:{entity}:{id}:v{n}.
 - Every key has a mandatory TTL.
@@ -1547,20 +1613,24 @@ The exam unlock key (X-28, Y-08): K_release is written to Valkey only five minut
 - It is not served before T0 according to the server clock.
 - When the key is absent from Valkey, it is read from exam.exam_key in PostgreSQL.
 
-14.3 Immediate Invalidation
+## 14.3 Immediate Invalidation
 
 The events identity.permissions_changed and identity.tokens_revoked follow this path: Pub/Sub, then the local LRU, then Valkey. This is complemented by a periodic sync from PostgreSQL every 5 seconds that guarantees consistency if a Pub/Sub message is lost.
 
-14.4 Resilience (X-07)
+## 14.4 Resilience (X-07)
 
 - Valkey with a primary instance and three Sentinels, with RDB enabled.
 - Restarting the primary is delayed until promotion completes, to prevent an empty primary from returning and wiping the replicas.
 - When Valkey fails: work continues without a cache, local rate limits are applied, and the jti in PostgreSQL is used. This is verified by LT-05, S-01, and S-08.
 
-Section 15: Security Architecture
 
-15.1 Authentication and Sessions [Proposed – ADR-17, [Gate] G-SEC]
+---
 
+# Section 15: Security Architecture
+
+## 15.1 Authentication and Sessions [Proposed – ADR-17, [Gate] G-SEC]
+
+```mermaid
 sequenceDiagram
     participant App as Client
     participant G as Google
@@ -1574,9 +1644,10 @@ sequenceDiagram
     I-->>App: access ES256 15m + refresh
     App->>K: request + DPoP + nonce
     K->>K: verify sig, DPoP, in-memory revocation
+```
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | Login | Google ID Token with DPoP (RFC 9449). A non-extractable P-256 key on the device |
 | Response cases | 403 for an unregistered account. tenant_selection_required for two minutes for someone with more than one university (SAD-OI-11). 409 for an unbound device, and it is directed to SAGA-03. And the Google outage path is in SAD-OI-07 |
 | Access token | ES256, valid for 15 minutes, and bound to cnf.jkt |
@@ -1591,7 +1662,7 @@ sequenceDiagram
 | jti | Stored in Valkey and in identity.dpop_jti_used, and cleaned up after 10 minutes |
 | Revocation | Its source is identity.token_revocation. The memory is synced every 5 seconds, with a Pub/Sub pulse |
 
-15.2 Authorization
+## 15.2 Authorization
 
 Authorization passes through four layers:
 
@@ -1608,8 +1679,9 @@ The proctor portal:
 - A lock for 15 minutes after 5 failed attempts.
 - The interpretation of FR-EXM-042 (a one-time word for the special case) is in SAD-OI-25.
 
-15.3 WebSocket Tickets [Proposed – ADR-33]
+## 15.3 WebSocket Tickets [Proposed – ADR-33]
 
+```mermaid
 sequenceDiagram
     participant C as Client
     participant K as Kernel
@@ -1621,6 +1693,7 @@ sequenceDiagram
     WS->>WS: verify sig with key loaded at startup
     WS->>V: SET NX jti
     WS-->>C: open, subscribe to authorized channels
+```
 
 Connection rules:
 
@@ -1630,27 +1703,27 @@ Connection rules:
 - Nginx settings: proxy_read_timeout 75s, and a ping every 25 seconds.
 - Test: S-06.
 
-15.4 Encryption
+## 15.4 Encryption
 
 | Level | Decision |
-|---|---|
+| --- | --- |
 | Transport | TLS 1.3 |
 | Disk | LUKS |
 | Objects | AES-256-GCM in a DEK/KEK pattern, with a KEK per tenant in OpenBao (ADR-32, CR-02) |
 | Mobile | SQLite3MultipleCiphers (9.2) |
 | OpenBao | Three Raft nodes, and unsealing with Shamir using three shares out of five |
 
-15.5 Audit
+## 15.5 Audit
 
 - Writing through audit.append() in the same operation's transaction.
 - chain_pending every two seconds links the entries into a hash chain.
 - A WORM anchor every hour in the audit-anchor bucket.
 - The entry carries no personal data (X-29).
 
-15.6 What Crosses the Border
+## 15.6 What Crosses the Border
 
 | Destination | What is sent |
-|---|---|
+| --- | --- |
 | FCM | The device token and an opaque wake-up |
 | AI provider | A scrubbed answer with an opaque identifier |
 | SMTP | Email |
@@ -1659,7 +1732,7 @@ Connection rules:
 
 Every new destination requires updating this table.
 
-15.7 Supply Chain
+## 15.7 Supply Chain
 
 - cargo-deny, pnpm audit, and a Dart dependency check.
 - SBOM in CycloneDX format.
@@ -1667,23 +1740,23 @@ Every new destination requires updating this table.
 - Base images pinned by digest.
 - No dependencies from undeclared sources.
 
-15.8 Device Limits
+## 15.8 Device Limits
 
 The weights and constraints are in 9.3 and 9.4.
 
-15.9 Failure Guarantees
+## 15.9 Failure Guarantees
 
 | Failure | Behavior |
-|---|---|
+| --- | --- |
 | OpenBao | Tokens continue because the keys are in memory. No startup for new instances and no rotation, and zero forced logouts within 4 hours (S-07) |
 | Valkey | 14.4 |
 | Google | No new logins, and existing sessions continue for up to 30 days (SAD-OI-07) |
 | Primary | 21.1 |
 
-15.10 Key Lifecycle [Proposed – ADR-31, X-01]
+## 15.10 Key Lifecycle [Proposed – ADR-31, X-01]
 
 | Key | Generation | Storage | Use | Rotation and destruction |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | K_dpop | On the device | Keystore, non-extractable | DPoP and COSE signing | A new device or a new loan |
 | K_dev | On the server | Wrapped import (WrappedKeyEntry, API 28 or later) into the Keystore, and an encrypted copy on the server | KEK_off for the offline exam | Revoked with the device |
 | K_ble | On the server | Wrapped import | The rotating code | Per semester [To be completed] |
@@ -1691,6 +1764,7 @@ The weights and constraints are in 9.3 and 9.4.
 | Tenant KEK | OpenBao | Transit | DEK | Destruction when the tenant is terminated |
 | Public identifier key | The platform | OpenBao | hmac8 | Non-rotatable (TD-07) |
 
+```mermaid
 sequenceDiagram
     participant D as Device
     participant I as Identity
@@ -1700,13 +1774,14 @@ sequenceDiagram
     I->>I: generate K_dev, wrap for device
     I-->>D: wrapped K_dev
     D->>D: import into Keystore
+```
 
 It is tested by SP-04, M-11, and S-10. And category C is handled in SAD-OI-08.
 
-15.11 Threat Model (STRIDE)
+## 15.11 Threat Model (STRIDE)
 
 | Category | Main threat | Mitigation |
-|---|---|---|
+| --- | --- | --- |
 | Spoofing | Token theft | DPoP |
 | Tampering | Modifying offline answers | The COSE chain and the closing code |
 | Repudiation | Denying a decision | Audit with a hash chain |
@@ -1714,10 +1789,10 @@ It is tested by SP-04, M-11, and S-10. And category C is handled in SAD-OI-08.
 | DoS | The T0 peak | The quota and Jitter |
 | Elevation | A SECURITY DEFINER function | Pinning search_path |
 
-15.12 Security Tests
+## 15.12 Security Tests
 
 | Identifier | Test |
-|---|---|
+| --- | --- |
 | S-01 | Revocation stays in effect when Valkey is lost |
 | S-02 | Cross-tenant access is rejected at all points |
 | S-03 | DPoP replay is rejected |
@@ -1733,7 +1808,7 @@ It is tested by SP-04, M-11, and S-10. And category C is handled in SAD-OI-08.
 Security tests S-01 to S-11
 
 | # | Test | Success criterion |
-|---|---|---|
+| --- | --- | --- |
 | S-01 | Stopping Valkey under load | Authentication, authorization, and revocation are 100% correct, and no revoked token is accepted |
 | S-02 | Requesting another tenant's identifiers at all points | 403 and a SECURITY.CROSS_TENANT_ACCESS event in 100% of cases (AC-039) |
 | S-03 | Replaying a DPoP proof, a proof without a Nonce, and a proof with a wrong ath | Rejection of all, and acceptance of the automatic retry with the new Nonce |
@@ -1746,9 +1821,12 @@ Security tests S-01 to S-11
 | S-10 | Key provisioning: a forged attestation, replaying a wrapped bundle on another device, or a wrong challenge | Rejection of all, and the key is not imported on any device other than its own |
 | S-11 | Deploying an unsigned image, or a dependency with a prohibited license | Deployment or the build is rejected |
 
-Section 16: Offline Work [Proposed – ADR-10, [Gate] G-OFF]
 
-16.1 Sync
+---
+
+# Section 16: Offline Work [Proposed – ADR-10, [Gate] G-OFF]
+
+## 16.1 Sync
 
 - local_outbox on the device.
 - Items are signed with COSE (6.5).
@@ -1757,7 +1835,7 @@ Section 16: Offline Work [Proposed – ADR-10, [Gate] G-OFF]
 - The server accepts the current op_version and the two previous versions.
 - Time is computed with the monotonic clock, boot_count, and server_time_offset.
 
-16.2 The Exam with Disconnection
+## 16.2 The Exam with Disconnection
 
 Opening:
 
@@ -1779,7 +1857,7 @@ Verification within 24 hours: if everything is valid the paper moves to LATE_REP
 The associated values (24 hours, 120 seconds, the 20% limit, the Jitter, and a hall code or a code per student) are in SAD-OI-09. And the proctor quorum is in SAD-OI-15. And they are tested by T-01 to T-12 and LT-10. Offline exam threat tests (restored from 3.1):
 
 | Identifier | Threat or case | Handling and verification criterion |
-|---|---|---|
+| --- | --- | --- |
 | T-01 | Changing the clock | Relying on the monotonic clock, not the system clock alone |
 | T-02 | Restart | Verifying `boot_count` and resuming from the checkpoint (M-07) |
 | T-03 | Restoring an old copy | Rejecting any state that precedes the last recorded anchor |
@@ -1793,7 +1871,7 @@ The associated values (24 hours, 120 seconds, the 20% limit, the Jitter, and a h
 | T-11 | Leaking the hall code outside the hall | Requiring a barcode attendance record in the same hall |
 | T-12 | Guessing the hall code | At least 50 bits, a lock after 5 attempts, and the HMAC key inside the Keystore |
 
-16.3 Attendance via Bluetooth [[Gate] G-BLE]
+## 16.3 Attendance via Bluetooth [[Gate] G-BLE]
 
 - The code: Trunc16(HMAC(K_ble, nonce‖slot)) changes every 30 seconds. Trunc16 means 16 bytes (N-07).
 - Scanning for at least 30 minutes (BR-014).
@@ -1801,27 +1879,32 @@ The associated values (24 hours, 120 seconds, the 20% limit, the Jitter, and a h
 - Every manual modification is recorded in violation_log (BR-019).
 - The fallback: QR or the barcode.
 
-Section 17: Events and Integration [Approved – ADR-05, [Gate] G-EVT]
 
-17.1 The Pattern
+---
 
+# Section 17: Events and Integration [Approved – ADR-05, [Gate] G-EVT]
+
+## 17.1 The Pattern
+
+```mermaid
 flowchart LR
     TX["module tx: work + outbox"] --> RL["relay leader"] --> EL["messaging.event_log"] --> C["consumer: inbox + offset"]
+```
 
-17.2 The Single Writer
+## 17.2 The Single Writer
 
 - A single leader with a messaging.writer_lease lease and a fencing epoch.
 - It writes with relay_batch, which rejects any old epoch.
 - Event ordering is by log_seq.
 
-17.3 The Envelope
+## 17.3 The Envelope
 
 The Envelope carries the fields: event_id, event_type, schema_version, tenant_id, occurred_at, correlation_id, producer, and payload.
 
-17.4 Guarantees and the Event Catalog
+## 17.4 Guarantees and the Event Catalog
 
 | Guarantee | Meaning |
-|---|---|
+| --- | --- |
 | G1 | No loss |
 | G2 | No duplication in effect (Inbox) |
 | G3 | Ordering per aggregate |
@@ -1829,12 +1912,12 @@ The Envelope carries the fields: event_id, event_type, schema_version, tenant_id
 
 The main events: payment.balance_changed, attendance.ratio_updated, cohort.document_verified, identity.*, exam.paper_finalized, integrity.verdict_final, aigrading.suggestion_ready, kernel.job_due, and tenancy.tenant_status_changed. And the complete list is in contracts/events/.
 
-17.5 Event Tests
+## 17.5 Event Tests
 
 The tests are executed on the target topology in the staging environment. And in the pilot profile E-05 is executed by restarting PostgreSQL instead of a Failover; because Patroni does not exist in that topology.
 
 | Identifier | Case | Required result |
-|---|---|---|
+| --- | --- | --- |
 | E-01 | The Relay crashes before appending | The rows are moved in the next cycle without loss |
 | E-02 | A crash after appending and before committing | Full rollback, then re-transfer, and zero duplication |
 | E-03 | Losing the lease during the batch | Rejection because of `epoch`, a rollback, and the new leader completes |
@@ -1847,10 +1930,10 @@ The tests are executed on the target topology in the staging environment. And in
 | E-10 | Valkey down throughout the test | No effect on correctness, and the lag within 5 seconds |
 | E-11 | A poison event | The DLQ after 10 attempts, halting the Aggregate alone, and a successful retry after the fix |
 
-17.6 The Sagas
+## 17.6 The Sagas
 
 | Saga | Steps | Compensation |
-|---|---|---|
+| --- | --- | --- |
 | SAGA-01 Creating a student or import | (1) Dry-run and a report per row (AC-050). (2) Admin confirmation. (3) Identity: creating the account and the directory entry. (4) Cohorts: creating the profile. (5) Notifications: the notification | Failure of step 4 deactivates the account and the directory entry. The deduplication key: `import_job_id:row` |
 | SAGA-02 Scheduling an exam | (1) Accepting the request. (2) Reserving resources. (3) Granting proctor permissions. (4) Moving to `SCHEDULED` with a `deadline_task` to generate packs and the hall code. (5) The notification | Failure of step 3 releases the reservation, and failure of step 2 offers an alternative |
 | SAGA-03 Changing a device | The change request, then approval (the admin, or the Owner for the Main Admin), then revoking the old device and its keys with `revoked_at` and the reason, then provisioning the new device's keys (15.10), then the notification | When provisioning fails, the new device stays without an offline exam or BLE until retry, and the admin is notified |
@@ -1862,16 +1945,19 @@ Every step is an Idempotent command with the key `saga_id:step`. And the state i
 
 ACID boundaries: what must be atomic stays inside a single module.
 
-Section 18: Critical Flows and Supporting Services
 
-18.1 Attendance
+---
+
+# Section 18: Critical Flows and Supporting Services
+
+## 18.1 Attendance
 
 16.3, and FR-ATT-023.
 
-18.2 The Online Exam
+## 18.2 The Online Exam
 
 | Step | Detail |
-|---|---|
+| --- | --- |
 | Before the exam | Weightings 100% (BR-021), bank confirmation (BR-023), and SAGA-02 |
 | Packs | Sixty minutes before T0 (BR-033) |
 | Eligibility | A check (6.3.1) |
@@ -1879,11 +1965,11 @@ Section 18: Critical Flows and Supporting Services
 | During the exam | Sync every 30 seconds |
 | Delivery | With an Idempotency-Key, and the response ACCEPTED or DUPLICATE |
 
-18.3 The Offline Exam
+## 18.3 The Offline Exam
 
 16.2.
 
-18.4 Grading
+## 18.4 Grading
 
 - AIGrading after paper_finalized.
 - Human review is mandatory (CN-10).
@@ -1891,14 +1977,14 @@ Section 18: Critical Flows and Supporting Services
 - The target: under 3 minutes per paper, and under two hours for 300 papers, without exceeding 8 parallel tasks (NFR-PERF-008).
 - The acceptance limits are in SAD-OI-21.
 
-18.5 Finance
+## 18.5 Finance
 
 - The payment notification is checked with a perceptual fingerprint to detect suspicion.
 - SAGA-06.
 - Cash payment is final immediately (BR-043).
 - No integration with payment gateways (CN-07).
 
-18.6 Scheduling, Chat, and Lecturer Work
+## 18.6 Scheduling, Chat, and Lecturer Work
 
 - Import through SAGA-01.
 - Preventing booking conflicts with an exclusion constraint (BR-055/056).
@@ -1906,7 +1992,7 @@ Section 18: Critical Flows and Supporting Services
 - Student-to-student chat is behind a feature flag until SAD-OI-20 is resolved.
 - Lecturer work FR-LEC-001 to 010 through /bff/v1/lecturer/*.
 
-18.7 Files [ADR-32]
+## 18.7 Files [ADR-32]
 
 - An S3 interface, and the product is in SAD-OI-23. The candidates: Ceph RGW, Garage, and SeaweedFS, after the MinIO repository was archived on 25 April 2026 (Source).
 - Buckets: quarantine, t-{tenant}, exam-pkg, archive, and audit-anchor (WORM).
@@ -1914,15 +2000,19 @@ Section 18: Critical Flows and Supporting Services
 - Magic Bytes and ClamAV checks, and a 25MB limit.
 - Rejecting video (BR-054).
 
-18.8 Notifications and Reports
+## 18.8 Notifications and Reports
 
 - Notifications through Notifications with its channels (FCM, email, and the in-app center).
 - Reports are read from ums_ro, and their files are generated with Typst.
 
-Section 19: Deployment
 
-19.1 Deployment Diagram
+---
 
+# Section 19: Deployment
+
+## 19.1 Deployment Diagram
+
+```mermaid
 flowchart TB
     subgraph SiteA["Site A - Sudan"]
       LB["Nginx x2 VIP"] --> APP["ums-server roles + ums-web"]
@@ -1935,15 +2025,16 @@ flowchart TB
       BK["pgBackRest repo + object replica"]
     end
     PG -->|"WAL archive"| BK
+```
 
-19.2 The Deployment Tool
+## 19.2 The Deployment Tool
 
 Helm or Compose. The migration is executed as a pre-task, and a PDB and a NetworkPolicy are added for each role.
 
-19.3 The Pilot Profile [ADR-25, DR-01, SAD-OI-18]
+## 19.3 The Pilot Profile [ADR-25, DR-01, SAD-OI-18]
 
 | Item | Decision |
-|---|---|
+| --- | --- |
 | Scope | The topology as containers on a single server at Site A, with a mandatory second server at Site B for backups and restore |
 | Initial specifications | 16 cores at 2.8GHz or higher, 64GB DDR5 ECC, two NVMe drives with PLP in RAID1, storage for backups, and a UPS and a generator. These are initial unmeasured values, and are fixed by LT tests on the actual server |
 | PostgreSQL | A single instance without Patroni. WAL is archived to Site B. There is no Hot Standby; so the zero-loss guarantee under a single failure falls away, and QA-06 in this profile becomes an RPO tied to `archive_timeout` |
@@ -1954,22 +2045,28 @@ Helm or Compose. The migration is executed as a pre-task, and a PDB and a Networ
 
 This pilot profile does not achieve the guarantees of the target topology and must not be described as equivalent to it; and its operation remains conditional on the DR-01 decision and the G-DR gate.
 
-19.4 Configuration and Secrets
+## 19.4 Configuration and Secrets
 
 - Templates in deploy/config contain no secrets.
 - Secrets are read from OpenBao at startup.
 - Each module and each tenant has its own settings and flags.
 
-Section 20: Scaling and Performance
+
+---
+
+# Section 20: Scaling and Performance
 
 - The targets: QA-01 and 11.5.
 - The mechanisms: 13.4, 13.5, and 7.1.
 - Horizontal scaling is done by increasing api instances after recalculating 13.4.
 - The cost drivers are in 24.4.
 
-Section 21: Resilience and Recovery [ADR-16, [Gate] G-DR]
 
-21.1 Patroni
+---
+
+# Section 21: Resilience and Recovery [ADR-16, [Gate] G-DR]
+
+## 21.1 Patroni
 
 The proposed settings restored from 3.1, and fixed by a G-DR test on the staging environment before launch:
 
@@ -1999,7 +2096,7 @@ The operational semantics:
 
 Manual promotion to Site B is subject to the approved RPO (21.2).
 
-21.2 Backup and Restore
+## 21.2 Backup and Restore
 
 - pgBackRest with full and differential backups, with continuous WAL archiving to Site B, and encrypted backups.
 - An RTO not exceeding 4 hours (NFR-AVL-004).
@@ -2008,7 +2105,7 @@ Manual promotion to Site B is subject to the approved RPO (21.2).
 The backup policy restored from 3.1:
 
 | Item | Policy |
-|---|---|
+| --- | --- |
 | PostgreSQL | pgBackRest: a full backup weekly, a differential backup daily, and continuous WAL archiving to Site B with `archive_timeout = 60s` |
 | Object storage | Continuous copying to Site B |
 | OpenBao | Snapshots every 15 minutes to Site B |
@@ -2017,20 +2114,23 @@ The backup policy restored from 3.1:
 
 This policy is reviewed after SAD-OI-04 is resolved, and is tested in practice in the G-DR exercise; and the expected restore times are not considered a substitute for measurement.
 
-21.3 Storage
+## 21.3 Storage
 
 Copying objects to Site B. And the WORM alternative is determined within SAD-OI-23.
 
-21.4 The Exercise
+## 21.4 The Exercise
 
 A full restore exercise at Site B before launch and periodically, and its guide is runbooks/dr-exercise.md. The RTO is measured in it, and the audit chain and isolation are verified.
 
-Section 22: Testing
 
-22.1 Types
+---
+
+# Section 22: Testing
+
+## 22.1 Types
 
 | Type | Location |
-|---|---|
+| --- | --- |
 | Unit | Next to the code |
 | Boundaries | xtask and Lint |
 | Database | RLS and functions |
@@ -2047,7 +2147,7 @@ Section 22: Testing
 Load scenarios:
 
 | Identifier | Scenario | Success criterion |
-|---|---|---|
+| --- | --- | --- |
 | LT-01 | Opening 2,000 examinees at T0 with Jitter | p95 under 2s, no timeouts in Pools, and every 503 is retried successfully within 30 seconds |
 | LT-02 | Syncing 2,000 devices every 30 seconds for two hours, with 500 events per second | p95 under 2s, outbox_lag under 5s, and an average cl_waiting of zero |
 | LT-03 | Delivering 2,000 papers within two minutes with 5 retries | Under 5s, zero loss, and zero duplication |
@@ -2059,10 +2159,10 @@ Load scenarios:
 | LT-09 | 2,000 examinees behind a single NAT | No rejection because of the rate limit |
 | LT-10 | An offline hall with 300 students | Opening 100% within two minutes, scanning not exceeding 7 seconds per student, and 100% matching after sync |
 
-22.2 The Gates
+## 22.2 The Gates
 
 | Gate | Condition | Environment |
-|---|---|---|
+| --- | --- | --- |
 | G-POOL | LT-01 to LT-06 and LT-09 | The actual server |
 | G-EVT | E-01 to E-11 | Staging |
 | G-SEC | S-01 to S-11, and an external penetration test with no open critical or high findings | Staging |
@@ -2071,10 +2171,10 @@ Load scenarios:
 | G-BLE | LT-07 and M-05 | An actual hall |
 | G-MOB | M-01 to M-15 on the three categories | Actual devices |
 
-22.3 Device Categories
+## 22.3 Device Categories
 
 | Category | Specifications |
-|---|---|
+| --- | --- |
 | A | Android 14 or later, with StrongBox and wrapped import support |
 | B | Android 9 to 13, with a TEE without StrongBox |
 | C | The minimum supported version (SAD-OI-08) or Android Go |
@@ -2083,10 +2183,10 @@ Each category is tested on at least two brands.
 
 Mobile tests: M-01 login, M-02 RTL, M-03 the encrypted database, M-04 sync under Doze, M-05 BLE with the screen off, M-06 duplicate delivery, M-07 and M-08 offline, M-09 updating without erasing local_outbox, M-10 loan expiry, M-11 key provisioning, M-12 exiting screen pinning on a personal device and Lock Task on a Device Owner device, M-13 FLAG_SECURE and monitoring the voice assistant, clipboard, and shade, M-14 the institutional device, and M-15 COSE matching between Dart and Rust.
 
-22.4 Spikes
+## 22.4 Spikes
 
 | Identifier | Spike | Blocks |
-|---|---|---|
+| --- | --- | --- |
 | SP-01 | The behavior of [users] in PgBouncer | 13.1 |
 | SP-02 | [Reserved] | — |
 | SP-03 | Deterministic CBOR and COSE in Dart | Sync |
@@ -2096,12 +2196,15 @@ Mobile tests: M-01 login, M-02 RTL, M-03 the encrypted database, M-04 sync under
 | SP-07 | A mobile crash tool inside Sudan | 24.1 |
 | SP-08 | Client generators (OpenAPI 3.1) | 11.6 |
 
-Section 23: CI/CD
 
-23.1 The Stages
+---
+
+# Section 23: CI/CD
+
+## 23.1 The Stages
 
 | # | Stage | Success condition |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Lint and formatting | Zero warnings |
 | 2 | Boundaries: check-arch, check-sql, check-pools, and web and mobile Lint | Zero violations |
 | 3 | Unit tests | Full pass |
@@ -2116,14 +2219,14 @@ Section 23: CI/CD
 | 12 | Approval | Human approval |
 | 13 | Production | Outside exam windows |
 
-23.2 Building by What Is Affected
+## 23.2 Building by What Is Affected
 
 - Path filters run only the affected parts.
 - Changing contracts/ runs all three parts.
 - The full suite runs nightly.
 - The mobile build is in a separate pipeline (mobile-release.yml).
 
-23.3 The Rules
+## 23.3 The Rules
 
 - No merge without review.
 - A deployment lock during exam windows.
@@ -2131,16 +2234,19 @@ Section 23: CI/CD
 - Rollback by redeploying the previous version.
 - The CI platform, deployment runners, and the image registry are in SAD-OI-26.
 
-Section 24: Monitoring and Operations
 
-24.1 Monitoring (NFR-SCL-003)
+---
+
+# Section 24: Monitoring and Operations
+
+## 24.1 Monitoring (NFR-SCL-003)
 
 - tracing with OpenTelemetry, and moving data to Tempo, Loki, and Prometheus.
 - Every log carries a Correlation-ID.
 - Client crashes are collected by a tool inside Sudan (SP-07).
 - The core metrics: p95, the quota, the Pools (13.6), outbox_lag, the DLQ, and replication lag.
 
-24.2 Operations
+## 24.2 Operations
 
 - The guides are in docs/runbooks.
 - A readiness checklist 24 hours before an exam window, and a freeze one hour before it.
@@ -2148,10 +2254,10 @@ Section 24: Monitoring and Operations
 - Maintenance outside the windows (NFR-AVL-005).
 - A blameless review within 5 working days.
 
-24.3 Technical Debt
+## 24.3 Technical Debt
 
 | Identifier | Item |
-|---|---|
+| --- | --- |
 | TD-01 | The single server |
 | TD-02 | No Broker |
 | TD-03 | Cheating is monitored heuristically |
@@ -2160,18 +2266,21 @@ Section 24: Monitoring and Operations
 | TD-06 | The Google emergency path is unresolved |
 | TD-07 | The HMAC identifier is non-rotatable |
 
-24.4 Cost
+## 24.4 Cost
 
 There are no prices in this version [To be completed after SAD-OI-04 and SAD-OI-06 are resolved]. The cost drivers: servers, storage, bandwidth, AI, the Google Play account, MDM, and penetration testing.
 
-Section 25: Privacy and Data Governance
 
-25.1 The Framework and Categories
+---
+
+# Section 25: Privacy and Data Governance
+
+## 25.1 The Framework and Categories
 
 There is no independent Sudanese data protection legislation, and the closest reference is the Electronic Transactions Act of 2007.
 
 | Category | Treatment |
-|---|---|
+| --- | --- |
 | Highly sensitive | End-to-end encryption, access audit, and deletion after 5 years |
 | Academic and financial | No deletion |
 | Operational | Deleted after 30 to 90 days |
@@ -2183,10 +2292,10 @@ The principles:
 - Export through the Main Admin.
 - Notification of incidents within 72 hours.
 
-25.2 Tenant Lifecycle
+## 25.2 Tenant Lifecycle
 
 | Stage | What happens |
-|---|---|
+| --- | --- |
 | Creation | The tenant record, a KEK, and a private bucket |
 | Operation | Normal work |
 | Suspension | Read-only |
@@ -2194,16 +2303,19 @@ The principles:
 
 [To be completed: contract durations.]
 
-25.3 First-Time Creation
+## 25.3 First-Time Creation
 
 Creating the first tenant and the Owner account is done with a command-line tool inside migrate. [To be completed]
 
-Section 26: Architecture Decision Record
 
-26.1 The Decisions
+---
+
+# Section 26: Architecture Decision Record
+
+## 26.1 The Decisions
 
 | ADR | Decision | Status |
-|---|---|---|
+| --- | --- | --- |
 | ADR-01 to ADR-04, ADR-06 to ADR-09, ADR-11, and ADR-12 | The historical content is not present in the available text of 3.1; it cannot be restored without the archive of versions 1.1 and 2.0 or the original ADR files. | — |
 | ADR-05 | The single writer | [Approved], G-EVT |
 | ADR-10 | The exam with disconnection | [Proposed], G-OFF |
@@ -2228,16 +2340,19 @@ Section 26: Architecture Decision Record
 | ADR-37 | Contracts | [Proposed] |
 | ADR-38 | Migrations | [Proposed] |
 
-26.2 Numbering Rules
+## 26.2 Numbering Rules
 
 - A number is not reused.
 - ADR-13, ADR-14, ADR-18, ADR-19, ADR-26, and ADR-27 are consumed numbers [To be completed: their content].
 - The format: the context, then the decision, then the alternatives, then the consequences.
 
-Section 27: Risks
+
+---
+
+# Section 27: Risks
 
 | Identifier | Risk | Handling |
-|---|---|---|
+| --- | --- | --- |
 | AR-01 | Lack of experience in Rust and Flutter | Templates and mandatory review (SAD-OI-19) |
 | AR-02 | A panic or a heavy loop | Catching panics, isolating heavy work in jobs, the quota, and running multiple instances |
 | AR-03 | Erosion of module boundaries | CI checks |
@@ -2257,12 +2372,15 @@ Section 27: Risks
 | AR-17 | Keystore variation between devices | The three categories and SP-04 |
 | AR-18 | An outage because of Pinning | Three fingerprints (9.1) |
 
-Section 28: Open Issues and Change Requests
 
-28.1 Open Issues
+---
+
+# Section 28: Open Issues and Change Requests
+
+## 28.1 Open Issues
 
 | Identifier | Issue | Blocks | Party |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | SAD-OI-04 | Hosting and the second site | Launch | Product Owner |
 | SAD-OI-05 | The actual measurement server | Launch | Product Owner |
 | SAD-OI-06 | The AI provider and its cost | Launch | Product Owner |
@@ -2288,21 +2406,24 @@ Section 28: Open Issues and Change Requests
 
 Numbering notes: SAD-OI-01 and SAD-OI-02 are unused, SAD-OI-03 is closed, and SAD-OI-12 is cancelled by CR-01.
 
-28.2 Requests
+## 28.2 Requests
 
 | Request | Content | Status |
-|---|---|---|
+| --- | --- | --- |
 | CR-01 | Splitting the backend into more than one binary | Withdrawn |
 | CR-02 | Withdrawing MinIO and KES from item 12a | Pending, awaiting signature |
 
-28.3 The Change Request Mechanism
+## 28.3 The Change Request Mechanism
 
 A change request goes through the following steps: submitting it with its justifications and impact, then the Product Owner's signature, then updating 0.6 and the affected sections.
 
-Section 29: Traceability Matrix
+
+---
+
+# Section 29: Traceability Matrix
 
 | Group | Sections |
-|---|---|
+| --- | --- |
 | FR-AUTH | 15.1, 6.3.1 |
 | FR-OWN | 25.2, 12.2 |
 | FR-ADM | 6.3.2, 8 |
@@ -2326,10 +2447,13 @@ Section 29: Traceability Matrix
 
 The detailed matrix for each requirement is generated by the check-trace tool from code and test tags.
 
-Section 30: Shared Concepts
+
+---
+
+# Section 30: Shared Concepts
 
 | Item | Concept |
-|---|---|
+| --- | --- |
 | 30.1 | Errors (11.1) |
 | 30.2 | Time: UTC, the monotonic clock, and server_time_offset |
 | 30.3 | Arabic and RTL |
@@ -2341,10 +2465,13 @@ The document consistency check fails on: an undefined identifier, an identifier 
 
 Appendices
 
-Appendix A: Glossary
+
+---
+
+# Appendix A: Glossary
 
 | Term | Definition |
-|---|---|
+| --- | --- |
 | Kernel | Module 16, responsible for routing and coordination |
 | Outbox/Inbox | A guarantee of publishing and consumption without loss or duplication |
 | log_seq | The log ordering |
@@ -2356,20 +2483,29 @@ Appendix A: Glossary
 | Lock Task | 9.3 |
 | ums_native | The native capabilities package |
 
-Appendix B: Version 3.1 Log
+
+---
+
+# Appendix B: Version 3.1 Log
 
 Items X-01 to X-42 are merged into this version, and are tracked through the sections mentioned in each item and Appendix E. And items R-01 to R-38 and W-01 to W-32 are resolved.
 
-Appendix C: Version 2.0 Items
+
+---
+
+# Appendix C: Version 2.0 Items
 
 Item V-33 is corrupted, and the texts of V-34 to V-41 are missing.
 
-Appendix D: Licenses and Component Health
+
+---
+
+# Appendix D: Licenses and Component Health
 
 - A semi-annual review of every core component: maintenance status, license, and alternative.
 - MinIO is withdrawn (CR-02).
 | Component | License | Note |
-|---|---|---|
+| --- | --- | --- |
 | PostgreSQL | PostgreSQL License | — |
 | PgBouncer | ISC | — |
 | Patroni and pgBackRest | MIT | — |
@@ -2386,10 +2522,13 @@ Appendix D: Licenses and Component Health
 | Storage candidates: Ceph, Garage, and SeaweedFS | LGPL, AGPL-3.0, and Apache-2.0 respectively | Evaluated in SAD-OI-23 |
 | MinIO | AGPL-3.0 | Withdrawn (CR-02): the community project is archived |
 
-Appendix E: Mapping
+
+---
+
+# Appendix E: Mapping
 
 | Section number in 3.1 | Its number in 3.2 |
-|---|---|
+| --- | --- |
 | 6.4 | 7.1 |
 | 6.6 | 10 |
 | 7 | 7.4 and 11.1 |
@@ -2423,10 +2562,13 @@ Conformance with arc42 and ISO/IEC/IEEE 42010:
 - Viewpoints in sections 4, 5, 7, 12, and 19.
 - Decisions in 26.
 
-Appendix F: References
+
+---
+
+# Appendix F: References
 
 | Reference | Link |
-|---|---|
+| --- | --- |
 | Cargo Workspaces | Source |
 | Flutter Architecture | Source |
 | Drift Encryption | Source |
@@ -2441,11 +2583,11 @@ Appendix F: References
 
 Adopted standards: RFC 9449, RFC 9457, RFC 8594, RFC 8949, ISO/IEC/IEEE 42010, arc42, and C4.
 
-Approval
+### Approval
 
 | Role | Name | Signature | Date |
-|---|---|---|---|
-| Product Owner | [To be completed] | | |
-| The Architect | [To be completed] | | |
+| --- | --- | --- | --- |
+| Product Owner | [Ramez] | cyborg1101 | 12\12\2026 |
+| The Architect | [Ramez] | cyborg1101 | 12\12\2026 |
 
 End of the document SAD_v3.2.md.
