@@ -297,11 +297,17 @@ fn identifier_tokens(section: &str) -> Vec<String> {
 
 /// Recognise a heading line and return `(level, canonical token)`.
 ///
-/// SAD v3.2 writes headings in exactly two shapes, and the parser must know both:
+/// SAD v3.2 writes headings in two shapes, and the parser must know both:
 ///
 /// * `Section 22: Testing` — a top-level section. Level 1.
 /// * `0.6 Unified Decision Status Table` — a numbered subsection. Level equals its
 ///   depth: `0.6` and `22.4` are level 2, `7.4.1` is level 3.
+///
+/// Since the SAD was reformatted as Markdown (commit e9fd30d) every heading is
+/// written with a leading `#` run — `# Section 26: …`, `## 0.6 …`, `### 7.4.1 …`.
+/// That run is stripped first and, when present, is the heading's level
+/// (`#` = 1, `##` = 2, …). A hash-less heading keeps the depth derived from its
+/// shape, so both spellings parse to the same `(level, token)`.
 ///
 /// A third shape is *not* a heading and must not be mistaken for one: an ordered
 /// list item such as `1. The signed annex (ANX).` (SAD line 51). It ends in a dot,
@@ -312,20 +318,40 @@ fn identifier_tokens(section: &str) -> Vec<String> {
 /// matching `Section 22`, and keeps a mid-line `30.6` cross-reference from being
 /// read as the `0.6` heading.
 fn heading_level(line: &str) -> Option<(u8, String)> {
-    let trimmed = line.trim();
+    let mut rest = line.trim();
 
-    if let Some(rest) = trimmed.strip_prefix("Section ") {
-        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    // Markdown heading marker: a run of `#` that is followed by whitespace (or ends
+    // the line). `#hashtag` is prose, not a heading.
+    let mut hashes = 0u8;
+    while let Some(stripped) = rest.strip_prefix('#') {
+        hashes = hashes.saturating_add(1);
+        rest = stripped;
+    }
+    let md_level = if hashes > 0 {
+        if !(rest.is_empty() || rest.starts_with(char::is_whitespace)) {
+            return None;
+        }
+        rest = rest.trim_start();
+        Some(hashes.min(6))
+    } else {
+        None
+    };
+
+    if let Some(after_section) = rest.strip_prefix("Section ") {
+        let digits: String = after_section
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
         if digits.is_empty() {
             return None;
         }
-        let after = &rest[digits.len()..];
+        let after = &after_section[digits.len()..];
         let is_boundary =
             after.is_empty() || after.starts_with(':') || after.starts_with(char::is_whitespace);
-        return is_boundary.then(|| (1, format!("Section {digits}")));
+        return is_boundary.then(|| (md_level.unwrap_or(1), format!("Section {digits}")));
     }
 
-    let token: String = trimmed
+    let token: String = rest
         .chars()
         .take_while(|c| c.is_ascii_digit() || *c == '.')
         .collect();
@@ -337,13 +363,14 @@ fn heading_level(line: &str) -> Option<(u8, String)> {
     if parts.len() < 2 || parts.iter().any(|p| p.is_empty()) {
         return None;
     }
-    let after = &trimmed[token.len()..];
+    let after = &rest[token.len()..];
     let is_boundary =
         after.is_empty() || after.starts_with(':') || after.starts_with(char::is_whitespace);
     if !is_boundary {
         return None;
     }
-    u8::try_from(parts.len()).ok().map(|level| (level, token))
+    let depth = u8::try_from(parts.len()).ok()?;
+    Some((md_level.unwrap_or(depth), token))
 }
 
 /// Slice the body of the section introduced by `start`.
@@ -546,6 +573,27 @@ mod tests {
         );
         assert_eq!(heading_level("22.4 Spikes"), Some((2, "22.4".into())));
         assert_eq!(heading_level("7.4.1 Components"), Some((3, "7.4.1".into())));
+    }
+
+    /// The Markdown spelling of the same headings parses to the same token and a
+    /// level taken from the `#` run: `# Section 26` is level 1, `## 0.6` level 2,
+    /// `## 22.4` level 2, `### 7.4.1` level 3 — and `#hashtag` is not a heading.
+    #[test]
+    fn recognises_markdown_headings() {
+        assert_eq!(
+            heading_level("# Section 26: Architecture Decision Record"),
+            Some((1, "Section 26".into()))
+        );
+        assert_eq!(
+            heading_level("## 0.6 Unified Decision Status Table"),
+            Some((2, "0.6".into()))
+        );
+        assert_eq!(heading_level("## 22.4 Spikes"), Some((2, "22.4".into())));
+        assert_eq!(
+            heading_level("### 7.4.1 Components"),
+            Some((3, "7.4.1".into()))
+        );
+        assert_eq!(heading_level("#hashtag is prose"), None);
     }
 
     /// A heading must not be recognised from inside a line: the `30.6`
