@@ -366,13 +366,25 @@ jobs:
         run: npm run demo:phase0
 
   # ---------------------------------------------------------------------------
+  # SP-01: verify PgBouncer 1.23's per-user [users] pool_size (SAD 13.1).
+  # ---------------------------------------------------------------------------
+  sp-01:
+    name: SP-01 - PgBouncer [users] pool_size
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify PgBouncer 1.23.1 per-user pool_size
+        run: bash db/tests/sp-01-pgbouncer-users.sh
+
+  # ---------------------------------------------------------------------------
   # One verdict. Skipped is not "green" here: every stage is unconditional, so a
   # skip can only mean something went wrong, and this job says so.
   # ---------------------------------------------------------------------------
   nightly:
     name: Nightly
     if: always()
-    needs: [rust, web, mobile, database, supply-chain, legacy]
+    needs: [rust, web, mobile, database, supply-chain, legacy, sp-01]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -394,6 +406,7 @@ jobs:
           note database     "${{ needs.database.result }}"
           note supply-chain "${{ needs.supply-chain.result }}"
           note legacy       "${{ needs.legacy.result }}"
+          note sp-01        "${{ needs.sp-01.result }}"
 
           {
             echo "### Nightly summary"
@@ -406,6 +419,7 @@ jobs:
             echo "| Database (5,6) | ${{ needs.database.result }} |"
             echo "| Supply chain (7) | ${{ needs.supply-chain.result }} |"
             echo "| Legacy | ${{ needs.legacy.result }} |"
+            echo "| SP-01 PgBouncer [users] | ${{ needs.sp-01.result }} |"
             echo ""
             echo "Stage 7 must be green; any supply-chain finding fails the nightly."
             echo "See docs/where_we_are/in_building/ci-02/reports/ci-02.md."
