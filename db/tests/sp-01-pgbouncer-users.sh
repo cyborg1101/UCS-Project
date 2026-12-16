@@ -66,7 +66,7 @@ chmod 644 "$TMP/pgbouncer.ini" "$TMP/userlist.txt"
 
 docker run -d --name "$PGB" --network "$NET" -p "127.0.0.1:$PORT:6432" \
   -v "$TMP:/etc/pgbouncer:ro" \
-  pgbouncer/pgbouncer:1.23.1 >/dev/null
+  mirror.gcr.io/edoburu/pgbouncer:v1.23.1-p3 >/dev/null
 
 for _ in $(seq 1 40); do
   if psql -h 127.0.0.1 -p "$PORT" -U app_a -d postgres -Atc "select 1" >/dev/null 2>&1; then break; fi
