@@ -216,14 +216,18 @@ jobs:
       # Stage 6 compares the branch chain against the previous release. That
       # snapshot is the quarantined TS kernel's schema built from its own
       # migrations, recreated here so a fresh CI container can reproduce it.
+      # The legacy migrations hard-code the database name `ucs` (REVOKE/GRANT ON
+      # DATABASE ucs in 0002_platform_schemas.sql), so the snapshot is built as
+      # `ucs` and then renamed to `ucs_baseline_a` for stage 6.
       - name: Build previous-release snapshot database (legacy TS kernel)
         working-directory: legacy/ts-kernel
-        env:
-          PGDATABASE: ucs_baseline_a
         run: |
           npm ci
           npm run db:roles
           npm run db:migrate
+          psql -h "${PGHOST:-127.0.0.1}" -p "${PGPORT:-5432}" -U "${PGUSER:-postgres}" \
+            -d postgres -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE ucs RENAME TO ucs_baseline_a"
 
       # One script, shared with ci.yml, so the delicate ordering exists once.
       - name: Database chain

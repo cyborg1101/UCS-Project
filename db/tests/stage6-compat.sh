@@ -15,7 +15,7 @@
 # Usage:  bash db/tests/stage6-compat.sh
 #   SNAP_DB   snapshot database to clone   (default ucs_baseline_a)
 #   WORK_DB   disposable clone name        (default ucs_m4_compat)
-#   PSQL      how to reach the cluster     (default "sudo -u postgres psql")
+#   PSQL      how to reach the cluster     (default psql -h 127.0.0.1 -p 5432 -U postgres)
 set -u
 
 SNAP="${SNAP_DB:-ucs_baseline_a}"
