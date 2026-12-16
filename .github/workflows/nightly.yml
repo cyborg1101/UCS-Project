@@ -141,6 +141,15 @@ jobs:
         with:
           node-version: 22
 
+      # Pinned Flutter/Dart SDK so EC-22's analyser half runs for real instead of
+      # skipping. Version matches the Flutter release that ships Dart 3.14.
+      - name: Install pinned Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
       - name: DR-M1..M3 rules with their fixtures
         run: just mobile-check
 
