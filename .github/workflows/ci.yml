@@ -186,6 +186,11 @@ jobs:
       - name: just prove (ENF-01 negative proofs)
         run: just prove
 
+      # ENF-02: the quarantine rule is proven by a negative fixture on every
+      # push, not only in the local record.
+      - name: just legacy-check (ENF-02 legacy isolation)
+        run: just legacy-check
+
   # ---------------------------------------------------------------------------
   # Decision-blocked gates, pinned to their baseline exit codes.
   # ---------------------------------------------------------------------------
@@ -359,7 +364,10 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        # mirror.gcr.io mirrors Docker Hub library images and avoids the
+        # anonymous Docker Hub pull rate limit (HTTP 429 on postgres:17 in
+        # runs 49897820689 and 49897963342).
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -541,7 +549,10 @@ jobs:
       PGPASSWORD: postgres
     services:
       postgres:
-        image: postgres:17
+        # mirror.gcr.io mirrors Docker Hub library images and avoids the
+        # anonymous Docker Hub pull rate limit (HTTP 429 on postgres:17 in
+        # runs 49897820689 and 49897963342).
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -86,6 +86,9 @@ jobs:
       - name: ENF-01 negative proofs
         run: just prove
 
+      - name: ENF-02 legacy isolation (just legacy-check)
+        run: just legacy-check
+
       # The blocked gates run here too, so nightly proves the pinned baseline has
       # not drifted since the last push.
       - name: Blocked gates (pinned baseline)
@@ -164,7 +167,10 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:17
+        # mirror.gcr.io mirrors Docker Hub library images and avoids the
+        # anonymous Docker Hub pull rate limit (HTTP 429 on postgres:17 in
+        # runs 49897820689 and 49897963342).
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -292,7 +298,10 @@ jobs:
       PGPASSWORD: postgres
     services:
       postgres:
-        image: postgres:17
+        # mirror.gcr.io mirrors Docker Hub library images and avoids the
+        # anonymous Docker Hub pull rate limit (HTTP 429 on postgres:17 in
+        # runs 49897820689 and 49897963342).
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
