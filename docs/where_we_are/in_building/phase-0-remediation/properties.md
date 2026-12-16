@@ -7,7 +7,7 @@
 | Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §6 (M0..M8), §7 (task tables), §8 (EC matrix) |
 | Status lane | `in_building` |
-| Status | `G0-EXIT opened 2026-12-16` — GAT-01 signed; DEC-07/08/09/12/13 approved; DEC-10 remains `PENDING-CONFIRM` |
+| Status | `closed` — `G0-EXIT` opened 2026-12-16 (GAT-01 signed); DEC-07/08/09/10/12/13 approved; no `PENDING-CONFIRM` decisions remain |
 | Owner | Product Owner (plan execution protocol §0) |
 
 ## Purpose
@@ -38,7 +38,7 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 
 | Milestone | Recorded state | Evidence in the log |
 |---|---|---|
-| M0 — governance and decision log | Decisions DEC-07/08/09/12/13 `APPROVED` 2026-12-16; DEC-10 still `PENDING-CONFIRM`; approval signatures recorded | §1–§3, §22 |
+| M0 — governance and decision log | Decisions DEC-07/08/09/10/12/13 `APPROVED` 2026-12-16; no `PENDING-CONFIRM` remains; approval signatures recorded | §1–§3, §22–§23 |
 | M1 — current-state repair | BAS-01 root cause fixed (test defect, not consumer); BAS-03 authority banners | §1, §2 |
 | M2 — legacy quarantine and root layout | REP-01..REP-04 executed; legacy moved to `legacy/ts-kernel/` | §7 |
 | M3 — Rust workspace, gates, environment | RST-01..RST-11 delivered; `check-runtime` (DR-A6/A7) + negative proofs; SP-01 measured (PgBouncer 1.23.1 per-user pool_size enforced); `just dev-up` green on clean checkout (Nightly `49906123819`) | §8–§11, §21; `spikes/SP-01.md` |
@@ -46,7 +46,7 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 | M5 — contracts and vectors | CON-01..CON-04 executed; acceptance recorded in `../../what_is_built/` | `../../remediation/reports/m5-exit-audit.md` |
 | M6 — web and mobile | WEB-01..WEB-03, MOB-01..MOB-03 executed; `flutter analyze` verified in Nightly `49907982584` (pinned Flutter 3.50.3) | §14, §21 |
 | M7 — CI, docs and enforcement | CI-01/CI-02/CI-03 **accepted** with run IDs; ENF-02 wired; DOC-03/EC-24 **met**; DOC-05 delivered (EC-25 met) | §15–§20, §21 |
-| M8 — verification and gate | `G0-EXIT` report signed (GAT-01) and opened (GAT-02) 2026-12-16; DEC-10 pending confirmation | §21–§22 |
+| M8 — verification and gate | `G0-EXIT` report signed (GAT-01) and opened (GAT-02) 2026-12-16; Phase 0 closed | §21–§23 |
 
 ## Exit criteria still open (from the plan's `EC-01..EC-26`)
 
@@ -54,7 +54,7 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 |---|---|---|
 | EC-23 — `ci.yml` **and** `nightly.yml` green with run ids | **Met** | CI `49903950133`, `49906124242`; Nightly `49903950554`, `49906123819` (both green) |
 | EC-25 — §0.8 table filled with a path and evidence per row, ADR index, runbook index | **Met** | `docs/what_to_build/SAD/sad-0.8-status.md` delivered; ADR/runbook indexes in `how_to_build/policies/` |
-| EC-26 — clean-clone verification and the `G0-EXIT` report | **Met — GAT-01 signed; G0-EXIT opened** | `g0-exit-report.md` signed by Product Owner and Architect 2026-12-16; DEC-10 remains pending |
+| EC-26 — clean-clone verification and the `G0-EXIT` report | **Met — GAT-01 signed; G0-EXIT opened; Phase 0 closed** | `g0-exit-report.md` signed by Product Owner and Architect 2026-12-16; DEC-10 approved 2026-12-16 |
 | EC-11 (`search_path` clause) | **Met — DEC-13 APPROVED** | `check-sql` green with `{schema}, public, pg_temp` + one exception; DEC-13 approved 2026-12-16 |
 | EC-22 (mobile half) | **Met** | `flutter analyze` ran with pinned Flutter 3.50.3 and returned `No issues found!` (`analyzed=true`) in Nightly `49907982584` job `153813414255`; DR-M1..M3 4/4 fixtures green |
 
@@ -62,9 +62,9 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 
 The plan's exit gate is the whole `EC-01..EC-26` matrix, each with evidence or an explicit
 «غير متحقَّق» and a reason. **Execution evidence is complete as of 2026-12-16; GAT-01 is
-signed and `G0-EXIT` is opened (GAT-02) in `g0-exit-report.md`.** Sole caveat: DEC-10
-(`app_sample` roles) remains `PENDING-CONFIRM` — working value applies and DB-01/DB-03 ran
-under it, but explicit owner approval is still required to close the governance checklist.
+signed and `G0-EXIT` is opened (GAT-02) in `g0-exit-report.md`. DEC-10 (`app_sample` roles)
+was `APPROVED` 2026-12-16 and no `PENDING-CONFIRM` decisions remain; Phase 0 is fully
+closed. Phase 1 starts only after a separate written owner scope decision (§11.4).
 
 ## Canonical plan link
 

@@ -4,11 +4,9 @@
 **Date:** 2026-12-16. **Repository head verified:** `059a02b3` (`main`).
 **Status:** **GAT-01 signed and `G0-EXIT` formally opened (GAT-02) on 2026-12-16** by the
 Product Owner and The Architect. All EC-01..EC-26 have evidence (below).
-**Open-decision caveat:** `DEC-10` remains `PENDING-CONFIRM`; its working value is in force
-and DB-01/DB-03 already ran under it, but the owner has not explicitly approved it yet.
-`DEC-07`, `DEC-08`, `DEC-09`, `DEC-12`, and `DEC-13` were `APPROVED` on 2026-12-16; the
-earlier owner-signature requirements listed in the opening checklist are satisfied except
-for DEC-10.
+`DEC-07`, `DEC-08`, `DEC-09`, `DEC-10`, `DEC-12`, and `DEC-13` were `APPROVED` on
+2026-12-16; no `PENDING-CONFIRM` decisions remain (DEC-11 is carried to Phase 1 by the plan).
+All opening and governance sign-off requirements are complete.
 
 ## Verification environment
 
@@ -66,15 +64,14 @@ Earlier green runs at `50e5fe4b` / `cd9bd4a8` / `5c2ec61c` are recorded in
   message and are recorded as not implemented (CI-03 runs above). They are not counted as
   evidence of release, mobile build, or load tests.
 - **VER-03 (26/26 EC with evidence or explicit owner-accepted gap):** all 26 rows above
-  have evidence or a recorded working value. The only remaining items are signatures, not
-  missing implementation or unobserved runtime checks.
+  have evidence; signatures were recorded 2026-12-16. No implementation, runtime check, or
+  owner confirmation remains outstanding.
 
 ## Known non-blocking carry-forward / gaps
 
 - DEC-11 (TTL) remains carried to Phase 1; DEC-16 was APPROVED 2026-12-16.
-- DEC-10 (`app_sample` extra roles) remains `PENDING-CONFIRM`; its working value is in effect
-  and DB-01/DB-03 were delivered under it. Owner confirmation is the only outstanding
-  governance item before claiming the plan §10-أ checklist is completely signed.
+- DEC-10 (`app_sample` extra roles) was APPROVED 2026-12-16; DB-01/DB-03 ran under its
+  recorded working value. No governance decision remains `PENDING-CONFIRM`.
 - SP-08 Dart generator leg (`openapi-generator`/`dart-dio`) is not verified (no Dart
   generator run); mobile app analysis itself is now verified (EC-22).
 - SAD §9.6 information gaps IG-01..IG-11 remain owner/architecture inputs and are not
@@ -93,6 +90,6 @@ Earlier green runs at `50e5fe4b` / `cd9bd4a8` / `5c2ec61c` are recorded in
 Per plan §11.2, the opening conditions are recorded: all EC-01..EC-26 have evidence;
 VER-01 is green on a clean checkout (`49909950955` CI for docs head, `49907982584` nightly);
 VER-02 scope check is recorded; GAT-01 is signed above. **GAT-02: `G0-EXIT` is formally
-opened as of 2026-12-16**, with the sole open-decision caveat that `DEC-10` remains
-`PENDING-CONFIRM`. Phase 1 may start only after the owner's explicit written Phase 1 scope
-decision per §11.4; nothing in Phase 1 is automatically in scope.
+opened and Phase 0 is closed as of 2026-12-16**, with no pending owner confirmations.
+Phase 1 may start only after the owner's explicit written Phase 1 scope decision per §11.4;
+nothing in Phase 1 is automatically in scope.
