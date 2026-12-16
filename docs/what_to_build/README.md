@@ -13,6 +13,7 @@ Nothing here records whether work is done; that belongs in `../where_we_are/`.
 | `General_plans/rising_up/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
 | `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Draft for review |
 | `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
+| `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) execution plan + TDD technical plan (`EP-PF` / `TTP-PF` v1.0) | **Draft for approval** — awaits `SIG-EP-PF`; execution may not start before it |
 
 ## Layout
 
@@ -52,12 +53,14 @@ Consequences, applied without exception in this reorganization:
 | Level | ID scheme used | Documents |
 |---|---|---|
 | General plan | `MVP` (scope, decisions, sequence) | `General_plans/rising_up/MVP_Implementation_Plan.md` |
-| Mini plans | `P0-KERNEL`, `P0-REMED` (phases of the general plan) | `Mini_plans/*/plan.md` |
+| Mini plans | `P0-KERNEL`, `P0-REMED`, `PF` (`EP-PF`/`TTP-PF`) (phases of the general plan) | `Mini_plans/*/plan.md` |
 
 Task/component identifiers are **inherited, never renumbered**: `K-01..K-15` belong to the kernel
 plan; `DB-01..DB-08`, `CON-01..CON-04`, `CI-01..CI-03`, `DOC-01..DOC-05`, `ENF-01..ENF-02`,
 `MP-01..MP-10`, `DEC-01..DEC-17`, `BAS-01..BAS-05`, `EC-01..EC-26`, `NI-01..NI-15` belong to the
-remediation plan.
+remediation plan. `PF-T00..PF-T27`, `DEC-PF-01..DEC-PF-10`, `XC-PF-01..XC-PF-14`, `CF-PF-01..CF-PF-06`,
+`PFP-01..PFP-08`, `IN-01..IN-21`, `OUT-01..OUT-10`, `EN-01..EN-07`, `R-PF-01..R-PF-12` belong to the PF
+phase plan.
 
 **Known identifier collision (recorded, not resolved here):** the Master Remediation Tracker also
 uses `CI-01..CI-06` for *review issues* (e.g. "CI-01 — RLS gate does not cover every table"), which

@@ -16,6 +16,8 @@ IDs are **inherited from the plans and the tracker**. Documentation work never r
 | `BAS-01..BAS-05` | remediation plan | Baseline/reconciliation tasks |
 | `DB-01..DB-08`, `CON-01..CON-04`, `CI-01..CI-03`, `DOC-01..DOC-05`, `ENF-01..ENF-02`, `GAT-xx`, `VER-xx`, `REP-xx`, `RST-xx`, `SPK-xx` | remediation plan §7 | Migration tasks |
 | `SEC-xx`, `API-xx`, `MSG-xx`, `AUD-xx`, `KRN-xx`, `MIG-xx`, `REPO-xx`, `TST-xx` | `MASTER_REMEDIATION_TRACKER.md` | Review issues from the 2026-11-18 audit |
+| `PF-T00..PF-T27` | `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) phase tasks |
+| `PFP-01..PFP-08`, `IN-01..IN-21`, `OUT-01..OUT-10`, `EN-01..EN-07`, `XC-PF-01..XC-PF-14`, `DEC-PF-01..DEC-PF-10`, `CF-PF-01..CF-PF-06`, `R-PF-01..R-PF-12` | PF phase plan | PF principles, scope items, entry conditions, exit criteria, decisions, conflicts, risks |
 | `ISSUE-001..028` | `remediation/phase0/issues.md` | Phase 0 technical issue specifications |
 | `ADR-NN` | SAD §26.1 | Architecture decisions |
 | `SP-01..SP-08` | SAD §22.4 | Spikes |
