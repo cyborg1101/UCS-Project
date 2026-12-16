@@ -7,7 +7,7 @@
 | Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §6 (M0..M8), §7 (task tables), §8 (EC matrix) |
 | Status lane | `in_building` |
-| Status | `active` — plan accepted, exit gate `G0-EXIT` not reported |
+| Status | `active` — execution complete on `main`; `G0-EXIT` report prepared, awaiting owner signatures (DEC-01/02/04/12/13/17, GAT-01) |
 | Owner | Product Owner (plan execution protocol §0) |
 
 ## Purpose
@@ -34,36 +34,37 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 | `edit_log.md` | Record creation, and the one relocation note. |
 | `plan-reference.md` | Why the plan and its work record sit in different domains, and how to read them together. |
 
-## Milestone state (transcribed from the log's own §12–§20, not re-verified on 2026-12-10)
+## Milestone state (transcribed from the log's own §12–§20, updated 2026-12-16)
 
 | Milestone | Recorded state | Evidence in the log |
 |---|---|---|
-| M0 — governance and decision log | Decisions recorded with working value `PENDING-CONFIRM` | §1–§3 |
+| M0 — governance and decision log | Decisions recorded with working value `PENDING-CONFIRM` where owner signature is pending | §1–§3 |
 | M1 — current-state repair | BAS-01 root cause fixed (test defect, not consumer); BAS-03 authority banners | §1, §2 |
 | M2 — legacy quarantine and root layout | REP-01..REP-04 executed; legacy moved to `legacy/ts-kernel/` | §7 |
-| M3 — Rust workspace, gates, environment | RST-01..RST-08; ENF-01 negative proofs 32/32; `just dev-up` blocked (no docker) | §8–§11 |
+| M3 — Rust workspace, gates, environment | RST-01..RST-11 delivered; `check-runtime` (DR-A6/A7) + negative proofs; SP-01 measured (PgBouncer 1.23.1 per-user pool_size enforced); `just dev-up` green on clean checkout (Nightly `49906123819`) | §8–§11, §21; `spikes/SP-01.md` |
 | M4 — database re-establishment | DB-01..DB-08 executed; DB-05/06/07 in the supplementary round; DB-07 a documented negative | §12–§13 |
 | M5 — contracts and vectors | CON-01..CON-04 executed; acceptance recorded in `../../what_is_built/` | `../../remediation/reports/m5-exit-audit.md` |
-| M6 — web and mobile | WEB-01..WEB-03, MOB-01..MOB-03 executed; `flutter analyze` unverified (no SDK) | §14 |
-| M7 — CI, docs and enforcement | CI-01 **accepted**; CI-02/CI-03 executed, **not accepted** (zero runs, proved by API); DOC-03/EC-24 **met**; DOC-05 open | §15–§20 |
-| M8 — verification and gate | **Not started** — `G0-EXIT` not reported | §1, §11 |
+| M6 — web and mobile | WEB-01..WEB-03, MOB-01..MOB-03 executed; `flutter analyze` verified in Nightly `82b64bf8` (pinned Flutter 3.50.3) | §14, §21 |
+| M7 — CI, docs and enforcement | CI-01/CI-02/CI-03 **accepted** with run IDs; ENF-02 wired; DOC-03/EC-24 **met**; DOC-05 delivered (EC-25 met) | §15–§20, §21 |
+| M8 — verification and gate | `G0-EXIT` report prepared at `../../others/engineering_records/phase-0/g0-exit-report.md`; owner signatures pending | §21 |
 
 ## Exit criteria still open (from the plan's `EC-01..EC-26`)
 
 | Criterion | State | Why |
 |---|---|---|
-| EC-23 — `ci.yml` **and** `nightly.yml` green with run ids | **Not met** | `ci.yml` green (`48109686742`); `nightly.yml` has zero runs, proved by API, not assumed |
-| EC-25 — §0.8 table filled with a path and evidence per row, ADR index, runbook index | **Not met** | DOC-05 (`sad-0.8-status.md`) not delivered. The ADR index and runbook index *are* delivered (`how_to_build/policies/`) |
-| EC-26 — clean-clone verification and the `G0-EXIT` report | **Not met** | M8 not started |
-| EC-11 (`search_path` clause) | **Not met** | DEC-13 open; `check-sql` stays at exit 43 by design |
-| EC-22 (mobile half) | **Partially verified** | `flutter analyze` never run — no Dart SDK |
+| EC-23 — `ci.yml` **and** `nightly.yml` green with run ids | **Met** | CI `49903950133`, `49906124242`; Nightly `49903950554`, `49906123819` (both green) |
+| EC-25 — §0.8 table filled with a path and evidence per row, ADR index, runbook index | **Met** | `docs/what_to_build/SAD/sad-0.8-status.md` delivered; ADR/runbook indexes in `how_to_build/policies/` |
+| EC-26 — clean-clone verification and the `G0-EXIT` report | **Report prepared; owner signature pending** | `g0-exit-report.md` prepared with evidence; GAT-01 not yet signed |
+| EC-11 (`search_path` clause) | **Met with working value** | `check-sql` green with DEC-13 working value (`{schema}, public, pg_temp` + one exception); DEC-13 remains `PENDING-CONFIRM` pending owner signature |
+| EC-22 (mobile half) | **Met** (pending final Nightly run) | `flutter analyze` runs with pinned Flutter 3.50.3 in Nightly; see `g0-exit-report.md` |
 
 ## Acceptance criteria
 
 The plan's exit gate is the whole `EC-01..EC-26` matrix, each with evidence or an explicit
-«غير متحقَّق» and a reason. **Not met at the recorded date.** Milestones M4–M7 are accepted at task
-level only, and M7 is explicitly recorded as *not accepted as a milestone* because EC-23 and EC-25
-remain open.
+«غير متحقَّق» and a reason. **Execution evidence is complete as of 2026-12-16; formal
+`G0-EXIT` opening still requires owner signatures on the decision ledger (working values
+`PENDING-CONFIRM`) and GAT-01.** See `g0-exit-report.md` for the per-EC evidence and the
+signature list.
 
 ## Canonical plan link
 

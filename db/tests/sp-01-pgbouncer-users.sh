@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# SP-01 (DEC working value for SAD 13.1): verify PgBouncer 1.23+ enforces
-# per-user pool_size in the [users] section. If this holds, the SAD "pool_size
-# per user in [users]" model needs no per-module alias in [databases].
+# SP-01 (SAD 13.1): verify PgBouncer 1.23+ enforces per-user pool_size in the
+# [users] section. If this holds, the SAD "pool_size per user in [users]" model
+# needs no per-module alias in [databases].
 #
-# Measured behaviour:
-#   app_a has pool_size=2; 3 concurrent 2s transactions must take >= ~4s
-#   app_b has pool_size=1; 2 concurrent 2s transactions must take >= ~4s
-# If [users] pool_size were ignored (default_pool_size=5), all would finish
-# in ~2s and the assertions below would fail.
+# Measured behaviour (direct backend count, not wall-clock timing): while
+# clients hold 4-second transactions, count how many backend sessions
+# pg_stat_activity sees for that user.
+#   app_a has pool_size=2; 3 concurrent clients -> exactly 2 active backends
+#   app_b has pool_size=1; 2 concurrent clients -> exactly 1 active backend
+# If [users] pool_size were ignored (default_pool_size=5), the counts would be
+# 3 and 2 respectively and the assertions below would fail.
 set -euo pipefail
 
 NET="${SP01_NET:-sp01-net}"
@@ -73,37 +75,28 @@ for _ in $(seq 1 40); do
   sleep 0.5
 done
 
-run_concurrent() {
-  local user="$1" n="$2" tag="$3"
+measure_pool() {
+  local user="$1" clients="$2" expected="$3"
   local pids=()
-  for _ in $(seq 1 "$n"); do
+  for _ in $(seq 1 "$clients"); do
     psql -h 127.0.0.1 -p "$PORT" -U "$user" -d postgres -qAt \
-      -c "BEGIN; SELECT pg_sleep(2); COMMIT;" >/dev/null 2>&1 &
+      -c "BEGIN; SELECT pg_sleep(4); COMMIT;" >/dev/null 2>&1 &
     pids+=("$!")
   done
-  for pid in "${pids[@]}"; do wait "$pid"; done
-}
-
-measure_ms() {
-  local start end
-  start=$(date +%s%3N)
-  run_concurrent "$1" "$2" "$3"
-  end=$(date +%s%3N)
-  echo $((end - start))
+  sleep 2
+  local actual
+  actual="$(docker exec "$PG" psql -U postgres -d postgres -Atc \
+    "select count(*) from pg_stat_activity where usename='${user}' and state='active'")"
+  for pid in "${pids[@]}"; do wait "$pid" || true; done
+  echo "$actual"
+  if [ "$actual" != "$expected" ]; then
+    echo "sp-01: FAIL - ${user}: expected ${expected} backend(s), saw ${actual}" >&2
+    exit 1
+  fi
+  echo "sp-01: ${user}: ${clients} clients -> ${actual} active backend(s) (pool_size=${expected})"
 }
 
 echo "sp-01: pgbouncer version: $(docker exec "$PGB" pgbouncer --version 2>&1 | head -1)"
-a_ms=$(measure_ms app_a 3 pool_size-2)
-echo "sp-01: app_a (pool_size=2, 3 clients): ${a_ms}ms"
-b_ms=$(measure_ms app_b 2 pool_size-1)
-echo "sp-01: app_b (pool_size=1, 2 clients): ${b_ms}ms"
-
-if [ "$a_ms" -lt 3500 ]; then
-  echo "sp-01: FAIL - app_a pool_size=2 not enforced (3 concurrent 2s txns took ${a_ms}ms)" >&2
-  exit 1
-fi
-if [ "$b_ms" -lt 3500 ]; then
-  echo "sp-01: FAIL - app_b pool_size=1 not enforced (2 concurrent 2s txns took ${b_ms}ms)" >&2
-  exit 1
-fi
+measure_pool app_a 3 2
+measure_pool app_b 2 1
 echo "sp-01: PASS - PgBouncer 1.23.1 enforces per-user [users] pool_size under transaction pooling"
