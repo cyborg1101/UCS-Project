@@ -8,7 +8,7 @@ its components are built.
 |---|---|---|---|---|
 | `phase-0-kernel/` | `P0-KERNEL` | `plan.md` | Phase 0 kernel + platform, test-first (TDD), components `K-01..K-15` | Draft for review (cite-SAD notice applies) |
 | `phase-0-remediation/` | `P0-REMED` | `plan.md` | Phase 0 repository migration onto SAD v3.2, gates and exit criteria, tasks `M0..M8` | **Accepted execution plan v1.1** (owner activation 2026-12-04) |
-| `phase-pf-platform-foundations/` | `PF` (`EP-PF` / `TTP-PF`) | `plan.md` | The next phase: Platform Foundations (`PF` in `rising_up` §2.2, `Phase 1` in the remediation plan — `K-03..K-12`, `NI-04..NI-06`), execution plan and TDD technical plan in one document, tasks `PF-T00..PF-T27`, exit criteria `XC-PF-01..XC-PF-14` | **Draft for approval — not signed** (awaits `SIG-EP-PF`; execution may not start before it, `rising_up` §0.5) |
+| `phase-pf-platform-foundations/` | `PF` (`EP-PF` / `TTP-PF`) | `plan.md` | The next phase: Platform Foundations (`PF` in `rising_up` §2.2, `Phase 1` in the remediation plan — `K-03..K-12`, `NI-04..NI-06`), execution plan and TDD technical plan in one document, tasks `PF-T00..PF-T27`, exit criteria `XC-PF-01..XC-PF-15`; **v1.2** (2026-12-17, reconciled with `a681a5e`; read its "Reading guide for agents" first) | **Draft for approval — not signed** (awaits `SIG-EP-PF`; execution may not start before it, `rising_up` §0.5; entry conditions `EN-02/03/04/07` unmet on 2026-12-17) |
 
 ## Why the two Phase 0 plans are not one
 

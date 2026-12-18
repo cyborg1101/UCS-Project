@@ -7,13 +7,13 @@ Nothing here records whether work is done; that belongs in `../where_we_are/`.
 |---|---|---|
 | `BRD/BRD.md` | Business Requirements Document v1.0 | **Draft for Approval** |
 | `BRD/resources/` | Original MD/TXT requirement sources with provenance | Source material, not authority |
-| `SAD/SAD_v3.2.md` | System Architecture Document v3.2 | **Draft for Approval** (binding target) |
+| `SAD/SAD_v3.2.md` | System Architecture Document v3.2 | **Approved** (SAD §0.1; owner commit `e9fd30d`, 2026-12-16) — binding target |
 | `SAD/historical/SAD_v2-1.md` | SAD v2.1 | **Superseded / historical** |
 | `SAD/resources/` | Function-layer classification and all-functions-by-module analysis | Supporting analysis |
 | `General_plans/rising_up/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
 | `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Draft for review |
 | `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
-| `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) execution plan + TDD technical plan (`EP-PF` / `TTP-PF` v1.0) | **Draft for approval** — awaits `SIG-EP-PF`; execution may not start before it |
+| `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) execution plan + TDD technical plan (`EP-PF` / `TTP-PF` v1.2) | **Draft for approval** — awaits `SIG-EP-PF`; execution may not start before it |
 
 ## Layout
 
@@ -41,8 +41,10 @@ tree and are recorded in
 
 Consequences, applied without exception in this reorganization:
 
-- `SAD_v3.2.md` says *Draft for Approval*; moving it did not change that. No banner, README or index
-  in this tree calls it approved.
+- `SAD_v3.2.md` was *Draft for Approval* when this tree was reorganized (2026-12-10); moving it did not
+  change that. The owner approved it on 2026-12-16 (commit `e9fd30d`; SAD §0.1 `Status: Approved`), and
+  this index now says so. The statement above is kept as the record of the reorganization rule: a
+  document's status comes from the document, never from its folder.
 - `SAD_v2-1.md` keeps its full body and is labelled *historical/superseded* only by its location and
   `SAD/README.md`. Its content was not rewritten.
 - `MVP_Implementation_Plan.md` and both Phase 0 plans keep their own authority notices and status
@@ -58,9 +60,9 @@ Consequences, applied without exception in this reorganization:
 Task/component identifiers are **inherited, never renumbered**: `K-01..K-15` belong to the kernel
 plan; `DB-01..DB-08`, `CON-01..CON-04`, `CI-01..CI-03`, `DOC-01..DOC-05`, `ENF-01..ENF-02`,
 `MP-01..MP-10`, `DEC-01..DEC-17`, `BAS-01..BAS-05`, `EC-01..EC-26`, `NI-01..NI-15` belong to the
-remediation plan. `PF-T00..PF-T27`, `DEC-PF-01..DEC-PF-10`, `XC-PF-01..XC-PF-14`, `CF-PF-01..CF-PF-06`,
-`PFP-01..PFP-08`, `IN-01..IN-21`, `OUT-01..OUT-10`, `EN-01..EN-07`, `R-PF-01..R-PF-12` belong to the PF
-phase plan.
+remediation plan. `PF-T00..PF-T27`, `DEC-PF-01..DEC-PF-16`, `XC-PF-01..XC-PF-15`, `CF-PF-01..CF-PF-13`,
+`PFP-01..PFP-09`, `IN-01..IN-22`, `OUT-01..OUT-11`, `EN-01..EN-07`, `R-PF-01..R-PF-15` belong to the PF
+phase plan (consolidated in its Appendix C).
 
 **Known identifier collision (recorded, not resolved here):** the Master Remediation Tracker also
 uses `CI-01..CI-06` for *review issues* (e.g. "CI-01 — RLS gate does not cover every table"), which

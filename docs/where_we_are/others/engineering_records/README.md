@@ -6,6 +6,7 @@ not a plan (`../../../what_to_build/`) and not a tracker (`../../remediation/`).
 | Folder | Content |
 |---|---|
 | `phase-0/` | Task reports and audits for Phase 0: `ci-01.md`, `ci-02.md`, `ci-03.md`, `db-01-role-inventory.md`, `db-parity-report.md`, `enf-02.md`, `m5-exit-audit.md`, `phase0-hardening-and-repository-hygiene-report.md` |
+| `phase-pf/` | Records for the Platform Foundations phase. Today: `pf-plan-reconciliation-2026-12-17.md` — claim-by-claim reconciliation of the PF plan v1.2 against the repository |
 | `spikes/` | `SP-08.md` — the OpenAPI 3.1 client-generation spike (SAD §22.4) |
 | `security/` | `rls-threat-model.md` — the RLS / tenant-context threat assessment |
 | `agent-environment/` | `agent-environment-v2-changelog.md` — what a prior agent-environment revision changed |
