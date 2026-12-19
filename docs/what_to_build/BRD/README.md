@@ -3,9 +3,9 @@
 ## Authority
 
 - **Canonical document:** `BRD.md` — Business Requirements Document, version 1.0.
-- **Document status:** `مسودة للاعتماد (Draft for Approval)`. The signature date in §0.1 is
-  "determined at ratification", so the document is **not** approved. This folder does not change
-  that, and no index in this tree may describe it as approved.
+- **Document status:** `معتمدة (Approved)` per BRD §0.1, issued 2026-09-28 and signed by the
+  Product Owner in §0.4 (owner confirmation 2026-12-18; `SAD-OI-13` closed). This folder does not
+  change that status.
 - **Language:** Arabic (technical terms in English in parentheses), per the document's own control
   block.
 

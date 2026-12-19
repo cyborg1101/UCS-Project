@@ -91,11 +91,11 @@ fn check_version_name(text: &str) -> Vec<Violation> {
     let mut out = Vec::new();
     let has_version = text
         .lines()
-        .any(|l| l.trim() == "Version 3.2, Draft for Approval");
+        .any(|l| l.trim() == "Version 3.2, Approved");
     if !has_version {
         out.push(Violation::new(
             "DOC-VERSION",
-            "SAD body does not declare 'Version 3.2, Draft for Approval'",
+            "SAD body does not declare 'Version 3.2, Approved'",
         ));
     }
     out

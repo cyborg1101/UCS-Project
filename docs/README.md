@@ -24,7 +24,7 @@ see below). No fourth directory.
 | What is in the accepted MVP, and in what order do we deliver it? | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
 | How is Phase 0 executed (kernel)? | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` |
 | How is Phase 0 executed (remediation/migration)? | `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` |
-| How is the next phase (`PF`, Platform Foundations) planned? | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (draft; unsigned) |
+| How is the next phase (`PF`, Platform Foundations) planned? | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5; approved — `SIG-EP-PF` signed 2026-12-19) |
 | What is the recorded status of a project issue? | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` |
 | Which issues are unresolved right now? | `docs/where_we_are/remediation/Issues_tree.md` |
 | Which components are accepted as built? | `docs/where_we_are/what_is_built/` |
@@ -41,7 +41,7 @@ see below). No fourth directory.
 
 ### `what_to_build/` — definition and plans
 
-- `BRD/BRD.md` — business requirements (status: Draft for Approval). `BRD/resources/` keeps the
+- `BRD/BRD.md` — business requirements (status: Approved, signed 2026-09-28; `SAD-OI-13` closed 2026-12-18). `BRD/resources/` keeps the
   original MD/TXT source snapshots with their provenance; see `BRD/README.md`.
 - `SAD/SAD_v3.2.md` — the binding target architecture (status: **Approved** per SAD §0.1 since owner
   commit `e9fd30d`, 2026-12-16; the earlier "Draft for Approval" wording here was stale. Item-level tags
@@ -55,8 +55,10 @@ see below). No fourth directory.
   plan (v1.1, activated by the owner on 2026-12-04). It is a distinct accepted plan, not a
   duplicate of the kernel plan; each links to the other.
 - `Mini_plans/phase-pf-platform-foundations/plan.md` — the next phase's plan (`PF`, Platform
-  Foundations: `EP-PF` + `TTP-PF` v1.2). **Draft for approval**; it is a plan and not evidence of
-  execution — no `PF-Txx` task may start before `SIG-EP-PF` (`rising_up` §0.5).
+  Foundations: `EP-PF` + `TTP-PF` v1.5). **Approved** — `SIG-EP-PF` signed 2026-12-19 on the
+  owner's behalf under explicit owner instruction; entry conditions `EN-01..EN-07` met; written
+  Phase 1 scope decision at `where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`.
+  It is a plan and not evidence of execution — execution starts with `PF-T00` (`rising_up` §0.5).
 
 **Document status is a document-level state.** A file living in `what_to_build/` means "this is a
 definition or plan", never "this is approved". Approval is read from the document itself.

@@ -11,10 +11,12 @@ An ADR folder holds one Architecture Decision Record (ADR) per decision. The **c
 decision is owned by the SAD**; this index records only what the SAD states and whether the ADR
 file exists yet. Nothing here creates, changes or interprets a decision.
 
-> **Status of the record set: none of the ADR files below has been written.** The SAD carries the
-> decisions in §26.1; the per-file records (context → decision → alternatives → consequences per
-> §26.2) are a later deliverable. An ADR file appearing in this table does **not** mean it exists.
-> Check the "File present" column, not the row.
+> **Status of the record set (updated 2026-12-18):** none of the SAD ADR-01..ADR-38 per-decision files
+> has been written; the SAD carries those decisions in §26.1. One engineering ADR exists and is
+> approved by the owner: `adr-0001-timer-recurrence-semantics.md` (Option A, 2026-12-18). PF ADR
+> numbers `ADR-39..ADR-52` are allocated by the owner decision of 2026-12-18 (`CF-PF-12`); their
+> files have not been written yet. An ADR number appearing in a table does **not** mean its file
+> exists. Check the "File present" / "File status" column, not the row.
 
 ## Numbering rules (SAD v3.2 §26.2, quoted)
 
@@ -62,8 +64,44 @@ does not reuse them.
 | ADR-13, ADR-14, ADR-18, ADR-19, ADR-26, ADR-27 | Consumed | §26.2: "consumed numbers [To be completed: their content]". Content is an open item owned by the SAD, not by this index. |
 | ADR-35 | Reserved | §26.1 status `—`. SAD §0.7 change-log row Y-18 records it was reserved in v3.1 in case ADR-31 was renumbered. Do not reuse. |
 
-The highest number in use is **ADR-38**. The next free number is therefore **ADR-39**; allocating it
-requires an owner decision and a SAD update, neither of which this index may perform.
+The highest number in use is **ADR-38**. The next free number is therefore **ADR-39**. The earlier
+rule that allocating it required a separate owner decision and a SAD update was resolved by the
+owner decision of 2026-12-18 (`CF-PF-12`), below.
+
+## Allocation process for new ADR numbers (owner decision 2026-12-18, `CF-PF-12`)
+
+1. New numbers are allocated **sequentially after ADR-38** (`ADR-39`, `ADR-40`, …) in the order the
+   decisions are opened; numbers already used in this index are never reallocated.
+2. Consumed numbers (`ADR-13`, `ADR-14`, `ADR-18`, `ADR-19`, `ADR-26`, `ADR-27`) and the reserved
+   number `ADR-35` are never reused.
+3. Each allocation is recorded in the table below in the same change that opens the ADR file.
+4. A new ADR file is `Proposed` until the Product Owner approves the decision in writing; after
+   written owner approval the ADR status becomes `Approved`.
+5. The decision content and status remain owned by the relevant authority; for PF platform
+   decisions, the owner-approved decision is logged in
+   `docs/where_we_are/others/decisions/pf-decisions-log.md`. An ADR file restates the decision with
+   context, alternatives and consequences; it does not create or change a decision.
+
+### PF ADR numbers allocated (files not written yet)
+
+| ADR | PF decision | Topic | Decision status (2026-12-19) | File present |
+|---|---|---|---|---|
+| ADR-39 | `DEC-PF-01` | JOSE / COSE / CBOR libraries and independent reference | `APPROVED` | No |
+| ADR-40 | `DEC-PF-02` | Rust Valkey client (`redis` 1.8.x) | `APPROVED` (2026-12-19) | No |
+| ADR-41 | `DEC-PF-03` | Identity security-table location (fixtures now, tables in P1) | `APPROVED` | No |
+| ADR-42 | `DEC-PF-04` | Consumer backoff schedule | `APPROVED` | No |
+| ADR-43 | `DEC-PF-05` | Idempotency table placement | `APPROVED` | No |
+| ADR-44 | `DEC-PF-06` | Previous Nonce window | `APPROVED` | No |
+| ADR-45 | `DEC-PF-07` | S3 client crate (`aws-sdk-s3`) | `APPROVED` | No |
+| ADR-46 | `DEC-PF-08` | SBOM tool and temporary CI registry | `APPROVED` | No |
+| ADR-47 | `DEC-PF-10` | Metric names | `APPROVED` | No |
+| ADR-48 | `DEC-PF-11` | Signing/ticket key rotation propagation | `APPROVED` | No |
+| ADR-49 | `DEC-PF-12` | Audit chainer lease | `APPROVED` | No |
+| ADR-50 | `DEC-PF-13` | Failpoint mechanism | `APPROVED` | No |
+| ADR-51 | `DEC-PF-15` | OpenBao outage behaviour for object operations | `APPROVED` | No |
+| ADR-52 | `DEC-PF-16` | Concurrency quota vs authentication order | `APPROVED` | No |
+
+`DEC-PF-09` and `DEC-PF-14` have no ADR number assigned in the PF register.
 
 ## How to add an ADR (once authorised)
 
@@ -83,4 +121,7 @@ requires an owner decision and a SAD update, neither of which this index may per
 - `docs/how_to_build/templates/adr-template.md` — the file structure per §26.2.
 - `docs/where_we_are/others/decisions/adr/` — the folder where written ADR files live. It currently contains
   exactly one: `adr-0001-timer-recurrence-semantics.md`, a pre-existing engineering ADR whose own
-  status is *proposed, awaiting the owner*. It is **not** one of the SAD §26.1 numbers.
+  status is *approved by the owner on 2026-12-18 (Option A, replay-all)*. It is **not** one of the
+  SAD §26.1 numbers.
+- `docs/where_we_are/others/decisions/pf-decisions-log.md` — owner decisions for PF, including the
+  resolutions behind the allocated ADR-39..ADR-52 numbers.

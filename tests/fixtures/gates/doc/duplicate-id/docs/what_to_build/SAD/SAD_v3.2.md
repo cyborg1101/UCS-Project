@@ -1,5 +1,5 @@
 # System Architecture Document (SAD)
-Version 3.2, Draft for Approval
+Version 3.2, Approved
 
 0.6 Open issues and gates
 

@@ -29,7 +29,7 @@ second live copy.
 A document's folder says what **kind** it is, never its status. The status is read from the document's
 own control block:
 
-- `SAD_v3.2.md` is *Draft for Approval* although it sits at the top of `SAD/`.
+- `SAD_v3.2.md` is *Approved* (Version 3.2, Approved) and sits at the top of `SAD/`.
 - `SAD_v2-1.md` is *superseded* although it is a complete architecture document — it sits in
   `historical/` and is labelled, not deleted.
 - A plan in `what_to_build/` is not proof its components are built.

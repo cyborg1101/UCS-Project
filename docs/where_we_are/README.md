@@ -5,11 +5,14 @@ audits and decision records — never definitions or plans.
 
 ## Status in one line
 
-**Phase 0 is partially complete — NOT READY.** `G0-EXIT` has not been reported. Kernel, API, worker,
-module generator, kernel timers and the Phase 0 demo exist and `npm run check` has passed locally;
-K-11 client generation is incomplete; one `ci.yml` run was observed green, the nightly suite never ran.
-See `others/engineering_records/phase-0/` and `in_building/phase-0-remediation/properties.md` for what
-that sentence rests on.
+**Phase 0 is closed (`G0-EXIT` opened 2026-12-16); `PF` is approved to start (`SIG-EP-PF` signed
+2026-12-19), with execution starting at `PF-T00`.** See
+`others/engineering_records/phase-0/g0-exit-report.md`,
+`in_building/phase-0-remediation/properties.md`,
+`../what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` v1.5 and
+`others/decisions/phase1-scope-decision-2026-12-19.md`. The layout and status-lane tables below were
+written in the 2026-12-12 restructuring snapshot; where they still describe a Phase 0 component as
+active or a gate as not reported, the dated records above and `g0-exit-report.md` supersede them.
 
 ## Layout
 

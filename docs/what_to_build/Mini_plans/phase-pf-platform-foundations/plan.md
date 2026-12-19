@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Plan ID | `PF` (`EP-PF` / `TTP-PF`) — version **1.2** |
+| Plan ID | `PF` (`EP-PF` / `TTP-PF`) — version **1.5** |
 | Document type | Execution Plan (EP-PF) and Technical TDD Plan (TTP-PF) in one document |
 | Parent plan | `rising_up` v2.0 §5 (phase `PF`) — `../../General_plans/rising_up/rising_up.md` |
 | Derived from | `rising_up` v2.0 · Migration Remediation Plan Phase 0 v1.1 (§3.2, §9.5, §11.4) — `../phase-0-remediation/plan.md` · SAD v3.2 — `../../SAD/SAD_v3.2.md` |
-| Status | **Draft for approval — unsigned.** Approved only by signature `SIG-EP-PF`; no `PF-Txx` task starts before it (`rising_up` §0.5). This file is a plan, never evidence that anything is built. |
+| Status | **Approved — `SIG-EP-PF` signed 2026-12-19.** Entry conditions `EN-01..EN-07` are all met (§2.1); the written Phase 1 scope decision (`EN-04`) is recorded in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`. Signature table: Approval. This file is a plan, never evidence that anything is built. |
 | Owner | Product Owner (approving authority). Workstream owners are roles; names are assigned at `SIG-EP-PF` [TBC] |
-| Supersedes | v1.1 (English, reviewed outside the repository) and v1.0 (Arabic, in git history). Neither is deleted |
-| State verified against | repository head `a681a5e` on `main`, 2026-12-17 (see §0.7 and the reconciliation record, §0.8) |
+| Supersedes | v1.3 (owner decisions 2026-12-18), v1.2 (reconciled 2026-12-17), v1.1 (English, reviewed outside the repository) and v1.0 (Arabic, in git history). None is deleted |
+| State verified against | repository head `a681a5e` on `main`, 2026-12-17 (see §0.7 and the reconciliation record, §0.8); owner decision statuses updated 2026-12-18 and 2026-12-19 (see §2.3 and `docs/where_we_are/others/decisions/pf-decisions-log.md`); `SIG-EP-PF` signed and `EN-04`/`EN-07` met 2026-12-19 |
 | Language | English (v1.1 translated v1.0; kept) |
 
 ---
@@ -31,9 +31,11 @@ the task cards (§9), CI changes (§10), exit criteria (§13) and risks (§14).
 1. **Status first.** Check §0.7 before trusting any statement about what exists. Anything not listed
    there as present was not found in the repository on 2026-12-17.
 2. **Do not start a task early.** No `PF-Txx` starts before `SIG-EP-PF` and entry conditions
-   `EN-01..EN-07` (§2.1). Today several entry conditions are unmet (§0.7, §2.1).
-3. **Do not decide open items.** Every `[O]` item in §2.2/§2.3 has an owner. Use the working value,
-   cite the decision ID in the code, and continue (`PENDING-CONFIRM`). Stop rules are in §0.5.
+   `EN-01..EN-07` (§2.1). All are met as of 2026-12-19 (`SIG-EP-PF` signed; `EN-04` written Phase 1
+   scope decision); begin with `PF-T00` and follow §9.3 dependencies.
+3. **Do not decide open items.** Every `[O]` item in §2.2/§2.3 has an owner. All `DEC-PF-01..16` are
+   approved (latest 2026-12-19). Use the working value where still indicated, cite the decision ID in the
+   code, and continue (`PENDING-CONFIRM`). Stop rules are in §0.5.
 4. **Red first.** A failing test commit precedes every production-code commit (§7.3, `PFP-01`).
 5. **Real dependencies.** PostgreSQL, PgBouncer (transaction mode), Valkey, OpenBao and S3 run in
    containers; mocks only at module boundaries (`PFP-02`, `PFP-03`).
@@ -142,7 +144,10 @@ PF; the alignment is tracked as `CF-PF-07`.
 | Version | Change |
 |---|---|
 | 1.0 | Initial plan (Arabic). Stored in this repository. |
+| 1.5 | **Signed 2026-12-19.** `SIG-EP-PF` signed on the Product Owner's behalf under explicit owner instruction of 2026-12-19 (`EN-07` met). The written Phase 1 scope decision required by Remediation §11.4 is recorded in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`: `AD-01` approved (PF as a standalone phase), Phase 1 scope = PF §1.2/§1.3, `SAD-OI-13`/`SAD-OI-19` confirmed closed 2026-12-18, verification environment = Linux GitHub Actions `ubuntu-latest` with real container dependencies (`DEC-17`). `EN-04`/`EN-07` met; `EN-01..EN-06` already recorded. No product scope changed. |
 | 1.1 | Translated to English. Full S-07 continuity specification (§5.16); migration ownership resolving the PF-T08/PF-T16 conflict (§6.1); deterministic zeroization verification (`CFG-06..CFG-10`); decision register with status, rationale and impact (§2.3); workstreams and per-task dependency table (§9); evidence record format (§13.1); corrected dependencies; retention and partition tests; conflicts `CF-PF-07..CF-PF-10`. Reviewed outside the repository. |
+| 1.4 | **Owner decisions of 2026-12-19 applied.** Recorded in `docs/where_we_are/others/decisions/pf-decisions-log.md`: `DEC-PF-02` approved (`redis` crate 1.8.x with `tokio-comp`, `aio`, `sentinel`, `connection-manager`); `CR-02` signed and `DEC-PF-09` resolved (SeaweedFS as the PF development/test S3 container and primary `SAD-OI-23` candidate; Ceph RGW as production WORM fallback; Garage not chosen; MinIO remains withdrawn). `SAD-OI-23` remains open for production/WORM validation. No product scope changed. |
+| 1.3 | **Owner decisions of 2026-12-18 applied.** Recorded in `docs/where_we_are/others/decisions/pf-decisions-log.md`: `EN-02` resolved (SAD/BRD signed), `EN-03` resolved (team readiness confirmed in writing), `DEC-11` approved (24 h), `ADR-0001` approved (Option A replay-all), `CF-PF-11` resolved (nullable `aggregate_id`/`aggregate_seq` in a new schema_version), `CF-PF-12` resolved (sequential ADR allocation after ADR-38), and `DEC-PF-01/03/04/05/06/07/08/09/10/11/12/13/14/15/16` approved. `DEC-PF-02` remains `[O]`. No product scope changed. |
 | 1.2 | **Reconciled with the repository at `a681a5e` (2026-12-17) and restructured for agent use.** (1) Layout: chat preamble/epilogue removed; headings, code fences and generic type parameters restored; reading guide, verified-state snapshot (§0.7), identifier index (Appendix C) and consolidated open decisions (Appendix D) added; section numbers unchanged. (2) Content: Phase 0 closure and approved decisions applied (§2.1, §2.2); baseline rewritten against what exists (§3); §6.1 split into objects that already exist and objects PF creates; `kernel.*` timer/outbox SQL, audit and messaging functions found already migrated; `DBM-02`, `DBM-06`, `SRV-01`, `PF-T02`, `PF-T05`, `PF-T16`, `PF-T23`, `XC-PF-05`, `XC-PF-11` corrected; documentation paths settled (`CF-PF-01`); new conflicts `CF-PF-11..CF-PF-13`; `XC-nn` renamed `XC-PF-nn` (same numbers) to match `identifier-conventions.md`. Every change and its evidence is in the reconciliation record (§0.8). No decision was made by this revision. |
 
 ### 0.7 Verified state at 2026-12-17 (head `a681a5e`)
@@ -154,8 +159,8 @@ re-run.
 | Area | State found | Evidence |
 |---|---|---|
 | Phase 0 gate | `GAT-01` signed and `G0-EXIT` opened 2026-12-16; `EC-01..EC-26` all have evidence | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` (CI `49907983032`, Nightly `49907982584` at `059a02b3`, recorded) |
-| Decisions | All `DEC-01..DEC-17` approved except `DEC-11` (carried to Phase 1) | `docs/where_we_are/others/decisions/phase0-decisions-log.md` |
-| SAD | Document status "Approved" since `e9fd30d` (2026-12-16). Item-level tags `[P]`, and `SAD-OI-13`, `SAD-OI-19` rows, still read [Open] inside the SAD | `SAD_v3.2.md` §0.1, §0.6 |
+| Decisions | All `DEC-01..DEC-17` approved; `DEC-11` approved 2026-12-18 (24 h). PF decisions: `DEC-PF-01..16` approved (2026-12-18, plus `DEC-PF-02` and `DEC-PF-09` on 2026-12-19) | `docs/where_we_are/others/decisions/phase0-decisions-log.md`, `docs/where_we_are/others/decisions/pf-decisions-log.md` |
+| SAD | Document status "Approved" (signature table 2026-12-12); title line updated to Approved 2026-12-18. `SAD-OI-13` (BRD signed 2026-09-28) and `SAD-OI-19` (team ready) closed 2026-12-18. `CR-02` signed 2026-12-19 (MinIO/KES withdrawn; SeaweedFS chosen for PF development/test and as primary `SAD-OI-23` candidate; Ceph RGW production WORM fallback; Garage not chosen); `SAD-OI-23` remains open for production/WORM validation. Other item-level `[Proposed]` tags remain as written | `SAD_v3.2.md` §0.1, §0.3, §0.4, §0.6, §3.4, §18.7, §28.1, §28.2, Appendix D |
 | Workspace | 49 members: 16 module crates, 16 `-api` crates, 14 platform crates (incl. `test-kit`), `ums-server`, `xtask`, `ums-system-tests` | `.opencode/context/repository-map.md`, `g0-exit-report.md` EC-08 (recorded) |
 | Platform crates | Skeletons. Example: `ums-problem/src/lib.rs` is 16 lines. `server/tests` (`ums-system-tests`) has a manifest only | Read 2026-12-17 |
 | `ums-server` | Six roles (`api`, `jobs`, `scheduler`, `relay`, `realtime`, `migrate`) all return NOT IMPLEMENTED (exit 78); unknown role exits 64. `pools/{api,jobs,relay,scheduler}.toml` exist; none for `realtime` or `migrate` | `server/bin/ums-server/src/main.rs`, `pools/` |
@@ -169,10 +174,10 @@ re-run.
 | CI | `ci.yml` stages 1–8 (jobs `rust-lint`, `rust-gates`, `rust-test`, `web`, `mobile`, `database`, `docs`, `legacy`); `nightly.yml` full suite + stage 7. No stage 9. `release.yml`, `mobile-release.yml`, `load-tests.yml` are placeholders failing "NOT IMPLEMENTED (NI-15)" | `.github/workflows/`, `g0-exit-report.md` EC-26 |
 | Spikes | `SP-01`: PASS (PgBouncer 1.23.1 enforces per-user `[users]` `pool_size`). `SP-08`: TypeScript leg PASS; Dart leg NOT VERIFIED. `SP-03..SP-07`: not started. `SP-02`: reserved. There is no top-level `spikes/` folder and SAD §10.2 defines none | `docs/where_we_are/others/engineering_records/spikes/` |
 | Legacy oracle | `legacy/ts-kernel/` present, isolated by `check-legacy`; counts 159 unit and 220 integration tests recorded in the Remediation Plan | `legacy/`, remediation plan (recorded) |
-| ADR files | Zero SAD-numbered ADR files exist. One engineering ADR (`adr-0001-timer-recurrence-semantics.md`, proposed, owner decision pending). SAD §26.1 ends at ADR-38 | `docs/where_we_are/others/decisions/adr/`, `docs/how_to_build/policies/adr-process.md` |
+| ADR files | Zero SAD-numbered ADR files written yet. One engineering ADR (`adr-0001-timer-recurrence-semantics.md`) approved by owner 2026-12-18 (Option A). CF-PF-12 resolved: sequential allocation after ADR-38; PF numbers ADR-39..ADR-52 allocated, files not yet written | `docs/where_we_are/others/decisions/adr/`, `docs/how_to_build/policies/adr-process.md` |
 | Toolchain | Rust `1.100.1` (`server/rust-toolchain.toml`); PostgreSQL 17; PgBouncer 1.23.1 | repository files |
 
-Entry conditions that are **not** met on this date: `EN-02`, `EN-03`, `EN-04`, `EN-07` (§2.1).
+Entry conditions: all `EN-01..EN-07` are **met** as of 2026-12-19 (`EN-02`/`EN-03` resolved 2026-12-18; `EN-04`/`EN-07` resolved 2026-12-19; §2.1).
 
 ### 0.8 Reconciliation record
 
@@ -246,13 +251,13 @@ and is **reused, not rewritten**; the Rust side of every platform crate is a ske
 | `OUT-06` | The Saga engine (`kernel.saga_*`). Built with `SAGA-01` | P1 |
 | `OUT-07` | Flutter features. Spikes are isolated prototypes outside `mobile/app` | P1+ |
 | `OUT-08` | Deployment to staging (stage 10) and later stages | P6/P7 |
-| `OUT-09` | Selection of the storage product (`SAD-OI-23`) and the WORM product. PF tests on an S3-compatible container without this being a decision | Launch |
+| `OUT-09` | Selection of the storage product (`SAD-OI-23`) and the WORM product. PF tests on an S3-compatible container (SeaweedFS per `DEC-PF-09`) without this being a decision | Launch |
 | `OUT-10` | Actual operation of Patroni, a three-node Sentinel, OpenBao Raft ×3 | P6 |
 | `OUT-11` | `X-App-Version` / HTTP 426 enforcement (SAD §9.7). No mobile client exists in PF | P1 |
 
-Scope note (confirmation required via `AD-01`): Kernel is one of the sixteen modules. What PF builds
-of it is technical only: timers, middleware, `leader_lease`, and Kernel copies of the platform
-templates. No business logic (SAD §7.4.2).
+Scope note (`AD-01` confirmed in the written Phase 1 scope decision, 2026-12-19): Kernel is one of
+the sixteen modules. What PF builds of it is technical only: timers, middleware, `leader_lease`, and
+Kernel copies of the platform templates. No business logic (SAD §7.4.2).
 
 ---
 
@@ -260,18 +265,18 @@ templates. No business logic (SAD §7.4.2).
 
 ### 2.1 Entry conditions (no `PF-Txx` starts before all are met)
 
-Status column: state on 2026-12-17. "Met (recorded)" means a repository document records it; `PF-T00`
+Status column: state on 2026-12-19. "Met (recorded)" means a repository document records it; `PF-T00`
 re-verifies. "Unmet" means no evidence was found in the repository, not that it is false.
 
-| # | Condition | Evidence required | Source | Status 2026-12-17 |
+| # | Condition | Evidence required | Source | Status 2026-12-19 |
 |---|---|---|---|---|
 | `EN-01` | `G0-EXIT` opened and signed: `EC-01..EC-26` with evidence, `VER-01` green | `g0-exit-report.md` | `rising_up` PF | **Met (recorded)** — `GAT-01` signed, `G0-EXIT` opened 2026-12-16; CI `49907983032`, Nightly `49907982584` |
-| `EN-02` | `CF-01` resolved: `SAD-OI-13` (BRD signature) closed by a signed CR on SAD | Signed CR | `rising_up` §7 | **Unmet / not evidenced** — SAD status is Approved (owner commit `e9fd30d`), but SAD §0.6 item 9 still reads [Open] and no signed CR was found. Owner confirmation needed (Appendix D) |
-| `EN-03` | `SAD-OI-19` (team readiness) resolved or accepted in writing | Written decision | SAD §0.6 item 30 | **Unmet / not evidenced** — still [Open] in SAD; `IG-11` records no team information in the repository |
-| `EN-04` | `AD-01` (PF approved as a standalone phase) **and** the explicit written Phase 1 scope decision required by Remediation §11.4 | Written decision | `rising_up` §8.2, Remediation §11.4 | **Unmet** — the G0 report states Phase 1 may start only after that decision; none recorded |
+| `EN-02` | `CF-01` resolved: `SAD-OI-13` (BRD signature) closed by a signed CR on SAD | Signed CR or written owner confirmation | `rising_up` §7 | **Met (recorded 2026-12-18)** — BRD is signed by the Product Owner on 2026-09-28; SAD §0.6 item 9 and `SAD-OI-13` closed 2026-12-18; owner written confirmation recorded in `pf-decisions-log.md`. No separate signed CR file was created |
+| `EN-03` | `SAD-OI-19` (team readiness) resolved or accepted in writing | Written decision | SAD §0.6 item 30 | **Met (recorded 2026-12-18)** — owner written decision: team is fully ready; SAD §0.6 item 30 and `SAD-OI-19` closed; recorded in `pf-decisions-log.md` |
+| `EN-04` | `AD-01` (PF approved as a standalone phase) **and** the explicit written Phase 1 scope decision required by Remediation §11.4 | Written decision | `rising_up` §8.2, Remediation §11.4 | **Met (recorded 2026-12-19)** — `AD-01` approved and the written Phase 1 scope decision recorded in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md` (`SAD-OI-13`/`SAD-OI-19` confirmed closed; verification environment = `DEC-17` Linux GitHub Actions) |
 | `EN-05` | `P-1` resolved: push to `origin main` works and a CI run is observed | CI run ID | `rising_up` §3 | **Met (recorded)** — runs listed in `g0-exit-report.md` |
 | `EN-06` | Stage 7 green: `RUSTSEC-2026-0649/0650`, the 49 unlicensed crates and the 46 wildcard violations closed | `nightly.yml` run ID | `rising_up` §3 | **Met (recorded)** — Nightly `49907982584` SUCCESS (includes the stage 7 job); re-run in `PF-T00` |
-| `EN-07` | `SIG-EP-PF` | Signature | `rising_up` §0.5 | **Unmet** — this document is unsigned |
+| `EN-07` | `SIG-EP-PF` | Signature | `rising_up` §0.5 | **Met (recorded 2026-12-19)** — signed 2026-12-19 (Approval; `pf-decisions-log.md`) |
 
 ### 2.2 Inherited decisions
 
@@ -284,46 +289,49 @@ tasks that depend on the decision.
 | `DEC-07` | Pinned tool versions | `APPROVED` 2026-12-16 | PostgreSQL 17, PgBouncer 1.23.1, Rust 1.100.1 as pinned in the repository | `PF-T02` |
 | `DEC-08` | MAC width in the public identifier | `APPROVED` 2026-12-16 | `hmac8` = first 8 bytes (SAD AC-039) | none (was `PF-T05`) |
 | `DEC-09` | Envelope fields | `APPROVED` 2026-12-16 | The eight fields of SAD §17.3 — see `CF-PF-11` for the aggregate-ordering gap | none (was `PF-T12`) |
-| `DEC-11` | Idempotency key TTL | **Carried to Phase 1** (not approved) | `PENDING-CONFIRM`: 24 h (SAD §11.1; legacy 48 h) | `PF-T10` |
+| `DEC-11` | Idempotency key TTL | `APPROVED` 2026-12-18 | 24 h (SAD §11.1; legacy 48 h) | `PF-T10` (no longer blocking as a working value) |
 | `DEC-12` | DR-A7 enforcement mechanism | `APPROVED` 2026-12-16 | `cargo xtask check-runtime` (source gate; exit 53): DR-A6 `PgPool` in module crates, DR-A7 `tokio::spawn` in a function holding a transaction helper | none (was `PF-T07`) |
 | `DEC-13` | `search_path` in SECURITY DEFINER | `APPROVED` 2026-12-16 | `{schema}, public, pg_temp`; one recorded exception `messaging.outbox_unpublished_age` = `public, pg_temp`; policy in `server/xtask/sql-policy.toml`. SAD §12.2 text (`pg_catalog, {schema}`) is not amended (`CF-06`) | none (was the biggest blocker) |
 | `DEC-16` | MVP scope | `APPROVED` (full SAD scope) | — | none |
 | `DEC-17` | Verification environment | `APPROVED` 2026-12-04 | Linux: GitHub Actions `ubuntu-latest`. Container tests are verified there | `PF-T02`, `PF-T21` |
 | `EC-03` | Repetition count N for concurrency tests | PF working value | N = 20 (the Phase 0 evidence for E-08 was 20/20) | §7.5 |
-| `ADR-0001` | Timer recurrence semantics (engineering ADR) | **Proposed — owner decision pending** | Current behaviour kept: `publish_due_jobs` advances `due_at` by one interval | `PF-T16` (`KRN-01`, `KRN-03`) |
+| `ADR-0001` | Timer recurrence semantics (engineering ADR) | `APPROVED` 2026-12-18 (Option A) | Current behaviour kept: `publish_due_jobs` advances `due_at` by one interval (replay-all) | `PF-T16` (`KRN-01`, `KRN-03`) |
 
-Effects of the Phase 0 closure on this plan: `STOP-B` no longer applies to new SQL functions
-(`DEC-13` approved); `DEC-08`, `DEC-09`, `DEC-12` are no longer working values; `DEC-11` is the only
-inherited decision still on a working value.
+Effects of the Phase 0 closure and the 2026-12-18 owner decisions on this plan: `STOP-B` no longer
+applies to new SQL functions (`DEC-13` approved); `DEC-08`, `DEC-09`, `DEC-12` are no longer working
+values; `DEC-11` (24 h) and `ADR-0001` (Option A) are approved; no inherited decision remains a
+working value.
 
 ### 2.3 PF decision register
 
-No `DEC-PF` item is approved. Libraries named in SAD §3.4 are `[P]` (SAD §0.6 item 13); with the SAD
-now Approved at document level the item-level tags still read [Proposed], so this plan keeps treating
-them as `[P]`. Each decision is logged in the decisions log. At `PF-T00` each also gets an ADR file
-with status Proposed. **ADR numbers below are proposed, not allocated:** SAD §26.1 lists ADR-01..ADR-38
-and `adr-process.md` defines no allocation step for new numbers (see `CF-PF-12`).
+Owner decisions of 2026-12-18 resolved `DEC-PF-01` and `DEC-PF-03..DEC-PF-16`, and the owner
+decisions of 2026-12-19 resolved `DEC-PF-02` (Rust Valkey client) and `DEC-PF-09` (SeaweedFS; `CR-02`
+signed) (logged in `docs/where_we_are/others/decisions/pf-decisions-log.md`). No PF decision remains
+open. Libraries named in SAD §3.4 are `[P]` (SAD §0.6 item 13); with the SAD Approved at document
+level the item-level tags still read [Proposed], so this plan keeps treating them as `[P]` where the
+owner decision has not fixed a library. ADR numbers below are allocated sequentially after ADR-38
+per the 2026-12-18 `CF-PF-12` resolution and `adr-process.md`; the files are not written yet.
 
-| ID | Question | Status | Known options / working value | Rationale and source | Implementation impact | Owner | Blocks | ADR (proposed) |
+| ID | Question | Status | Known options / working value | Rationale and source | Implementation impact | Owner | Blocks | ADR (allocated) |
 |---|---|---|---|---|---|---|---|---|
-| `DEC-PF-01` | Rust JOSE (JWT/JWS) library; COSE/CBOR libraries; independent reference implementation for vectors | `[O]`. COSE/CBOR `[P]` | `coset` and `ciborium` named in SAD §3.4 `[P]`. JOSE: none named `[TBC]` | SAD §3.4 names only COSE/CBOR | T04, T14, T18, TK-04 cannot finish green without it. Red tests may be written | Team | T04, T14, T18 | ADR-39 |
-| `DEC-PF-02` | Rust Valkey client | `[O]` | `[TBC]`. Must support Sentinel and Pub/Sub (SAD §14.4) | SAD silent | T09 adapter; CCH-07/08 | Team | T09 | ADR-40 |
-| `DEC-PF-03` | Location of the identity security tables required by `ums-authn` (`token_revocation`, `dpop_jti_used`, `signing_key_ref`) | `[O]`. Also needs `AD-01` | (a) Expand migration of these three tables in PF (`PENDING-CONFIRM`). (b) Test fixture now, real tables in P1 | SAD §6.1 assigns them to Identity (P1 scope); `CF-PF-05`. No `identity/` migration folder exists yet | Under (b), T14 uses fixtures and ATH-08/09/10 run on fixture tables | Architecture + PO | T14 | ADR-41 |
-| `DEC-PF-04` | Consumer backoff schedule | `[O]` | `PENDING-CONFIRM`: the oracle schedule as extracted in T01 `[TBC]`. Fixed: DLQ after 10 attempts (SAD §17.5 E-11) | SAD specifies only the 10-attempt DLQ (`CF-PF-04`) | T13 `BackoffPolicy` must be configurable so the decision can change values without code changes | Architecture | T13 | ADR-42 |
-| `DEC-PF-05` | Idempotency table placement | `[O]` | (a) One table per schema from the SAD §10.9 template (`PENDING-CONFIRM`). (b) Central table (risk against P-02) | P-02: no cross-module GRANT | Template SQL in T10; Kernel copy | Architecture | T10 | ADR-43 |
-| `DEC-PF-06` | Whether to accept the previous Nonce window | `[O]` | (a) Current window only. (b) Current and previous. No working value; ATH-06 is written for both and parameterized | SAD §15.1: "HMAC for a 5-minute window" only | ATH-06 stays red until resolved; affects S-07 nonce rollover (§5.16) | Security | T14 (ATH-06 only) | ADR-39 (shared with DEC-PF-01 in v1.1; unverified) |
-| `DEC-PF-07` | `aws-sdk-s3` or `object_store` | `[O]`. Both `[P]` in SAD §3.4 | Two options | P-15: no product dependency | T15 adapter | Team | T15 | ADR-44 |
-| `DEC-PF-08` | SBOM tool (CycloneDX) and CI image registry | `[O]`. `SAD-OI-26` is a launch blocker | `PENDING-CONFIRM`: a temporary registry inside CI, explicitly not a decision on `SAD-OI-26` | SAD §15.7, §23.1 | T22 | Team | T22 | ADR-45 |
-| `DEC-PF-09` | S3-compatible container for development and test | `[O]` | A `SAD-OI-23` candidate (Garage, SeaweedFS or Ceph), not a resolution of `SAD-OI-23`. MinIO is excluded because `CR-02` (pending signature) proposes withdrawing it; using it would pre-empt `CR-02` | SAD §0.6 item 12c `[CR]` | T02 test-kit, T15 | Team | T15 | — |
-| `DEC-PF-10` | Metric names | `[O]` | SAD §24.1 names the metric families (p95, quota, pools, outbox_lag, DLQ, replication lag); exact names `[TBC]` | SAD §24.1, §13.6 | OBS-03 asserts names from a single constants module | Team | T03 (OBS-03 only) | ADR-46 |
-| `DEC-PF-11` | How running instances pick up a rotated signing or ticket key (SAD: keys are unwrapped at startup, rotated every 90 days, previous key valid 24 h) | `[O]` | No working value. PF provides an atomic `VerificationKeys::replace()` API and tests it. The propagation trigger is decided with Identity rotation (P1) | SAD §15.1 is silent on propagation; restart-only would break the 24 h overlap | ATH-07; ATH-12.6 and ATH-12.9 (§5.16) | Architecture + Security | ATH-12.9 propagation part | next free |
-| `DEC-PF-12` | Lease mechanism for the audit chainer (`app_audit_chainer` holds EXECUTE on `audit.chain_pending()` and `audit.verify_chain()` only, SAD §12.2) | `[O]` | `PENDING-CONFIRM`: lease held in `kernel.leader_lease` via the scheduler's `app_kernel` pool (SAD §13.4: `app_kernel` scheduler 1×2), with `chain_pending()` called on the `app_audit_chainer` pool. The migrated `chain_pending(p_tenant, p_limit)` already serialises per chain with `pg_advisory_xact_lock`, so a concurrent call is safe by construction and the lease is an efficiency and single-writer measure (AUD-05 still proves it) | Prevents an undocumented GRANT that would violate SAD §12.2 | T11 Chainer (iterates tenants); AUD-05 | Architecture | T11 (AUD-05) | next free |
-| `DEC-PF-13` | Failpoint mechanism for E-01/E-02/E-07 | `[O]` | Library or Cargo feature flag `[TBC]`. Enabled in test builds only | v1.0 §7.2 | T02, T12, T13 | Team | MSG-E01/E02/E07 | next free |
-| `DEC-PF-14` | S-07 execution schedule and load profile | `[O]` | Schedule `[TBC]` (weekly or manual). Load: at least continuous authenticated traffic from every `api` instance; numeric rate `[TBC]` | SAD gives duration (4 h) and outcome only | T20, T21 nightly/weekly configuration | Team + PO | ATH-12.1 scheduling | — |
-| `DEC-PF-15` | Behaviour of object operations needing OpenBao Transit (wrap/unwrap DEK) during an OpenBao outage | `[O]` | `PENDING-CONFIRM`: fail fast with a classified error mapped to 503 and `Retry-After`, no partial write, no effect on authentication or session paths | SAD §15.9 guarantees token continuity only. §15.4 places the KEK in Transit | OBJ-07, ATH-12.10 | Architecture + Security | — | next free |
-| `DEC-PF-16` | Middleware order: placement of the concurrency quota relative to authentication | `[O]` | `PENDING-CONFIRM`: quota before authentication (load shedding before crypto cost), per §5.14 | SAD §5.2 step 3 and §7.3 list the quota after the rate limit without stating a strict order | KRN-04, KRN-06 | Architecture | — | next free |
+| `DEC-PF-01` | Rust JOSE (JWT/JWS) library; COSE/CBOR libraries; independent reference implementation for vectors | `APPROVED` 2026-12-18 | `ciborium` + `coset`; JOSE: Rust verify-only library, `alg=ES256` pinned, no `jku`/`x5u`, manual claims validation (`jsonwebtoken`/`josekit` pinned, or RustCrypto `p256`); independent reference: RFC vectors + Node `jose`, Python `cryptography`, `pycose`, recorded in `ums-test-kit` | SAD §3.4 names only COSE/CBOR; owner decision `pf-decisions-log.md` 2026-12-18 | T04, T18, TK-04; T14 | Product Owner | T04, T14, T18 | ADR-39 |
+| `DEC-PF-02` | Rust Valkey client | `APPROVED` 2026-12-19 | `redis` crate 1.8.x (latest stable 1.8.5; pin `1.8`, not `2.0.0-rc`), features `tokio-comp`, `aio`, `sentinel`, `connection-manager`. Supports Sentinel, async Pub/Sub (separate connection), `SET NX EX`, and reconnection; the Pub/Sub connection uses an explicit reconnect loop in `RevocationPulse`. BSD-3-Clause; add `tokio-rustls-comp` only if TLS is enforced. | SAD §14.4 (Sentinel + Pub/Sub); owner decision `pf-decisions-log.md` 2026-12-19 | T09 adapter; CCH-07/08 | Product Owner | T09 | ADR-40 |
+| `DEC-PF-03` | Location of the identity security tables required by `ums-authn` (`token_revocation`, `dpop_jti_used`, `signing_key_ref`) | `APPROVED` 2026-12-18 (option b) | (b) Test fixtures now; the real identity security tables are created in P1. PF creates no `identity/` migration. | SAD §6.1 assigns them to Identity (P1 scope); `CF-PF-05`; owner decision `pf-decisions-log.md` 2026-12-18 | T14 uses fixtures; ATH-08/09/10 run on fixture tables | Product Owner | T14 | ADR-41 |
+| `DEC-PF-04` | Consumer backoff schedule | `APPROVED` 2026-12-18 | Base 1 s, exponential ×2, jitter ±30%, cap 5 min after jitter; DLQ after 10 attempts (SAD §17.5 E-11). `BackoffPolicy` stays configurable. | SAD specifies only the 10-attempt DLQ (`CF-PF-04`); owner decision `pf-decisions-log.md` 2026-12-18 | T13 `BackoffPolicy` | Product Owner | T13 | ADR-42 |
+| `DEC-PF-05` | Idempotency table placement | `APPROVED` 2026-12-18 | (a) One idempotency table per schema (`{module}.idempotency_key`), from the SAD §10.9 template; Kernel copy first. | P-02: no cross-module GRANT; owner decision `pf-decisions-log.md` 2026-12-18 | Template SQL in T10; Kernel copy | Product Owner | T10 | ADR-43 |
+| `DEC-PF-06` | Whether to accept the previous Nonce window | `APPROVED` 2026-12-18 | (a) Current window only. | SAD §15.1: "HMAC for a 5-minute window" only; owner decision `pf-decisions-log.md` 2026-12-18 | ATH-06 deterministic; affects S-07 nonce rollover (§5.16) | Product Owner | T14 (ATH-06 only) | ADR-44 |
+| `DEC-PF-07` | `aws-sdk-s3` or `object_store` | `APPROVED` 2026-12-18 | `aws-sdk-s3` | P-15: no product dependency; owner decision `pf-decisions-log.md` 2026-12-18 | T15 adapter | Product Owner | T15 | ADR-45 |
+| `DEC-PF-08` | SBOM tool (CycloneDX) and CI image registry | `APPROVED` 2026-12-18 | CycloneDX: `cargo-cyclonedx` (Rust) and `cyclonedx-npm`/`cyclonedx-pnpm` (JavaScript). GHCR as temporary CI registry only — explicitly not a decision on `SAD-OI-26`. | SAD §15.7, §23.1; owner decision `pf-decisions-log.md` 2026-12-18 | T22 | Product Owner | T22 | ADR-46 |
+| `DEC-PF-09` | S3-compatible container for development and test | `APPROVED` 2026-12-19 (Path A; conflict resolved by signed `CR-02`) | SeaweedFS is the S3-compatible container for PF development and test (`PF-T02`, `PF-T15`, `PF-T20`) and the primary candidate for `SAD-OI-23`. Ceph RGW is the production WORM fallback if the SeaweedFS Object Lock test fails; Garage is not chosen (AGPL-3.0; no bucket versioning or Object Lock); MinIO remains withdrawn. `SAD-OI-23` remains open for production/WORM validation and the final product decision. | SAD §0.6 item 12c `[CR]`; SAD §28.2 `CR-02` signed 2026-12-19; `SAD-OI-23`; owner decision `pf-decisions-log.md` 2026-12-19 | T02 test-kit, T15, T20 | Product Owner | T02, T15 | — |
+| `DEC-PF-10` | Metric names | `APPROVED` 2026-12-18 | Prometheus metric names use the `ucs_` prefix; a single constants module owns the canonical list. | SAD §24.1, §13.6; owner decision `pf-decisions-log.md` 2026-12-18 | OBS-03 asserts names from one constants module | Product Owner | T03 (OBS-03 only) | ADR-47 |
+| `DEC-PF-11` | How running instances pick up a rotated signing or ticket key (SAD: keys are unwrapped at startup, rotated every 90 days, previous key valid 24 h) | `APPROVED` 2026-12-18 | PF provides an atomic `VerificationKeys::replace()` API and tests it; the propagation trigger is deferred to P1 with Identity rotation. | SAD §15.1 is silent on propagation; restart-only would break the 24 h overlap; owner decision `pf-decisions-log.md` 2026-12-18 | ATH-07; ATH-12.6 and ATH-12.9 (§5.16) | Product Owner | ATH-12.9 propagation part | ADR-48 |
+| `DEC-PF-12` | Lease mechanism for the audit chainer (`app_audit_chainer` holds EXECUTE on `audit.chain_pending()` and `audit.verify_chain()` only, SAD §12.2) | `APPROVED` 2026-12-18 | Lease held in `kernel.leader_lease` via the scheduler's `app_kernel` pool (SAD §13.4), with `chain_pending()` called on the `app_audit_chainer` pool. The migrated `chain_pending(p_tenant, p_limit)` already serialises per chain with `pg_advisory_xact_lock`, so the lease remains an efficiency and single-writer measure (AUD-05 still proves it). | Prevents an undocumented GRANT that would violate SAD §12.2; owner decision `pf-decisions-log.md` 2026-12-18 | T11 Chainer (iterates tenants); AUD-05 | Product Owner | T11 (AUD-05) | ADR-49 |
+| `DEC-PF-13` | Failpoint mechanism for E-01/E-02/E-07 | `APPROVED` 2026-12-18 | Cargo feature flag `failpoints`, enabled in test builds only; no external library. CI checks that the release build does not include the feature. | v1.0 §7.2; owner decision `pf-decisions-log.md` 2026-12-18 | T02, T12, T13 | Product Owner | MSG-E01/E02/E07 | ADR-50 |
+| `DEC-PF-14` | S-07 execution schedule and load profile | `APPROVED` 2026-12-18 | Weekly `nightly.yml` plus manual `workflow_dispatch`. Load initial value `PENDING-CONFIRM` (e.g. 1 rps per `api` instance) pending `SAD-OI-05` measurement. | SAD gives duration (4 h) and outcome only; owner decision `pf-decisions-log.md` 2026-12-18 | T20, T21 nightly/weekly configuration | Product Owner / Team | ATH-12.1 scheduling | — |
+| `DEC-PF-15` | Behaviour of object operations needing OpenBao Transit (wrap/unwrap DEK) during an OpenBao outage | `APPROVED` 2026-12-18 | Fail fast with a classified error mapped to 503 and `Retry-After`; no partial write; no effect on authentication or session paths. | SAD §15.9 guarantees token continuity only. §15.4 places the KEK in Transit; owner decision `pf-decisions-log.md` 2026-12-18 | OBJ-07, ATH-12.10 | Product Owner | — | ADR-51 |
+| `DEC-PF-16` | Middleware order: placement of the concurrency quota relative to authentication | `APPROVED` 2026-12-18 | Quota before authentication (load shedding before crypto cost); 512 in-flight, 256 reserved for the exam group per §5.14. | SAD §5.2 step 3 and §7.3 list the quota after the rate limit without stating a strict order; owner decision `pf-decisions-log.md` 2026-12-18 | KRN-04, KRN-06 | Product Owner | — | ADR-52 |
 
-"next free" means the number is assigned when the ADR file is opened, after `CF-PF-12` is resolved.
+ADR numbers are allocated sequentially after ADR-38 per the 2026-12-18 `CF-PF-12` resolution (`adr-process.md`); the ADR files are not written yet. No PF decision remains open.
 
 ---
 
@@ -983,7 +991,7 @@ technical `tenancy.tenant` table (`DEC-05`) and is replaced by the real interfac
 **Already migrated:** `kernel.job_schedule`, `kernel.schedule_job`, `kernel.cancel_job`,
 `kernel.publish_due_jobs`, plus the outbox objects listed in §5.11. **Not yet present:**
 `kernel.leader_lease` and its acquire/renew/release functions. Whether Kernel code is a crate or part of
-`ums-server` is the subject of `ADR-0001` (pending; see §2.2).
+`ums-server` follows the §1.3 scope note: Kernel is one of the sixteen module crates (SAD §10.2), and PF builds only its technical pieces plus the `ums-server` middleware (§5.15).
 
 **Platform maintenance jobs** scheduled by the timer (built in `PF-T16`): idempotency purge (`IDM-06`),
 messaging retention (`MSG-T08`), authn security-table purge (`ATH-13`), and partition pre-creation
@@ -1203,7 +1211,7 @@ config (`server/.config/nextest.toml`) has only the `default` profile; `PF-T02` 
 ### 7.2 `ums-test-kit` (built first, `PF-T02`)
 
 - Containers: PostgreSQL (version pinned per `DEC-07`), PgBouncer with `[users]` configured per `SP-01`, Valkey,
-  OpenBao (real sealed mode, not dev mode, so `S-07` is meaningful), S3 per `DEC-PF-09`, and an OTLP collector.
+  OpenBao (real sealed mode, not dev mode, so `S-07` is meaningful), S3 (SeaweedFS per `DEC-PF-09`), and an OTLP collector.
   All images pinned by digest (SAD §15.7).
 - `TestDb::fresh()`: a new database per test, with the chain applied through the shared migrate library and
   real roles.
@@ -1298,8 +1306,8 @@ extension: `PF-T21`. This gap is recorded in §0.7 and in the reconciliation rec
 
 ## 9. Execution Plan (EP-PF)
 
-> Nothing in §9 may start before `SIG-EP-PF` and entry conditions `EN-01..EN-07` (§2.1). Today `EN-02`,
-> `EN-03`, `EN-04`, `EN-07` are unmet (§0.7).
+> Nothing in §9 may start before `SIG-EP-PF` and entry conditions `EN-01..EN-07` (§2.1). All are met:
+> `SIG-EP-PF` was signed 2026-12-19 and all entry conditions are recorded met (§2.1, Approval).
 
 ### 9.1 Workstreams
 
@@ -1336,22 +1344,23 @@ Milestones are a reporting grouping. A task may start as soon as its §9.3 depen
 
 "Blocking decisions" lists only decisions that are **still open or on a working value** at 2026-12-17 as
 the primary entry; decisions approved by Phase 0 are shown in *italics* for traceability and no longer block
-(`DEC-08`, `DEC-09`, `DEC-12`, `DEC-13`). `DEC-11` is carried and keeps a working value.
+(`DEC-08`, `DEC-09`, `DEC-12`, `DEC-13`). `DEC-11` is carried and keeps a working value. PF decisions
+`DEC-PF-01..16` were approved on 2026-12-18/19 and no longer block; they are kept in the rows for traceability.
 
 | Task | Depends on (tasks) | Blocking decisions | WS |
 |---|---|---|---|
 | T00 | `EN-01..EN-07` | — | 1 |
 | T01 | T00 | — | 1 |
 | T23 | T00 | — | 1 |
-| T02 | T00; T23 `SP-01` result (or the Phase 0 evidence closing `SP-01`, which exists: PASS) | `DEC-PF-09`, `DEC-PF-13` (failpoint part only) | 1 |
+| T02 | T00; T23 `SP-01` result (or the Phase 0 evidence closing `SP-01`, which exists: PASS) | *`DEC-PF-09` (approved)*, `DEC-PF-13` (failpoint part only) | 1 |
 | T03 | T02 | `DEC-PF-10` (`OBS-03` only) | 1 |
 | T04 | T03 | `DEC-PF-01` | 1 |
 | T05 | T03 to start; T04 (`hmac_sha256_verify`) to finish | *`DEC-08` (approved)* | 1 |
 | T06 | T03 | — | 2 |
 | T07 | T06 | *`DEC-12` (approved)* | 2 |
 | T08 | T06, T07 | *`DEC-13` (approved)* | 2 |
-| T09 | T03 | `DEC-PF-02` | 5 |
-| T15 | T03, T04, T07 | `DEC-PF-07`, `DEC-PF-09`, `DEC-PF-15` (`OBJ-07`) | 4 |
+| T09 | T03 | *`DEC-PF-02` (approved)* | 5 |
+| T15 | T03, T04, T07 | *`DEC-PF-07`, `DEC-PF-09`, `DEC-PF-15` (approved)* (`OBJ-07`) | 4 |
 | T10 | T08 | `DEC-11` (carried; working value 24 h), `DEC-PF-05` | 2 |
 | T11 | T08; T15 (`AUD-07` only) | `DEC-PF-12` (`AUD-05`) | 3 |
 | T12 | T08; T09 (`relay:wake` only) | `DEC-PF-13`; see `CF-PF-11` for the Envelope/aggregate fields | 3 |
@@ -1401,10 +1410,10 @@ at `PF-T00`.
 
 - **Goal:** prove the Phase 0 baseline (§3) on a fresh clone and record `EN-01..EN-07`.
 - **WS / Owner:** WS-1 / Platform lead.
-- **Depends on:** `EN-01..EN-07` (`EN-02/03/04/07` are unmet today, §2.1).
+- **Depends on:** `EN-01..EN-07` (all met 2026-12-19, §2.1).
 - **Deliverables:** `pf-entry-report.md` under the PF records path; decisions-log entries for every §2.2 and
-  §2.3 item; ADR files for the PF decisions with status Proposed (context and options only). ADR numbers are
-  **not** allocated here: see `CF-PF-12`.
+  §2.3 item; ADR files for the PF decisions at their allocated numbers (ADR-39..ADR-52), all with status
+  Approved (no PF decision remains open; `DEC-PF-02` and `DEC-PF-09` were approved on 2026-12-19).
 - **Red-first:** not applicable (verification task).
 - **Steps:** (1) fresh clone; (2) run every §3 command and store its output; (3) record decision statuses;
   (4) open the ADR files once numbers are allocated.
@@ -1428,7 +1437,7 @@ at `PF-T00`.
 - **Goal:** everything in §7.2.
 - **WS / Owner:** WS-1 / Platform lead.
 - **Depends on:** T00, T23 (`SP-01`; recorded PASS in Phase 0).
-- **Blocking decisions:** `DEC-PF-09` (S3 container), `DEC-PF-13` (failpoints).
+- **Blocking decisions:** none (`DEC-PF-09` approved 2026-12-19: SeaweedFS; `DEC-PF-13` approved).
 - **Deliverables:** `server/crates/platform/test-kit/`; `server/tests/{integration,events,security,vectors}/`;
   `db/seeds/dev/` (exists: two tenants; extend only with test users/keys if needed);
   `server/.config/nextest.toml` profiles `ci` and `nightly` (file exists with `default` only); shared migrate
@@ -1507,7 +1516,7 @@ at `PF-T00`.
 
 #### PF-T09 — `ums-cache` (M)
 
-- **WS / Owner:** WS-5 / Runtime lead. **Depends on:** T03. **Blocking:** `DEC-PF-02`.
+- **WS / Owner:** WS-5 / Runtime lead. **Depends on:** T03. **Blocking:** none (`DEC-PF-02` approved 2026-12-19: `redis` 1.8.x).
 - **Red-first:** `CCH-01..07`, `CCH-09` (`CCH-08` in T20).
 - **Steps:** adapter; LRU with injected clock; `RateLimiter` with per-tenant configuration and SAD §11.2
   defaults (`NFR-SCL-002`); revocation pulse.
@@ -1578,7 +1587,7 @@ at `PF-T00`.
 #### PF-T15 — `ums-object-store` (M)
 
 - **WS / Owner:** WS-4 / Security lead. **Depends on:** T03, T04, T07.
-  **Blocking:** `DEC-PF-07`, `DEC-PF-09`, `DEC-PF-15`.
+  **Blocking:** none (`DEC-PF-07`, `DEC-PF-09`, `DEC-PF-15` approved).
 - **Red-first:** `OBJ-01..05`, `OBJ-07` (`OBJ-06` optional).
 - **Steps:** adapter; `KeyWrapper` via Transit; presigned URLs; then connect T11's `Anchorer`.
 - **Done when:** tests green; no product name in production code (grep check).
@@ -1630,7 +1639,7 @@ at `PF-T00`.
 - **Red-first:** `CCH-08`, `MSG-E05`, `MSG-E06`, `MSG-E10`, `ATH-09`, `ATH-10`, `ATH-12.1`, `ATH-12.2`,
   `ATH-12.3`, `ATH-12.4`, `ATH-12.5` (Compose part), `ATH-12.7`, `ATH-12.9`.
 - **Steps:** (1) Compose with PostgreSQL, PgBouncer, Valkey (with Sentinel where locally feasible), OpenBao
-  sealed with Shamir, S3, three `api`, `jobs`, `scheduler`, `relay`, `realtime`, observability;
+  sealed with Shamir, S3 (SeaweedFS per `DEC-PF-09`), three `api`, `jobs`, `scheduler`, `relay`, `realtime`, observability;
   (2) `just dev-up` brings everything up (recipe exists; it starts the current two services); (3) resilience
   scripts, including the `S-07` runner that records the timestamps, the OpenBao stop/start events, and log hashes.
 - **Done when:** all listed tests green, each with an evidence record; `ATH-12.1` duration ≥ 4 h 00 min proven
@@ -1749,8 +1758,8 @@ Cite these as "PF §11 D-nn" (they collide with MVP owner decisions `D-1..D-10`;
 |---|---|---|---|
 | `D-01` | `pg_advisory_lock` (session lock) in the consumer and the `BAS-01` test | `pg_try_advisory_xact_lock` | SAD §13.2: session locks prohibited under transaction pooling |
 | `D-02` | 16-byte MAC in `public-id.ts` | `hmac8` | SAD §12.3, `DEC-08` (approved) |
-| `D-03` | Idempotency TTL 48 h | 24 h or per `DEC-11` (carried to Phase 1) | SAD §11.1 |
-| `D-04` | Envelope with `event_version`, `aggregate_*`, `metadata`, `causation_id` | SAD §17.3 fields per `DEC-09` (approved) — but see `CF-PF-11` | `DEC-09` |
+| `D-03` | Idempotency TTL 48 h | 24 h per `DEC-11` (approved 2026-12-18) | SAD §11.1 |
+| `D-04` | Envelope with `event_version`, `aggregate_*`, `metadata`, `causation_id` | SAD §17.3 eight fields per `DEC-09`, plus nullable `aggregate_id`/`aggregate_seq` in a new `schema_version` per `CF-PF-11` (approved 2026-12-18); `event_version`, `metadata`, `causation_id` stay excluded | `DEC-09`, `CF-PF-11` |
 | `D-05` | Errors as `{code,message,correlation_id}` | `problem+json` with `{MODULE}-{nnn}` codes | SAD §11.1, §7.5 |
 | `D-06` | `search_path = {schema}, public, pg_temp` | Per `DEC-13`: the same spelling, now approved and enforced by `check-sql` | `SD-01`, `DEC-13` |
 | `D-07` | Tenant in `platform.tenant` | `tenancy.tenant` (already migrated) | `DEC-05` |
@@ -1887,7 +1896,7 @@ with no subsequent change to the crates under test (verified by `git diff --stat
 | `X-App-Version` / 426 enforcement | No mobile client in PF | P1 |
 | Mobile features depending on `SP-03`, `SP-04`, `SP-05` | Per their results (SAD §0.6 items 21, 22) | P1+ |
 | Audit export and verification CLI | Audit export is P5 | P5 |
-| `DEC-11` (idempotency TTL) | Carried by Phase 0; PF works on 24 h | Phase 1 (owner) |
+| `DEC-11` (idempotency TTL) | Approved 2026-12-18: 24 h; no longer carried | — |
 | `DEC-16` | Approved (full SAD scope); recorded for completeness | — |
 | Real tenant list via `tenancy-api` | Tenancy in P1 | P1 |
 | Web and mobile templates of SAD §10.9 (2 of 9) | Not server-side | P1+ |
@@ -1897,22 +1906,22 @@ with no subsequent change to the crates under test (verified by `git diff --stat
 ## 16. Conflicts Found by PF (added to `rising_up` §7)
 
 Identifiers `CF-PF-01..13` and the inherited `CF-15` are never renumbered. `CF-PF-11..13` are new in v1.2.
-"Status" is the state on 2026-12-17.
+"Status" is the state on 2026-12-18 (owner decision session; previously 2026-12-17).
 
 | CF | Conflict | Resolver | Impact | Status |
 |---|---|---|---|---|
 | `CF-PF-01` | Documentation paths: the Remediation Plan used `docs/architecture/` and `docs/adr/`; SAD §10.2 shows `docs/what_to_build/` and `docs/where_we_are/` and no `docs/adr/` | Team, then SAD author (linked to `CF-12`) | Location of PF reports and evidence | **Resolved in practice:** the repository uses `docs/what_to_build/` and `docs/where_we_are/` (ADRs in `where_we_are/others/decisions/adr/`, spikes in `where_we_are/others/engineering_records/spikes/`). v1.2 adopts these (§9.5) |
 | `CF-PF-02` | The oracle uses a session lock; SAD §13.2 prohibits it | Resolved by SAD text (`D-01`) | Documentation only | Resolved |
 | `CF-PF-03` | SAD §7.6 refers to "17.8" for Sagas; correct is 17.6 (`CF-12`) | SAD author | Editorial | Open |
-| `CF-PF-04` | SAD sets DLQ after 10 attempts but no backoff schedule | Architecture (`DEC-PF-04`) | T13 | Open |
-| `CF-PF-05` | Identity security tables needed by `ums-authn` in PF while Identity is P1 scope | Product Owner (`DEC-PF-03`, `AD-01`) | T14 | Open |
+| `CF-PF-04` | SAD sets DLQ after 10 attempts but no backoff schedule | Architecture (`DEC-PF-04`) | T13 | **Resolved 2026-12-18** (`DEC-PF-04` approved; owner decision in `pf-decisions-log.md`) |
+| `CF-PF-05` | Identity security tables needed by `ums-authn` in PF while Identity is P1 scope | Product Owner (`DEC-PF-03`, `AD-01`) | T14 | **Resolved 2026-12-18** (`DEC-PF-03` option (b) approved: fixtures now, real tables in P1); `AD-01`/`EN-04` resolved 2026-12-19 in the written Phase 1 scope decision |
 | `CF-PF-06` | The pilot profile (SAD §19.3) has no Patroni, so local `E-05` is a restart, not a failover | Resolved by SAD §17.5 | Full `E-05` stays in P7 | Resolved |
 | `CF-PF-07` | v1.0 referenced "permitted stop (b)" without definition; §0.5 defines `STOP-A/B/C` operationally. Alignment with the Remediation Plan's wording is unverified | Team | Editorial / governance | Open |
 | `CF-PF-08` | SAD §15.9/§15.12 `S-07` requires refresh and delivery continuity, but refresh (Identity) and delivery (ExamSessions) are outside PF | Resolved by scope split in §5.16; remainder carried (§15) | `XC-PF-04` means the platform part only | Resolved |
-| `CF-PF-09` | SAD §15.1 sets 90-day rotation with 24 h previous-key validity, but keys are unwrapped only at startup; propagation to running instances is unspecified | Architecture + Security (`DEC-PF-11`) | `ATH-07`, `ATH-12.9` | Open |
-| `CF-PF-10` | SAD §12.2 grants `app_audit_chainer` only `EXECUTE` on `audit.chain_pending()`, while SAD §7.6 requires a single leader with a lease | Architecture (`DEC-PF-12`) | T11, `AUD-05` | Open (the migrated `chain_pending` serialises per chain with an advisory transaction lock, which makes concurrent calls safe but does not replace the lease question) |
-| `CF-PF-11` **(new)** | `DEC-09` fixed the Envelope at the eight fields of SAD §17.3 (`contracts/.../envelope.schema.json`). The migrated Kernel objects (`kernel.aggregate_sequence`, `kernel.next_aggregate_seq`) and the consumer algorithm (§5.11.3, `E-09`) rely on per-aggregate ordering (`aggregate_id`, `aggregate_seq`). Where those values travel (Envelope field, outbox column, or event-log column) is not defined by the eight fields | Architecture (reopen `DEC-09` or record where aggregate ordering lives) | `PF-T12` Envelope generation, `MSG-T02`, `MSG-E09`, `D-04` | Open — **needs owner decision before `PF-T12` generates Envelope types** |
-| `CF-PF-12` **(new)** | There is no allocation process for new ADR numbers. SAD §26.1 lists `ADR-01..ADR-38`; `adr-process.md` defines none. v1.1 proposed `ADR-39..ADR-46` for PF decisions, but no SAD-numbered ADR file exists in the repository and the only ADR file is the engineering `adr-0001-timer-recurrence-semantics.md` | Architecture / SAD author | `PF-T00`, `XC-PF-11`, §2.3 ADR column | Open — v1.2 therefore calls the numbers "proposed", not allocated |
+| `CF-PF-09` | SAD §15.1 sets 90-day rotation with 24 h previous-key validity, but keys are unwrapped only at startup; propagation to running instances is unspecified | Architecture + Security (`DEC-PF-11`) | `ATH-07`, `ATH-12.9` | **Resolved 2026-12-18** (`DEC-PF-11` approved: atomic `VerificationKeys::replace()` in PF; propagation trigger deferred to P1) |
+| `CF-PF-10` | SAD §12.2 grants `app_audit_chainer` only `EXECUTE` on `audit.chain_pending()`, while SAD §7.6 requires a single leader with a lease | Architecture (`DEC-PF-12`) | T11, `AUD-05` | **Resolved 2026-12-18** (`DEC-PF-12` approved: lease in `kernel.leader_lease` via `app_kernel`, `chain_pending()` via `app_audit_chainer`) |
+| `CF-PF-11` **(new)** | `DEC-09` fixed the Envelope at the eight fields of SAD §17.3 (`contracts/.../envelope.schema.json`). The migrated Kernel objects (`kernel.aggregate_sequence`, `kernel.next_aggregate_seq`) and the consumer algorithm (§5.11.3, `E-09`) rely on per-aggregate ordering (`aggregate_id`, `aggregate_seq`). Where those values travel (Envelope field, outbox column, or event-log column) is not defined by the eight fields | Architecture / Product Owner | `PF-T12` Envelope generation, `MSG-T02`, `MSG-E09`, `D-04` | **Resolved by owner decision 2026-12-18:** add nullable `aggregate_id` and `aggregate_seq` to the Envelope in a new `schema_version`, and update `envelope.schema.json` through the contract change path in `PF-T12` (including regenerated Rust types). The live schema remains the eight fields until that task |
+| `CF-PF-12` **(new)** | There is no allocation process for new ADR numbers. SAD §26.1 lists `ADR-01..ADR-38`; `adr-process.md` defined none. v1.1 proposed `ADR-39..ADR-46` for PF decisions, but no SAD-numbered ADR file exists in the repository and the only ADR file is the engineering `adr-0001-timer-recurrence-semantics.md` | Architecture / Product Owner | `PF-T00`, `XC-PF-11`, §2.3 ADR column | **Resolved 2026-12-18:** sequential allocation after ADR-38; consumed (13, 14, 18, 19, 26, 27) and reserved (35) numbers excluded; process and mapping in `adr-process.md`; PF numbers ADR-39..ADR-52 allocated (files not written yet; Proposed until owner approval) |
 | `CF-PF-13` **(new)** | Naming and text drift between SAD and migrated artifacts: (a) SAD names `messaging.writer_lease_acquire()`/`writer_lease_*()`; migrations have `acquire_lease/renew_lease/release_lease`; (b) SAD §12.2 `search_path` text (`pg_catalog, {schema}`) versus `DEC-13` (`{schema}, public, pg_temp`); (c) `contracts/test-vectors` declares `blocked_by: SP-03` fields whose `cases.json` and README must be reconciled when vectors are written | SAD author / Architecture | `PF-T12`, `PF-T04`, §6.2 | Open — plan follows the migrated names and `DEC-13` and flags the difference |
 | `CF-15` (inherited) | `S-09`/`S-11` titles differ from their content (`rising_up` §7). The §15.12 short titles ("No leakage of internal messages", "Upload and scanning") differ from the detailed criteria (RLS/`search_path`/`SET`; unsigned image/license). PF follows the detailed criteria | SAD author | `G-SEC` | Open |
 
@@ -1994,44 +2003,49 @@ Identifiers are never renumbered or reused. "Defined in" is where the meaning is
 Nothing below is decided by this document. "Working value" is what an agent uses meanwhile, citing the ID in
 code (`PENDING-CONFIRM`).
 
-### D.1 Blocks plan activation (entry conditions)
+### D.1 Plan activation (entry conditions) — resolved
 
-| ID | Decision needed | Owner | Working value |
+| ID | Decision | Owner | Resolution |
 |---|---|---|---|
-| `EN-07` | Approve this plan (`SIG-EP-PF`) | Product Owner | none; nothing starts before |
-| `EN-04` | `AD-01` (PF as a standalone phase) and the written Phase 1 scope decision (Remediation §11.4) | Product Owner | none |
-| `EN-02` | Signed CR closing `SAD-OI-13` (`CF-01`), or written confirmation that the SAD approval supersedes it | Product Owner / SAD author | none |
-| `EN-03` | Resolve or accept `SAD-OI-19` (team readiness) in writing | Product Owner | none |
+| `EN-07` | Approve this plan (`SIG-EP-PF`) | Product Owner | **Resolved 2026-12-19** — signed 2026-12-19 (Approval; `pf-decisions-log.md`) |
+| `EN-04` | `AD-01` (PF as a standalone phase) and the written Phase 1 scope decision (Remediation §11.4) | Product Owner | **Resolved 2026-12-19** — written Phase 1 scope decision in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md` (`AD-01` approved; `SAD-OI-13`/`SAD-OI-19` confirmed closed; verification environment per `DEC-17`) |
+
+Resolved in writing on 2026-12-18: `EN-02` (BRD signed 2026-09-28; `SAD-OI-13` closed; owner confirmation
+in `pf-decisions-log.md`) and `EN-03` (owner confirmed the team is fully ready; `SAD-OI-19` closed).
 
 ### D.2 Carried or architectural
 
-| ID | Decision needed | Owner | Working value |
+| ID | Decision needed | Owner | Status / value |
 |---|---|---|---|
-| `DEC-11` | Idempotency key TTL | Owner (Phase 1) | 24 h |
-| `ADR-0001` | Timer recurrence semantics | Owner | Current behaviour (advance `due_at` by one interval) |
-| `CF-PF-11` | Where aggregate-ordering fields live relative to the eight-field Envelope | Architecture | none — **blocks `PF-T12` Envelope generation** |
-| `CF-PF-12` | ADR number allocation process | Architecture / SAD author | numbers "proposed" only |
+| `DEC-11` | Idempotency key TTL | Product Owner | **Approved 2026-12-18:** 24 h |
+| `ADR-0001` | Timer recurrence semantics | Product Owner | **Approved 2026-12-18:** Option A, replay-all unchanged |
+| `CF-PF-11` | Where aggregate-ordering fields live relative to the eight-field Envelope | Architecture / Product Owner | **Resolved 2026-12-18:** add nullable `aggregate_id`/`aggregate_seq` in a new `schema_version`; update `envelope.schema.json` via the contract change path in `PF-T12` |
+| `CF-PF-12` | ADR number allocation process | Architecture / Product Owner | **Resolved 2026-12-18:** sequential after ADR-38; process and mapping in `adr-process.md` |
 
 ### D.3 PF decision register (`DEC-PF-01..16`)
 
-| ID | Topic | Working value |
+All items were **approved on 2026-12-18**; `DEC-PF-02` and `DEC-PF-09` were approved on 2026-12-19.
+No PF decision remains open. Full values are in
+`docs/where_we_are/others/decisions/pf-decisions-log.md`; the plan register in §2.3 is authoritative.
+
+| ID | Topic | Status (2026-12-19) |
 |---|---|---|
-| `DEC-PF-01` | JOSE / COSE / CBOR libraries; independent reference | COSE/CBOR `[P]` (`coset`, `ciborium`); JOSE none |
-| `DEC-PF-02` | Valkey client | none; must support Sentinel and Pub/Sub |
-| `DEC-PF-03` | Identity security tables location (needs `AD-01`) | (a) migrate in PF |
-| `DEC-PF-04` | Consumer backoff schedule | The oracle schedule extracted in `PF-T01`; DLQ at 10 |
-| `DEC-PF-05` | Idempotency table placement | (a) one per schema |
-| `DEC-PF-06` | Previous Nonce window accepted? | none; `ATH-06` parameterized |
-| `DEC-PF-07` | `aws-sdk-s3` vs `object_store` | none |
-| `DEC-PF-08` | SBOM tool and CI registry | Temporary CI registry |
-| `DEC-PF-09` | S3-compatible test container | A `SAD-OI-23` candidate; MinIO excluded |
-| `DEC-PF-10` | Metric names | Single constants module |
-| `DEC-PF-11` | Key rotation propagation trigger | none; atomic `replace()` provided |
-| `DEC-PF-12` | Audit chainer lease | Lease in `kernel.leader_lease` via `app_kernel` pool |
-| `DEC-PF-13` | Failpoint mechanism | none; test builds only |
-| `DEC-PF-14` | `S-07` schedule and load | Weekly or manual `[TBC]` |
-| `DEC-PF-15` | Object ops during OpenBao outage | Fail fast, 503 + `Retry-After` |
-| `DEC-PF-16` | Quota before authentication | Quota first |
+| `DEC-PF-01` | JOSE / COSE / CBOR libraries; independent reference | `APPROVED` — `ciborium`, `coset`; ES256 verify-only JOSE; RFC + reference vectors in `ums-test-kit` |
+| `DEC-PF-02` | Valkey client | `APPROVED` 2026-12-19 — `redis` crate 1.8.x (`tokio-comp`, `aio`, `sentinel`, `connection-manager`) |
+| `DEC-PF-03` | Identity security tables location | `APPROVED` — option (b): fixtures in PF, real tables in P1 |
+| `DEC-PF-04` | Consumer backoff schedule | `APPROVED` — base 1 s, ×2, ±30% jitter, cap 5 min, DLQ at 10; configurable |
+| `DEC-PF-05` | Idempotency table placement | `APPROVED` — one table per schema; Kernel copy first |
+| `DEC-PF-06` | Previous Nonce window accepted? | `APPROVED` — current window only |
+| `DEC-PF-07` | `aws-sdk-s3` vs `object_store` | `APPROVED` — `aws-sdk-s3` |
+| `DEC-PF-08` | SBOM tool and CI registry | `APPROVED` — `cargo-cyclonedx` + `cyclonedx-npm`/`cyclonedx-pnpm`; GHCR temporary only |
+| `DEC-PF-09` | S3-compatible test container | `APPROVED` 2026-12-19 — SeaweedFS for PF dev/test and primary `SAD-OI-23` candidate; Ceph RGW production WORM fallback; Garage not chosen; `CR-02` signed |
+| `DEC-PF-10` | Metric names | `APPROVED` — `ucs_` prefix in one constants module |
+| `DEC-PF-11` | Key rotation propagation trigger | `APPROVED` — atomic `replace()` in PF; trigger in P1 |
+| `DEC-PF-12` | Audit chainer lease | `APPROVED` — `kernel.leader_lease` via `app_kernel`; `chain_pending()` via `app_audit_chainer` |
+| `DEC-PF-13` | Failpoint mechanism | `APPROVED` — Cargo feature `failpoints`, test builds only, CI checks release |
+| `DEC-PF-14` | `S-07` schedule and load | `APPROVED` — weekly + manual; load `PENDING-CONFIRM` pending `SAD-OI-05` |
+| `DEC-PF-15` | Object ops during OpenBao outage | `APPROVED` — fail fast, 503 + `Retry-After`, no partial write |
+| `DEC-PF-16` | Quota before authentication | `APPROVED` — quota before authentication |
 
 ### D.4 Editorial or governance (no work blocked)
 
@@ -2040,4 +2054,20 @@ code (`PENDING-CONFIRM`).
 
 ---
 
-*End of document — EP-PF / TTP-PF v1.2.*
+## Approval
+
+`SIG-EP-PF` signed 2026-12-19. Approval table (same signature convention as
+`phase0-decisions-log.md` and `g0-exit-report.md`):
+
+| Role | Name | Signature | Date |
+| --- | --- | --- | --- |
+| Product Owner | Ramez | cyborg1101 | 2026-12-19 |
+
+Delegation note: signed on the Product Owner's behalf under the owner's explicit instruction of
+2026-12-19; the written Phase 1 scope decision required by Remediation §11.4 is
+`docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`. This plan is not evidence
+that anything is built; `PF-T00` records the entry evidence.
+
+---
+
+*End of document — EP-PF / TTP-PF v1.5.*

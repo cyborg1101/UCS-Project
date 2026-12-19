@@ -2,7 +2,7 @@
 
 Integrated University Management System (UMS)
 
-Version 3.2, Draft for Approval
+Version 3.2, Approved
 
 
 ---
@@ -42,8 +42,8 @@ The document is self-contained. Everything stated in previous versions about Nes
 | Code | Reference | Official status | Effect |
 | --- | --- | --- | --- |
 | ANX | The signed architectural annex | Signed by the Product Owner on 28/9/2026 | Binding, and takes precedence |
-| D-02 | Technology decision: Rust for the backend, React with TypeScript for web, Flutter with Dart for mobile, and Kotlin or Java for native capabilities only | Binding. [To be completed before signing: decision date and minutes or signature reference] | Supersedes D-01 |
-| BRD | Business Requirements Document, version 1.0 | Draft, signature field empty | Binding on condition that it is signed (SAD-OI-13). Every item in it marked "assumption requiring ratification" remains so here |
+| D-02 | Technology decision: Rust for the backend, React with TypeScript for web, Flutter with Dart for mobile, and Kotlin or Java for native capabilities only | Binding. Approved with this document: Product Owner signature, 2026-12-12 (see Approval) | Supersedes D-01 |
+| BRD | Business Requirements Document, version 1.0 | Approved; signed by the Product Owner on 2026-09-28 (SAD-OI-13 closed 2026-12-18) | Binding. Every item in it marked "assumption requiring ratification" remains so here |
 | REF-A to REF-D | The four functional documents | Annexes to the BRD | Detailed reference |
 | EXT | External references (Appendix F) | For information | Reviewed at every release |
 
@@ -56,7 +56,7 @@ In case of conflict, precedence applies in this order:
 3. Other BRD items.
 4. This document.
 
-Any item that affects the annex or an item tagged [Approved] takes effect only through a signed change request (28.3). This version has one pending change request, CR-02.
+Any item that affects the annex or an item tagged [Approved] takes effect only through a signed change request (28.3). No change request is pending in this version; CR-02 was signed on 2026-12-19.
 
 ## 0.5 Status Tags
 
@@ -67,6 +67,7 @@ Any item that affects the annex or an item tagged [Approved] takes effect only t
 | [CR] | Affects the annex or an [Approved] item, and takes effect only with the signature of the change request itself |
 | [Gate] | An operating condition attached to an [Approved] or [Proposed] decision. It does not change the decision's status, but prevents its actual operation before the gate passes (22.2) |
 | [Open] | An unresolved issue (28.1) |
+| [Closed] | An issue resolved and recorded as closed; the identifier stays in the register for traceability |
 | [To be completed] | Required information not available to the author of the document, and which must not be invented |
 
 Combination rule: "[Approved], [Gate] G-x" means the principle is approved and its operation is conditional on the gate. Unmeasured numeric values never carry the [Approved] tag.
@@ -91,12 +92,12 @@ An automated check in CI (30.6) verifies that every SAD-OI, every ADR, every gat
 | 6 | Flutter with Dart, and native code for capabilities only (D-02) | [Approved] | — | — | D-02 |
 | 7 | A single backend binary with run roles (ADR-20), and withdrawal of CR-01 | [Proposed] | — | — | Signature of the document |
 | 8 | In-process communication between modules (ADR-28) | [Proposed] | — | — | Signature of the document |
-| 9 | Signing of the BRD (SAD-OI-13) | [Open] | Start of implementation | All parts | Signed copy |
+| 9 | Signing of the BRD (SAD-OI-13) | [Closed] | — | — | BRD signed by the Product Owner on 2026-09-28; closed 2026-12-18 (owner written confirmation, `pf-decisions-log.md`) |
 | 10 | The single event writer (ADR-05) | [Approved], [Gate] G-EVT | Launch | Actual operation | G-EVT |
 | 11 | Audit and Messaging as platform components | [Approved] | — | — | Product Owner |
 | 12a | Valkey, OpenBao, Patroni, and pgBackRest | [Approved] | — | — | Product Owner |
 | 12b | Object storage through an S3 interface only in code (ADR-32) | [Proposed] | — | — | Signature of the document |
-| 12c | Withdrawal of MinIO and KES from the approved item and selection of the alternative (CR-02, SAD-OI-23) | [CR], [Open] | Launch | Storage and end-to-end encryption | Signature of CR-02, and decision on SAD-OI-23 |
+| 12c | Withdrawal of MinIO and KES from the approved item (CR-02) and selection of the storage alternative (SAD-OI-23) | [CR] Signed 2026-12-19; [Open] SAD-OI-23 | Launch | Storage product and WORM alternative | CR-02 signed 2026-12-19: MinIO and KES withdrawn; SeaweedFS chosen for PF development/test and as primary SAD-OI-23 candidate, with Ceph RGW as production WORM fallback and Garage not chosen. SAD-OI-23 remains open for production/WORM validation |
 | 13 | Frameworks and libraries (3.4) | [Proposed] | — | — | Signature of the document |
 | 14 | The sizing principle and method of calculation (13.4) | [Approved] | — | — | Annex |
 | 14a | The numeric values in 13.4 | [Proposed], [Gate] G-POOL | Launch | Settings only | LT-01 to LT-06 and LT-09 on the actual server (SAD-OI-05) |
@@ -115,7 +116,7 @@ An automated check in CI (30.6) verifies that every SAD-OI, every ADR, every gat
 | 27 | AI provider and its acceptance limits (SAD-OI-06, SAD-OI-21) | [Open] | Launch | AIGrading only | Product Owner |
 | 28 | Minimum Android version and category C policy (SAD-OI-08) | [Open] | Start of implementation | Mobile app | Team and Product Owner |
 | 29 | Grievance deadline and authority (SAD-OI-16) | [Open] | Launch | SAGA-04 | Product Owner |
-| 30 | Team readiness (SAD-OI-19) | [Open] | Start of implementation | Backend and mobile | Product Owner |
+| 30 | Team readiness (SAD-OI-19) | [Closed] | — | — | Owner written confirmation 2026-12-18: team fully ready (`pf-decisions-log.md`) |
 | 31 | Match threshold in difficulty distribution (SAD-OI-22) | [Open] | Launch | Pack generation | Product Owner |
 | 32 | App distribution channel and developer verification (SAD-OI-24) | [Open] | Launch | Mobile app | Product Owner |
 | 33 | Interpretation of FR-EXM-042 (SAD-OI-25) | [Open] | Launch | Special-case path | Product Owner |
@@ -299,13 +300,13 @@ Out-of-scope matches Section 3.2 of the BRD: no integration with payment gateway
 | Mobile | Flutter, Dart, Riverpod, Drift with SQLite3MultipleCiphers (Y-04), Dio, Pigeon, WorkManager, and Dart pub workspaces |
 | Native | Kotlin inside ums_native only |
 | Data | PostgreSQL 16 or later, PgBouncer 1.23 or later, Patroni, etcd, and pgBackRest |
-| Infrastructure | Nginx, Valkey, S3 storage (SAD-OI-23), OpenBao, ClamAV, Typst, libvips, and 7zz |
+| Infrastructure | Nginx, Valkey, S3 storage (SeaweedFS for PF development/test and as primary SAD-OI-23 candidate; production and WORM product in SAD-OI-23), OpenBao, ClamAV, Typst, libvips, and 7zz |
 | Deployment | Docker (OCI), Helm or Compose, cosign, and SBOM in CycloneDX format |
 | Monitoring | Prometheus, Alertmanager, Grafana, Loki, Tempo, and a client crash tool (SP-07) |
 | Testing | cargo-nextest, Testcontainers, proptest, k6, Playwright, and Flutter integration_test |
 | Code generation | utoipa (OpenAPI from Rust), a TypeScript client generator and a Dart client generator from OpenAPI, and a Rust types generator from JSON Schema for events. The generator names are resolved in SP-08 |
 | Cancelled by D-02 | Node.js, NestJS, Kysely, napi-rs, gRPC over UDS, and Kotlin with Jetpack Compose |
-| Withdrawn by CR-02 | MinIO and KES |
+| Withdrawn by CR-02 (signed 2026-12-19) | MinIO and KES |
 
 Licenses and component health are in Appendix D.
 
@@ -1994,7 +1995,7 @@ ACID boundaries: what must be atomic stays inside a single module.
 
 ## 18.7 Files [ADR-32]
 
-- An S3 interface, and the product is in SAD-OI-23. The candidates: Ceph RGW, Garage, and SeaweedFS, after the MinIO repository was archived on 25 April 2026 (Source).
+- An S3 interface, and the product is in SAD-OI-23. SeaweedFS is the development/test container and primary SAD-OI-23 candidate; Ceph RGW is the production WORM fallback if the SeaweedFS Object Lock test fails; Garage is not chosen (no bucket versioning or Object Lock). MinIO remains withdrawn (CR-02 signed 2026-12-19) after its repository was archived on 25 April 2026 (Source).
 - Buckets: quarantine, t-{tenant}, exam-pkg, archive, and audit-anchor (WORM).
 - Upload with a Presigned POST valid for 5 minutes.
 - Magic Bytes and ClamAV checks, and a 25MB limit.
@@ -2116,7 +2117,7 @@ This policy is reviewed after SAD-OI-04 is resolved, and is tested in practice i
 
 ## 21.3 Storage
 
-Copying objects to Site B. And the WORM alternative is determined within SAD-OI-23.
+Copying objects to Site B. And the WORM alternative is determined within SAD-OI-23; Ceph RGW is the production fallback if the SeaweedFS Object Lock test fails (owner decision 2026-12-19).
 
 ## 21.4 The Exercise
 
@@ -2389,29 +2390,29 @@ Creating the first tenant and the Owner account is done with a command-line tool
 | SAD-OI-09 | Offline parameters (16.2) | Launch | Product Owner and the university |
 | SAD-OI-10 | Play Integrity | No | Product Owner |
 | SAD-OI-11 | An email registered with more than one university | No | Product Owner |
-| SAD-OI-13 | Signing of the BRD | Start of implementation | Product Owner |
+| SAD-OI-13 | Signing of the BRD — closed 2026-12-18 (BRD signed 2026-09-28) | — | Product Owner |
 | SAD-OI-14 | The default value of conditional_sitting | Start of implementation | Product Owner and the university |
 | SAD-OI-15 | The proctor quorum | Launch | The university |
 | SAD-OI-16 | The grievance deadline | Launch | Product Owner |
 | SAD-OI-17 | Funding for institutional devices | No | Product Owner |
 | SAD-OI-18 | The single server (DR-01) | Launch | Product Owner |
-| SAD-OI-19 | Team readiness | Start of implementation | Product Owner |
+| SAD-OI-19 | Team readiness — closed 2026-12-18 (owner written confirmation) | — | Product Owner |
 | SAD-OI-20 | Chat between students | No | Product Owner |
 | SAD-OI-21 | Automated grading acceptance limits | Launch | Product Owner |
 | SAD-OI-22 | The match threshold in difficulty distribution (AC-014) | Launch | Product Owner |
-| SAD-OI-23 | The storage product and the WORM alternative | Launch | Team and Product Owner |
+| SAD-OI-23 | The storage product and the WORM alternative — still open for production/WORM validation (2026-12-19: SeaweedFS primary candidate and PF development/test container; Ceph RGW production WORM fallback; Garage not chosen) | Launch | Team and Product Owner |
 | SAD-OI-24 | The distribution channel and developer verification | Launch | Product Owner |
 | SAD-OI-25 | Interpretation of FR-EXM-042 | Launch | Product Owner |
 | SAD-OI-26 | The CI platform and the image registry | Launch | Product Owner |
 
-Numbering notes: SAD-OI-01 and SAD-OI-02 are unused, SAD-OI-03 is closed, and SAD-OI-12 is cancelled by CR-01.
+Numbering notes: SAD-OI-01 and SAD-OI-02 are unused, SAD-OI-03 is closed, and SAD-OI-12 is cancelled by CR-01. SAD-OI-13 and SAD-OI-19 were closed on 2026-12-18; their rows are retained above for traceability.
 
 ## 28.2 Requests
 
 | Request | Content | Status |
 | --- | --- | --- |
 | CR-01 | Splitting the backend into more than one binary | Withdrawn |
-| CR-02 | Withdrawing MinIO and KES from item 12a | Pending, awaiting signature |
+| CR-02 | Withdrawing MinIO and KES from item 12a | Signed 2026-12-19 (Path A: SeaweedFS adopted as PF development/test container and primary SAD-OI-23 candidate; Ceph RGW production WORM fallback; Garage not chosen) |
 
 ## 28.3 The Change Request Mechanism
 
@@ -2503,7 +2504,7 @@ Item V-33 is corrupted, and the texts of V-34 to V-41 are missing.
 # Appendix D: Licenses and Component Health
 
 - A semi-annual review of every core component: maintenance status, license, and alternative.
-- MinIO is withdrawn (CR-02).
+- MinIO is withdrawn (CR-02 signed 2026-12-19).
 | Component | License | Note |
 | --- | --- | --- |
 | PostgreSQL | PostgreSQL License | — |
@@ -2519,8 +2520,8 @@ Item V-33 is corrupted, and the texts of V-34 to V-41 are missing.
 | Grafana, Loki, and Tempo | AGPL-3.0 | Internal use without modification. And legal review |
 | Prometheus | Apache-2.0 | — |
 | Flutter, React, and Rust crates | BSD, MIT, and Apache | cargo-deny for the license policy |
-| Storage candidates: Ceph, Garage, and SeaweedFS | LGPL, AGPL-3.0, and Apache-2.0 respectively | Evaluated in SAD-OI-23 |
-| MinIO | AGPL-3.0 | Withdrawn (CR-02): the community project is archived |
+| Storage candidates: SeaweedFS (primary candidate and PF development/test), Ceph RGW (production WORM fallback), Garage (not chosen) | Apache-2.0, LGPL, AGPL-3.0 respectively | 2026-12-19 owner decision in SAD-OI-23; Garage lacks bucket versioning and Object Lock |
+| MinIO | AGPL-3.0 | Withdrawn (CR-02 signed 2026-12-19): the community project is archived |
 
 
 ---
@@ -2587,7 +2588,7 @@ Adopted standards: RFC 9449, RFC 9457, RFC 8594, RFC 8949, ISO/IEC/IEEE 42010, a
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
-| Product Owner | [Ramez] | cyborg1101 | 12\12\2026 |
-| The Architect | [Ramez] | cyborg1101 | 12\12\2026 |
+| Product Owner | Ramez | cyborg1101 | 2026-12-12 |
+| The Architect | Ramez | cyborg1101 | 2026-12-12 |
 
 End of the document SAD_v3.2.md.
