@@ -15,7 +15,7 @@ This map describes the current repository snapshot, not a permanent architecture
 | `legacy/ts-kernel/libs/shared/` | Shared primitives: IDs, public IDs, Money, time, errors, i18n and logging. |
 | `legacy/ts-kernel/db/migrations/` | PostgreSQL schema, roles, grants, RLS and platform migrations. |
 | `legacy/ts-kernel/db/schemas-contract/` | Versioned JSON event schemas currently present in the snapshot. |
-| `legacy/ts-kernel/tests/integration/` | Real-PostgreSQL integration suites (12 files), including the HTTP idempotency suite and the K-12 timer suite. |
+| `legacy/ts-kernel/tests/integration/` | Real-PostgreSQL integration suites (13 files as of 2026-12-21), including the HTTP idempotency suite and the K-12 timer suite. |
 | `legacy/ts-kernel/tests/unit/` | Unit suites for the generator, traceability/dev-auth checks and i18n. |
 | `legacy/ts-kernel/tools/ci/` | DB/security/contract checks plus `check-pools.ts`, `pool-topology.ts`, `check-traceability.ts` (with `traceability/required-ids.ts`), `check-dev-auth.ts`, and `check-agent-config.mjs`. |
 | `legacy/ts-kernel/tools/generators/module/` | Module generator (`generate.ts`). |
@@ -29,11 +29,14 @@ This map describes the current repository snapshot, not a permanent architecture
 | `web/` | pnpm workspace: `apps/admin`, `apps/proctor`, shared `@ums/http`. |
 | `mobile/` | Dart pub workspace analysed with pinned Flutter in Nightly. |
 | `deploy/compose/` | `compose.dev.yaml` — digest-pinned Postgres 17 + PgBouncer 1.23.1 dev stack (ENV-01). |
-| `tools/dev/` | Bootstrap, mobile rule checker, gate negative-proof fixtures (`bootstrap.sh`, `check-mobile.mjs`, `prove_gates.py`, `make_gate_fixtures.py`). |
+| `tools/dev/` | Bootstrap, mobile rule checker, gate negative-proof fixtures and the PF parity count check (`bootstrap.sh`, `check-mobile.mjs`, `count-legacy-parity.mjs`, `prove_gates.py`, `make_gate_fixtures.py`, `README.md`). |
 | `docs/README.md` | Documentation navigation guide: directory ownership, source-by-question, document classes and naming rules. |
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
 | `docs/where_we_are/others/engineering_records/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
 | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | G0-EXIT evidence matrix (VER-03), GAT-01 signed and G0-EXIT opened 2026-12-16; Phase 0 closed. |
+| `docs/where_we_are/others/engineering_records/phase-pf/` | PF execution records as of 2026-12-21: `pf-entry-report.md` (PF-T00 entry report), `pf-evidence.jsonl` (`EV-PF` evidence records), `parity-matrix.md` + `legacy-test-count.txt` (PF-T01). |
+| `docs/where_we_are/others/engineering_records/spikes/` | Spike reports `SP-01.md` (PgBouncer per-user `pool_size`) and `SP-08.md` (OpenAPI 3.1 client generators); PF-T23 closure sections added 2026-12-21 (`SP-08` Dart leg not verified, fallback recorded). |
+| `docs/where_we_are/others/decisions/adr/` | ADR files: `ADR-39..ADR-52` (PF decisions, status Approved) plus the grandfathered `adr-0001-timer-recurrence-semantics.md`. |
 | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` | PF plan v1.5; `SIG-EP-PF` signed 2026-12-19. Written Phase 1 scope decision and `EN-04`/`EN-07` resolution: `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`, `pf-decisions-log.md`. |
 | `docs/what_to_build/SAD/sad-0.8-status.md` | SAD §0.8 status matrix with path/evidence per row (DOC-05). |
 | `docs/where_we_are/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
@@ -62,7 +65,7 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - `vitest.workspace.ts` defines named `unit` and `integration` projects. `vitest.config.ts` supplies shared settings and aliases.
 - `.dependency-cruiser.cjs` still permits `legacy/ts-kernel/libs/modules/*/src/index.ts` in its module import exception. This is weaker than the intended public-facade-only rule.
 - The only business module currently present is `sample`; planned academic and other product modules must not be treated as implemented.
-- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. **Observed 2026-12-16:** CI run `49907983032` at `059a02b3` green; Nightly run `49907982584` at `059a02b3` green (Rust, Web, Mobile + `flutter analyze`, Database + stage-6 parity, Supply-chain, Legacy, SP-01, ENV-01). `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered placeholders whose jobs fail with `NOT IMPLEMENTED (NI-15)` (CI-03 runs `49884455963`, `49884512360`, `49884519718`).
+- `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. **Observed 2026-12-16:** CI run `49907983032` at `059a02b3` green; Nightly run `49907982584` at `059a02b3` green (Rust, Web, Mobile + `flutter analyze`, Database + stage-6 parity, Supply-chain, Legacy, SP-01, ENV-01). `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered placeholders whose jobs fail with `NOT IMPLEMENTED (NI-15)` (CI-03 runs `49884455963`, `49884512360`, `49884519718`). **Observed 2026-12-21:** CI run `50929490606` at `7d6cea7b` and run `50930429455` at `8648b825` green (docs/tools pushes; `database` and `legacy` jobs skipped by the path filter).
 - `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.
 - `docs/kernel-guide.md` is not present.
 - **K-12 kernel timers are implemented** (`legacy/ts-kernel/db/migrations/0008_kernel_timers.sql`, `legacy/ts-kernel/libs/kernel/src/timers/scheduler.ts`, `legacy/ts-kernel/apps/worker/src/runtime/timer-loop.service.ts`). Recurrence semantics are `due_at + interval` (replay-all) and are pinned by tests; the owner approved Option A (keep replay-all) on 2026-12-18 in `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md` (status: approved).
