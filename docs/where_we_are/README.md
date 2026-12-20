@@ -96,7 +96,7 @@ covered by the `G0-EXIT` EC matrix and were not given separate component folders
 | `others/decisions/pf-decisions-log.md` | PF owner decisions (`EN-02`/`EN-03`, `DEC-11`, `DEC-PF-01..16`, `CR-02`, …) |
 | `others/decisions/phase1-scope-decision-2026-12-19.md` | Written Phase 1 scope decision (`AD-01`; `EN-04`) |
 | `others/decisions/component-acceptance-2026-12-20.md` | Owner acceptance of all `in_building` records; per-component signature removed (Q1) |
-| `others/decisions/adr/adr-0001-timer-recurrence-semantics.md` | The only written ADR; **approved 2026-12-18** (Option A, replay-all) |
+| `others/decisions/adr/` | `adr-0001-timer-recurrence-semantics.md` (pre-existing engineering ADR, **approved 2026-12-18**, Option A replay-all) and 14 PF ADR files `ADR-39..ADR-52` (written 2026-12-21) |
 | `others/engineering_records/phase-0/` | Task reports that are not owned by a tracked component folder: `db-parity`, hardening report; plus the historical `ci-01/02/03`, `enf-02`, `m5-exit-audit` originals where superseded by a moved copy |
 | `others/engineering_records/spikes/SP-08.md` | The OpenAPI client-generation spike |
 | `others/engineering_records/security/rls-threat-model.md` | RLS / tenant-context threat assessment |

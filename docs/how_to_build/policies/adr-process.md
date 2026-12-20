@@ -18,8 +18,9 @@ file exists yet. Nothing here creates, changes or interprets a decision.
 > **14 files were written at `PF-T00` on 2026-12-21**, each with status `Approved` because the
 > underlying `DEC-PF` decisions were already approved by the owner in
 > `docs/where_we_are/others/decisions/pf-decisions-log.md`. The file names follow SAD §10.2 and the
-> template (`ADR-<NN>-<topic>.md`); the template's convention note on the `docs/README.md` alternative
-> naming remains recorded there. An ADR number appearing in a table does **not** by itself mean its
+> template (`ADR-<NN>-<topic>.md`); the earlier name-format discrepancy with `docs/README.md` was
+> resolved on 2026-12-21 in favour of SAD §10.2 (`adr-0001-timer-recurrence-semantics.md` stays as
+> a grandfathered exception). An ADR number appearing in a table does **not** by itself mean its
 > file exists. Check the "File present" column, not the row.
 
 ## Numbering rules (SAD v3.2 §26.2, quoted)

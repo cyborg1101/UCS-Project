@@ -45,17 +45,11 @@ migrations), and what remains open. Separate "consequences accepted" from "conse
 
 ---
 
-## Convention note (recorded, not resolved)
+## Convention note (resolved 2026-12-21)
 
-The two authoritative texts disagree on the file name, and this template does not choose between
-them:
-
-- **SAD v3.2 §10.2** shows `docs/where_we_are/others/decisions/adr/ADR-05-single-event-writer.md ... ADR-38-migrations.md`
-  (uppercase `ADR-`, zero-padded two digits, kebab topic).
-- **`docs/README.md`** ("Naming conventions") says `adr-NNNN-<topic>.md` (lowercase, four digits).
-
-Both are repository documents; SAD v3.2 is the binding architecture source, and `docs/README.md`
-also carries older v2.1-era naming guidance. This template names files per the SAD
-(`ADR-<NN>-<topic>.md`), and the discrepancy is recorded here so it is **decided by the owner**
-before the first real ADR is written, rather than silently resolved. It is not a Phase 0 blocker:
-no ADR file exists yet.
+SAD v3.2 §10.2 shows `docs/where_we_are/others/decisions/adr/ADR-05-single-event-writer.md ... ADR-38-migrations.md`
+(uppercase `ADR-`, zero-padded two digits, kebab topic). An older `docs/README.md` note said
+`adr-NNNN-<topic>.md`. The discrepancy was resolved on 2026-12-21 in favour of the binding SAD
+v3.2 §10.2: new ADR files use `ADR-<NN>-<topic>.md`. The pre-existing engineering ADR
+`adr-0001-timer-recurrence-semantics.md` is kept as a grandfathered exception (it is referenced by
+tests and reports and has no SAD number); do not rename it.

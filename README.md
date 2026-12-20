@@ -47,7 +47,7 @@ complete.**
 | Web (`web/`) | **Scaffolding** (20 TS/TSX files, ≈486 lines) | `web/apps/{admin,proctor}`, `web/packages/*` |
 | Mobile (`mobile/`) | **Scaffolding** (≈124 Dart lines) | `mobile/app/lib` |
 | CI | `ci.yml` stages 1–8 and `nightly.yml`; `release.yml`, `mobile-release.yml`, `load-tests.yml` are placeholders failing `NOT IMPLEMENTED (NI-15)` | `.github/workflows/` |
-| ADR files | Only `adr-0001-timer-recurrence-semantics.md` exists; `ADR-39..ADR-52` allocated in the PF plan, **files not written** | `docs/where_we_are/others/decisions/adr/`; plan §2.3 |
+| ADR files | `adr-0001-timer-recurrence-semantics.md` (pre-existing engineering ADR) plus the 14 PF ADR files `ADR-39..ADR-52` written 2026-12-21 | `docs/where_we_are/others/decisions/adr/`; plan §2.3 |
 
 ### PF milestone position (plan §9.2)
 

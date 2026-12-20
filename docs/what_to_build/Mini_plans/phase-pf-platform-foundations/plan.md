@@ -345,7 +345,7 @@ is what was run while preparing v1.2.
 | Workspace | 49 members, builds | `cargo metadata --no-deps --format-version 1 \| jq '.workspace_members\|length'` | 49 (recorded, `g0-exit-report.md` EC-08) |
 | Gates | `check-arch`, `check-pools`, `check-sql`, `migrate`, `check-doc`, `check-trace`, `check-runtime`, `check-legacy`, `vectors`, `gen` all green; all negative proofs fail as expected | `just check` and `just prove` (`tools/dev/prove_gates.py`) | ENF-01 35/35 proofs (observed, `PASS`); `just check` not re-run |
 | Migrations | `db/migrations/{_platform,tenancy}` per ADR-38 (seven files); invariants green; parity report with zero unexplained differences | `cargo xtask migrate` on an empty database; CI `database` job (stage 5) | Recorded green (Nightly `49907982584`) |
-| Contracts | `contracts/events/envelope.schema.json`, `contracts/errors/error-codes.json`, vectors for money, time, bigint, public-id | `cargo xtask vectors`, `cargo xtask gen --check` | Recorded green; four families implemented, five declared not implemented |
+| Contracts | `contracts/events/envelope.schema.json`, `contracts/errors/error-codes.json`, vectors for money, time, bigint, public-id | `cargo xtask vectors`, `cargo xtask gen` | Recorded green; four families implemented, five declared not implemented |
 | Legacy | `legacy/ts-kernel/` green with the recorded counts (159 unit, 220 integration) | `npm ci && npm run check` (inside `legacy/ts-kernel`) | Recorded (`EC-03`, `EC-06`) |
 | CI | Stages 1–8 green and observed | CI run ID | CI `49907983032`, Nightly `49907982584` (recorded) |
 | Spikes | `SP-01` PASS; `SP-08` TypeScript PASS, Dart NOT VERIFIED | Read the two reports | Confirmed present |

@@ -173,9 +173,12 @@ consumer audit and is out of scope for the documentation reorganization.
 - Use lowercase `kebab-case` for new engineering/remediation/record filenames, except where an
   established domain name is already in use.
 - Date-stamped reviews: `review-YYYY-MM-DD.md` or `<scope>-audit-YYYY-MM-DD.md`.
-- ADRs: the SAD (§10.2) names `ADR-<NN>-<topic>.md`; the pre-existing engineering ADR uses
-  `adr-NNNN-<topic>.md`. The open discrepancy is recorded in
-  `how_to_build/policies/adr-process.md` and is decided by the owner, not silently.
+- ADRs: follow SAD v3.2 §10.2 and the ADR template — `ADR-<NN>-<topic>.md` (uppercase `ADR-`,
+  zero-padded two digits, kebab-case topic). The pre-existing engineering ADR
+  `adr-0001-timer-recurrence-semantics.md` predates the SAD register and is kept under its own
+  name as a grandfathered exception (it is referenced by tests, reports and the decisions logs).
+  The earlier naming discrepancy recorded in `how_to_build/policies/adr-process.md` was resolved
+  on 2026-12-21 in favour of SAD §10.2.
 - Keep the existing names of authoritative documents (`BRD.md`, `SAD_v3.2.md`,
   `MVP_Implementation_Plan.md`, `Phase0_Kernel_TDD_Plan.md` as `phase-0-kernel/plan.md`).
 

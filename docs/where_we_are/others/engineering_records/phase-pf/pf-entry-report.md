@@ -8,8 +8,8 @@
 | Executor | Orchestrator agent (opencode), local Windows host |
 | Working tree tested | `main` at `24600dbb8ece7e2bd6fe60ca9b6fa5127e93dc8d` plus this task's documentation files |
 | Verification environment | Local Windows 11 Pro development workspace only (`DEC-06`); per `DEC-17` the verification environment is Linux GitHub Actions `ubuntu-latest`, and a result observed only on Windows is reported as `BLOCKED` / `NOT RUN`, never `PASS` for the verification platform |
-| Result | **Partially verified locally.** Workspace count, legacy static checks, decision records and ADR files are `PASS`. Rust build/gates, migrations, contract snapshots, DB-dependent legacy checks and CI are `BLOCKED` / `NOT RUN` on this host and require a Linux CI re-run. `EN-01..EN-07` are met (recorded; sources re-inspected). `STOP-A` not triggered. |
-| Evidence records | `docs/where_we_are/others/engineering_records/phase-pf/pf-evidence.jsonl` (`EV-PF-T00-001`..`EV-PF-T00-014`) |
+| Result | **Partially verified locally; gates green locally on 2026-12-21 via the GNU Rust toolchain** (see §7). Workspace count, legacy static checks, decision records, ADR files, the `cargo xtask` gates, `cargo fmt`, `cargo clippy`, `vectors`, `gen`, migration-chain validation, the mobile check and `ENF-01` 35/35 proofs are `PASS` locally. Migrations against a real database, DB-dependent legacy checks, integration tests, the web workspace and a CI run for the head remain `BLOCKED` / `NOT RUN`; see §5 and §7. `EN-01..EN-07` are met (recorded; sources re-inspected). `STOP-A` not triggered. |
+| Evidence records | `docs/where_we_are/others/engineering_records/phase-pf/pf-evidence.jsonl` (`EV-PF-T00-001`..`EV-PF-T00-017`; see also §7) |
 
 ## 1. Deliverables of `PF-T00`
 
@@ -140,17 +140,10 @@ Nightly); `SP-08.md` confirms TypeScript PASS and Dart NOT VERIFIED. `justfile` 
 
 ## 5. Limitations, deviations and remaining gaps
 
-- **G-1 (open, blocks full `PF-T00` verification):** §3 Gates, Migrations, Contracts runtime, legacy DB
-  checks and integration tests were not re-executed on this Windows host (`BLOCKED` / `NOT RUN`). They must
-  be re-run on the Linux GitHub Actions platform (`DEC-17`) and their CI evidence records added.
-- **G-2 (open):** no CI run observed for the current head; `EN-05` is met only by the recorded Phase 0
-  runs. Push the `PF-T00` commit and observe CI/Nightly.
-- **G-3 (plan wording discrepancy):** plan §3 writes `cargo xtask gen --check`; the tool takes no `--check`
-  flag — `cargo xtask gen` checks and `cargo xtask gen --write` regenerates. Not changed in the approved plan.
-- **G-4 (ADR file naming):** the ADR template's "Convention note" records that SAD §10.2
-  (`ADR-<NN>-<topic>.md`) and `docs/README.md` (`adr-NNNN-<topic>.md`) disagree. The 14 PF files follow the
-  binding SAD §10.2 / template form (`ADR-39-...md`). The note is preserved in the template; the owner may
-  confirm or request a rename.
+- **G-1 (partially closed locally 2026-12-21):** the Rust gates, `vectors`, `gen`, migration-chain validation, `fmt`, `clippy`, the mobile check and `ENF-01` were re-executed locally on the Windows host through the GNU Rust toolchain (`1.100.1-x86_64-pc-windows-gnu`) and are `PASS` (§7). Still **NOT RUN locally**: migrations against a real PostgreSQL (`--apply`), legacy DB checks (`check:grants/rls/indexes/pools`), legacy integration tests, and the web workspace (`pnpm` missing). These need PostgreSQL/Docker or the Linux GitHub Actions platform (`DEC-17`).
+- **G-2 (open):** no CI run observed for the current head at `PF-T00`; `EN-05` is met by the recorded Phase 0 runs. A push and observation are recorded separately once performed.
+- **G-3 (resolved 2026-12-21):** plan §3 wrote `cargo xtask gen --check`; the tool takes no `--check` flag — `cargo xtask gen` checks and `cargo xtask gen --write` regenerates. On the owner's instruction of 2026-12-21 the plan §3 wording was corrected to `cargo xtask gen`; `cargo xtask gen` was then executed locally and passed (7 generated artefacts match). `EV-PF-T00-004` remains the historical `PF-T00` record.
+- **G-4 (resolved 2026-12-21):** the ADR naming discrepancy between SAD v3.2 §10.2 (`ADR-<NN>-<topic>.md`) and the older `docs/README.md` note (`adr-NNNN-<topic>.md`) was resolved in favour of the binding SAD §10.2 for new files. The 14 PF files already follow `ADR-<NN>-...`; `adr-0001-timer-recurrence-semantics.md` is kept as a grandfathered exception (referenced by tests and reports, no SAD number). `docs/README.md`, `docs/how_to_build/standards/naming-conventions.md`, `docs/how_to_build/templates/adr-template.md`, `docs/how_to_build/policies/adr-process.md` and `docs/where_we_are/others/decisions/README.md` were updated to record the resolution.
 - **G-5 (legacy on Windows):** one unit test fails on Windows because an extensionless `.bin/tsx` cannot be
   spawned; `legacy/` is read-only and was not changed. This is expected under `DEC-17` (Linux verification).
 - **`PF-T00` done-when:** every §3 item has a command, an observed output or a recorded state, and an
@@ -177,4 +170,48 @@ Nightly); `SP-08.md` confirms TypeScript PASS and Dart NOT VERIFIED. `justfile` 
 | `EV-PF-T00-014` | `[TBC]` resolutions recorded | `pf-decisions-log.md` §5, this report | `PASS` (documentation) |
 
 **Next action:** push the `PF-T00` documentation commits, observe a Linux CI run that re-executes the
-`BLOCKED`/`NOT RUN` §3 items and adds the CI evidence records (G-1/G-2); then start `PF-T01`.
+remaining DB/container items and adds the CI evidence records (G-2); then continue with `PF-T01`.
+
+## 7. Follow-up on the Windows host (2026-12-21, after `PF-T00` commit `fe81d3fe`)
+
+Because no MSVC C linker exists on this host, the GNU Rust toolchain
+`1.100.1-x86_64-pc-windows-gnu` was installed with `rustup` and used explicitly
+(`cargo +1.100.1-x86_64-pc-windows-gnu ...`). `cargo fmt`/`clippy` components were added to that
+toolchain. `xtask` requires `--root <repo root>` when invoked from `server/` (without it,
+`resolve_root` resolves `server/server`). This is a local workaround; `server/rust-toolchain.toml`
+is still `1.100.1` (host MSVC), and `DEC-17` still names Linux GitHub Actions as the verification
+environment.
+
+Observed locally on 2026-12-21 (the tree includes the G-3/G-4 documentation fixes below):
+
+| Check | Command (from `server/` unless stated) | Observed | Result | Evidence |
+|---|---|---|---|---|
+| Architecture gate | `cargo +gnu xtask check-arch --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| Pool gate | `cargo +gnu xtask check-pools --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| SQL policy gate | `cargo +gnu xtask check-sql --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| Doc gate | `cargo +gnu xtask check-doc --root <root>` | `PASS (0 unrecorded violations, 15 recorded exception(s))` | **PASS** | `EV-PF-T00-015` |
+| Legacy isolation | `cargo +gnu xtask check-legacy --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| Runtime gate | `cargo +gnu xtask check-runtime --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| Trace gate | `cargo +gnu xtask check-trace --root <root>` | `PASS (0 violations)` | **PASS** | `EV-PF-T00-015` |
+| Contracts gate | `cargo +gnu xtask check-contracts --root <root>` | `PASS (0 violations); PASS (8 envelope field(s), 16 module producer(s) checked)` | **PASS** | `EV-PF-T00-015` |
+| Test vectors | `cargo +gnu xtask vectors --root <root>` | `4 implemented, 5 declared not implemented, 41 case(s) executed; PASS` (bigint 9, money 16, public-id 8, time 8) | **PASS** | `EV-PF-T00-015` |
+| Generated artefacts | `cargo +gnu xtask gen --root <root>` | `PASS (0 violations); PASS (7 generated artefact(s) match the contracts)` | **PASS** | `EV-PF-T00-015` |
+| Migration chain validation | `cargo +gnu xtask migrate --root <root>` and `--status` | 7 migrations ordered by stamp (`expand`), `validation clean; pass --apply with DATABASE_URL to execute`; status all `[pending]` | **PASS** (validation); execution **BLOCKED** (no PostgreSQL) | `EV-PF-T00-015` |
+| Formatting | `cargo +gnu fmt --all -- --check` | exit 0 | **PASS** | `EV-PF-T00-016` |
+| Lint | `cargo +gnu clippy --workspace --all-targets -- -D warnings` | exit 0 | **PASS** | `EV-PF-T00-016` |
+| Mobile rules | `node tools/dev/check-mobile.mjs` (repo root) | `PASS (real tree clean, 4/4 fixtures as predicted)` | **PASS** | `EV-PF-T00-016` |
+| Gate negative proofs (`ENF-01`) | `python tools/dev/prove_gates.py` (with a temporary `rustup override` to the GNU toolchain for `server/`, removed afterwards) | `ENF-01: 35/35 proofs hold`, exit 0 | **PASS** | `EV-PF-T00-016` |
+| Known red gates | read `justfile` `check-blocked` | `PASS (no decision-blocked gates remain)` (static) | **PASS** (static) | `EV-PF-T00-014` |
+| Web workspace | `pnpm -s check` in `web/` | `pnpm` not installed; `web/node_modules` absent; corepack absent | **NOT RUN** | `EV-PF-T00-016` |
+| Legacy DB checks / integration tests | `npm run check:grants/rls/indexes/pools`, `test:integration` | Still no PostgreSQL/Docker on this host | **BLOCKED / NOT RUN** | `EV-PF-T00-007`, `008` |
+| Migrations applied, CI stage 5 | `cargo xtask migrate --apply` with a database | no database on this host | **BLOCKED** | `EV-PF-T00-003` |
+| CI for the head | GitHub Actions run after push | recorded separately after push | see `EV-PF-T00-018` once observed | — |
+
+Documentation fixes on 2026-12-21 (owner instruction):
+- **G-3:** `plan.md` §3 Contracts row corrected from `cargo xtask gen --check` to `cargo xtask gen`.
+- **G-4:** ADR naming resolved in favour of SAD v3.2 §10.2; see §5 G-4 and `EV-PF-T00-017`.
+
+Local `just` remains unavailable; the equivalent commands above were run directly, which is the same
+command set `justfile` recipes execute (plus `just check` would add the web workspace, not runnable here).
+`cargo build` of the whole workspace and `cargo test --workspace` were not run in this follow-up; the
+Linux CI run remains the authoritative verification (`DEC-17`).

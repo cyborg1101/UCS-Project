@@ -17,12 +17,14 @@ The authoritative documents keep their existing names so that every historical r
 resolves: `BRD.md`, `SAD_v3.2.md`, `MVP_Implementation_Plan.md`. The kernel plan is
 `phase-0-kernel/plan.md` (the plan's own title is preserved inside the file).
 
-## Open discrepancy — ADR filename
+## Resolved discrepancy — ADR filename (2026-12-21)
 
-The SAD (§10.2) writes ADR filenames as `ADR-05-…` (uppercase, two digits). The pre-existing
-engineering ADR is `adr-0001-timer-recurrence-semantics.md` (lowercase, four digits). Both are
-recorded in `../policies/adr-process.md`; the owner decides before the first *SAD-numbered* ADR is
-written. Do not rename the existing file to force consistency — it is referenced by tests and reports.
+The SAD v3.2 (§10.2) writes ADR filenames as `ADR-05-…` (uppercase `ADR-`, two digits, kebab
+topic). The pre-existing engineering ADR is `adr-0001-timer-recurrence-semantics.md` (lowercase,
+four digits). The discrepancy recorded in `../policies/adr-process.md` was resolved on 2026-12-21
+in favour of the binding SAD §10.2: new ADRs use `ADR-<NN>-<topic>.md` (the 14 PF files
+`ADR-39..ADR-52` follow it). The existing `adr-0001-…` file is a grandfathered exception and must
+not be renamed — it is referenced by tests and reports, and renaming it would invent a SAD number.
 
 ## Dates
 
