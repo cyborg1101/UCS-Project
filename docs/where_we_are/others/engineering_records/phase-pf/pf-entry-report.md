@@ -8,8 +8,8 @@
 | Executor | Orchestrator agent (opencode), local Windows host |
 | Working tree tested | `main` at `24600dbb8ece7e2bd6fe60ca9b6fa5127e93dc8d` plus this task's documentation files |
 | Verification environment | Local Windows 11 Pro development workspace only (`DEC-06`); per `DEC-17` the verification environment is Linux GitHub Actions `ubuntu-latest`, and a result observed only on Windows is reported as `BLOCKED` / `NOT RUN`, never `PASS` for the verification platform |
-| Result | **Partially verified locally; gates green locally on 2026-12-21 via the GNU Rust toolchain** (see §7). Workspace count, legacy static checks, decision records, ADR files, the `cargo xtask` gates, `cargo fmt`, `cargo clippy`, `vectors`, `gen`, migration-chain validation, the mobile check and `ENF-01` 35/35 proofs are `PASS` locally. Migrations against a real database, DB-dependent legacy checks, integration tests, the web workspace and a CI run for the head remain `BLOCKED` / `NOT RUN`; see §5 and §7. `EN-01..EN-07` are met (recorded; sources re-inspected). `STOP-A` not triggered. |
-| Evidence records | `docs/where_we_are/others/engineering_records/phase-pf/pf-evidence.jsonl` (`EV-PF-T00-001`..`EV-PF-T00-017`; see also §7) |
+| Result | **Partially verified locally; gates green locally on 2026-12-21 via the GNU Rust toolchain** (see §7), and **Linux CI run #40 (`50929490606`) on head `7d6cea7b` is `success`** (observed 2026-12-21; see §7). Workspace count, legacy static checks, decision records, ADR files, the `cargo xtask` gates, `cargo fmt`, `cargo clippy`, `vectors`, `gen`, migration-chain validation, the mobile check and `ENF-01` 35/35 proofs are `PASS` locally; the Linux CI run confirms stages 1, 2, 4, 6, 8, the Rust unit tests, the web workspace, the mobile rules, `ENF-01` and `ENF-02`. Migrations against a real database (CI stage 5), DB-dependent legacy checks and legacy integration tests remain `BLOCKED` / `NOT RUN` (the `database` and `legacy` CI jobs were skipped by the path filter on this docs-only push); see §5 and §7. `EN-01..EN-07` are met (recorded; sources re-inspected). `STOP-A` not triggered. |
+| Evidence records | `docs/where_we_are/others/engineering_records/phase-pf/pf-evidence.jsonl` (`EV-PF-T00-001`..`EV-PF-T00-018`; see also §7) |
 
 ## 1. Deliverables of `PF-T00`
 
@@ -141,7 +141,7 @@ Nightly); `SP-08.md` confirms TypeScript PASS and Dart NOT VERIFIED. `justfile` 
 ## 5. Limitations, deviations and remaining gaps
 
 - **G-1 (partially closed locally 2026-12-21):** the Rust gates, `vectors`, `gen`, migration-chain validation, `fmt`, `clippy`, the mobile check and `ENF-01` were re-executed locally on the Windows host through the GNU Rust toolchain (`1.100.1-x86_64-pc-windows-gnu`) and are `PASS` (§7). Still **NOT RUN locally**: migrations against a real PostgreSQL (`--apply`), legacy DB checks (`check:grants/rls/indexes/pools`), legacy integration tests, and the web workspace (`pnpm` missing). These need PostgreSQL/Docker or the Linux GitHub Actions platform (`DEC-17`).
-- **G-2 (open):** no CI run observed for the current head at `PF-T00`; `EN-05` is met by the recorded Phase 0 runs. A push and observation are recorded separately once performed.
+- **G-2 (resolved 2026-12-21):** the four PF-T00/PF-T01 documentation commits were pushed to `origin/main` (`d85f3d2c..7d6cea7b`). CI run #40 (`50929490606`, head `7d6cea7bb0e44c52fa4d7608f10b3d09e88684e2`, event `push`) completed `success`, observed 2026-12-21 (`EV-PF-T00-018`). Jobs succeeded: `Affected paths`, `Stage 1: Rust format + Clippy`, `Stage 2/4/6: arch, pools, contracts, vectors, gen, migrate`, `Blocked gates: pinned baseline (check-sql/trace)`, `Stage 3: Rust unit tests`, `Stage 2/3: web workspace (DR-W1..W3)`, `Stage 2: mobile rules + analysis availability`, `Stage 8: document consistency`, and the aggregate `CI` job. Jobs `Stage 5: migrate, hardening, invariants, seeds` and `Legacy TS kernel` were `skipped` by the path filter: the push changed `tools/*` and documentation only, so `database` and `legacy` stayed false; stage 5 on real PostgreSQL is therefore still covered only by the recorded Phase 0 run. Nightly did not run for the push (Nightly is `schedule` + `workflow_dispatch` only).
 - **G-3 (resolved 2026-12-21):** plan §3 wrote `cargo xtask gen --check`; the tool takes no `--check` flag — `cargo xtask gen` checks and `cargo xtask gen --write` regenerates. On the owner's instruction of 2026-12-21 the plan §3 wording was corrected to `cargo xtask gen`; `cargo xtask gen` was then executed locally and passed (7 generated artefacts match). `EV-PF-T00-004` remains the historical `PF-T00` record.
 - **G-4 (resolved 2026-12-21):** the ADR naming discrepancy between SAD v3.2 §10.2 (`ADR-<NN>-<topic>.md`) and the older `docs/README.md` note (`adr-NNNN-<topic>.md`) was resolved in favour of the binding SAD §10.2 for new files. The 14 PF files already follow `ADR-<NN>-...`; `adr-0001-timer-recurrence-semantics.md` is kept as a grandfathered exception (referenced by tests and reports, no SAD number). `docs/README.md`, `docs/how_to_build/standards/naming-conventions.md`, `docs/how_to_build/templates/adr-template.md`, `docs/how_to_build/policies/adr-process.md` and `docs/where_we_are/others/decisions/README.md` were updated to record the resolution.
 - **G-5 (legacy on Windows):** one unit test fails on Windows because an extensionless `.bin/tsx` cannot be
@@ -205,7 +205,7 @@ Observed locally on 2026-12-21 (the tree includes the G-3/G-4 documentation fixe
 | Web workspace | `pnpm -s check` in `web/` | `pnpm` not installed; `web/node_modules` absent; corepack absent | **NOT RUN** | `EV-PF-T00-016` |
 | Legacy DB checks / integration tests | `npm run check:grants/rls/indexes/pools`, `test:integration` | Still no PostgreSQL/Docker on this host | **BLOCKED / NOT RUN** | `EV-PF-T00-007`, `008` |
 | Migrations applied, CI stage 5 | `cargo xtask migrate --apply` with a database | no database on this host | **BLOCKED** | `EV-PF-T00-003` |
-| CI for the head | GitHub Actions run after push | recorded separately after push | see `EV-PF-T00-018` once observed | — |
+| CI for the head | GitHub Actions `CI` run #40 (`50929490606`) on head `7d6cea7b`, event `push`, labels `ubuntu-latest` | `conclusion: success`; 9 jobs `success` (see G-2 for names), 2 jobs `skipped` by path filter (`Stage 5: migrate…`, `Legacy TS kernel`); no Nightly run for this head (schedule/workflow_dispatch only) | **PASS** | `EV-PF-T00-018` |
 
 Documentation fixes on 2026-12-21 (owner instruction):
 - **G-3:** `plan.md` §3 Contracts row corrected from `cargo xtask gen --check` to `cargo xtask gen`.
@@ -213,5 +213,11 @@ Documentation fixes on 2026-12-21 (owner instruction):
 
 Local `just` remains unavailable; the equivalent commands above were run directly, which is the same
 command set `justfile` recipes execute (plus `just check` would add the web workspace, not runnable here).
-`cargo build` of the whole workspace and `cargo test --workspace` were not run in this follow-up; the
-Linux CI run remains the authoritative verification (`DEC-17`).
+`cargo build` of the whole workspace and `cargo test --workspace` were not run locally in this follow-up.
+
+**Linux CI confirmation (2026-12-21):** CI run #40 (`50929490606`) on head `7d6cea7b` completed `success`.
+It ran the pinned Linux toolchain: stage 1 (`fmt` + `clippy`), stage 2/4/6 (`rust-gates` incl. `check-doc`, `vectors`,
+`gen`, migrate-chain validation, `just prove` ENF-01, `just legacy-check` ENF-02), the pinned blocked-gates job,
+stage 3 Rust unit tests, the web workspace (`pnpm` frozen lockfile), mobile rules and stage 8. Stage 5 (`database`)
+and `legacy` were skipped by the path filter (docs + `tools/*` only), so they gain no new evidence from this run.
+The Linux run remains the authoritative verification (`DEC-17`).
