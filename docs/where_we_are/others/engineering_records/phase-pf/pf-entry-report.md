@@ -206,6 +206,7 @@ Observed locally on 2026-12-21 (the tree includes the G-3/G-4 documentation fixe
 | Legacy DB checks / integration tests | `npm run check:grants/rls/indexes/pools`, `test:integration` | Still no PostgreSQL/Docker on this host | **BLOCKED / NOT RUN** | `EV-PF-T00-007`, `008` |
 | Migrations applied, CI stage 5 | `cargo xtask migrate --apply` with a database | no database on this host | **BLOCKED** | `EV-PF-T00-003` |
 | CI for the head | GitHub Actions `CI` run #40 (`50929490606`) on head `7d6cea7b`, event `push`, labels `ubuntu-latest` | `conclusion: success`; 9 jobs `success` (see G-2 for names), 2 jobs `skipped` by path filter (`Stage 5: migrate…`, `Legacy TS kernel`); no Nightly run for this head (schedule/workflow_dispatch only) | **PASS** | `EV-PF-T00-018` |
+| CI for the later heads (`PF-T23` + context refresh) | GitHub Actions `CI` run `50930540844` on head `948dc9a5` and run `50930787843` on head `8814b968`, event `push`, observed 2026-12-22 via GitHub API | Both `completed` / `conclusion: success`; on `8814b968` (docs + `.opencode/context` only) the affected-path jobs were `skipped` and `Affected paths`, `Stage 8: document consistency` and `CI` were `success` | **PASS** | `EV-PF-T00-019` |
 
 Documentation fixes on 2026-12-21 (owner instruction):
 - **G-3:** `plan.md` §3 Contracts row corrected from `cargo xtask gen --check` to `cargo xtask gen`.
