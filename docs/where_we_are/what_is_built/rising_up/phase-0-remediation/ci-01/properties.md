@@ -46,5 +46,5 @@ From the plan's task row: «كل مرحلة خضراء بمعرّف تشغيل»
 ## Canonical plan link
 
 - Plan: `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4 (M7 task table), 8.1 (EC-04, EC-23)
-- Work record: `where_we_are/in_building/phase-0-remediation/execution_log.md`
+- Work record: `where_we_are/what_is_built/rising_up/phase-0-remediation/execution_log.md`
 - Records: `execution_log.md`, `Issues.md`, `edit_log.md`

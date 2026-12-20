@@ -815,6 +815,11 @@ pub struct GeneratedFile {
 /// collection is ordered, so the same input always yields the same bytes.
 pub fn generate(root: &Path) -> Result<Vec<GeneratedFile>, Violation> {
     let contracts = root.join("contracts");
+    // PRB-04: a registry that fails its own rules (duplicate code, retired code
+    // reused, missing assigned status/title) must not generate constants.
+    if let Some(violation) = validate_errors(&contracts).into_iter().next() {
+        return Err(violation);
+    }
     let events = contracts.join("events");
     let envelope = read_json("GEN-READ", &events.join("envelope.schema.json"))?;
     let errors = read_json("GEN-READ", &contracts.join("errors/error-codes.json"))?;
@@ -1033,12 +1038,17 @@ fn rust_type_for(property: &Value, required: bool) -> String {
     }
 }
 
+/// Render the generated `error_codes.rs` from the registry.
+///
+/// The registry's per-code `http_status` and `title_ar` travel with each
+/// constant so `ums-problem` can build a `problem+json` body without reading
+/// the JSON at runtime (plan PF-T03 §5.1, PRB-05).
 fn render_error_codes_rs(errors: &Value) -> String {
     let mut out = header("contracts/errors/error-codes.json");
     out.push_str("/// One code from the registry. `code` is the {MODULE}-{nnn} string.\n");
-    out.push_str("#[derive(Debug, Clone, Copy)]\n");
+    out.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\n");
     out.push_str(
-        "pub struct ErrorCode {\n    pub code: &'static str,\n    pub module: &'static str,\n}\n\n",
+        "pub struct ErrorCode {\n    pub code: &'static str,\n    pub module: &'static str,\n    pub http_status: Option<u16>,\n    pub title_ar: Option<&'static str>,\n}\n\n",
     );
     out.push_str("/// Every code currently defined. A removed code is never reused (SAD §11.6).\n");
     out.push_str("pub const CODES: &[ErrorCode] = &[\n");
@@ -1052,8 +1062,21 @@ fn render_error_codes_rs(errors: &Value) -> String {
                 .get("module")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
+            let http_status = entry
+                .get("http_status")
+                .and_then(Value::as_u64)
+                .filter(|status| (100..=599).contains(status))
+                .map_or_else(|| "None".to_string(), |status| format!("Some({status})"));
+            let title_ar = entry
+                .get("title_ar")
+                .and_then(Value::as_str)
+                .map_or_else(|| "None".to_string(), |title| format!("Some({})", rust_str(title)));
             out.push_str(&format!(
-                "    ErrorCode {{ code: \"{code}\", module: \"{module}\" }},\n"
+                "    ErrorCode {{ code: {}, module: {}, http_status: {}, title_ar: {} }},\n",
+                rust_str(code),
+                rust_str(module),
+                http_status,
+                title_ar
             ));
         }
     }
@@ -1067,6 +1090,24 @@ fn render_error_codes_rs(errors: &Value) -> String {
         .and_then(Value::as_str)
         .unwrap_or("^[A-Z][A-Z0-9]{2,15}-[0-9]{3}$");
     out.push_str(&format!("pub const CODE_PATTERN: &str = \"{pattern}\";\n"));
+    out
+}
+
+/// A Rust string literal for `value`, escaping what a literal cannot carry raw.
+fn rust_str(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
     out
 }
 

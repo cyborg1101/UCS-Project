@@ -14,7 +14,7 @@ name: Nightly
 #     vulnerability, license problem or wildcard. It is never given
 #     `continue-on-error`, and its exit code is never pinned as acceptable.
 #     See .github/scripts/supply-chain-report.sh and
-#     docs/where_we_are/in_building/ci-02/reports/ci-02.md.
+#     docs/where_we_are/what_is_built/rising_up/phase-0-remediation/ci-02/reports/ci-02.md.
 #  2. flutter analyze reports `analyzed=false` with an explicit SKIP when the SDK
 #     is missing. That is not a pass, and the job summary says so.
 
@@ -456,7 +456,7 @@ jobs:
             echo "| ENV-01 just dev-up | ${{ needs.env-01.result }} |"
             echo ""
             echo "Stage 7 must be green; any supply-chain finding fails the nightly."
-            echo "See docs/where_we_are/in_building/ci-02/reports/ci-02.md."
+            echo "See docs/where_we_are/what_is_built/rising_up/phase-0-remediation/ci-02/reports/ci-02.md."
           } >> "${GITHUB_STEP_SUMMARY}"
 
           if [ -n "${bad}" ]; then

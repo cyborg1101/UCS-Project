@@ -6,7 +6,7 @@ Anything that belongs to exactly one component lives in that component's own
 
 ```text
 where_we_are/what_is_built/rising_up/phase-0-remediation/<component>/reports/
-where_we_are/in_building/<component>/reports/
+where_we_are/in_building/<component>/reports/      # when a component is active
 ```
 
 ## Organisation rule

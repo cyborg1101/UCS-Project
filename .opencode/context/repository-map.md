@@ -44,6 +44,7 @@ This map describes the current repository snapshot, not a permanent architecture
 | `docs/where_we_are/remediation/` | Central issue management: `MASTER_REMEDIATION_TRACKER.md`, `audits/` and `phase0/`. |
 | `docs/where_we_are/others/audits/` | Dated independent audit and reconciliation reports. |
 | `docs/where_we_are/remediation/phase0/` | Detailed Phase 0 technical issue specification (ISSUE-001..028). |
+| `docs/where_we_are/what_is_built/rising_up/` | Accepted component records: Phase 0 mini-plan records (`phase-0-kernel`, `phase-0-remediation`) and components (`ci-01..03`, `con-03/04`, `db-01/05`, `enf-02`); accepted and moved from `in_building/` 2026-12-20, which is empty. Acceptance is evidence-based; no per-component owner signature (`docs/where_we_are/others/decisions/component-acceptance-2026-12-20.md`). |
 | `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |
 | `.opencode/agents/` | One primary orchestrator and specialist subagents. |
 | `.opencode/skills/` | Reusable engineering skills, loaded on demand. |
@@ -70,7 +71,7 @@ The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In t
 - **Idempotency is verified end to end over HTTP** (`legacy/ts-kernel/tests/integration/k10-idempotency-http.int.spec.ts`). There is still **no production write route**, so no product endpoint is claimed idempotent; the suite drives a test-only Nest module.
 - Nest DI in this repo is **explicit-token only**: `tsx`/esbuild does not emit `design:paramtypes`, so an implicit `constructor(private x: Type)` yields `undefined`. Guards: `legacy/ts-kernel/apps/worker/src/worker.module.spec.ts`, `legacy/ts-kernel/apps/api/src/dependency-injection.spec.ts`.
 - Repository hygiene pass removed a committed chat transcript, a stale duplicate snapshot (`Ai/`), a prompt dump and `legacy/ts-kernel/apps/.gitkeep`. Do not reintroduce transcripts or duplicate trees.
-- Documentation reorganizations (2026-11-19, 2026-12-10, 2026-12-12) placed the Phase 0 issue specification at `docs/where_we_are/remediation/phase0/issues.md`, the dated audit under `docs/where_we_are/others/audits/`, and kept `MASTER_REMEDIATION_TRACKER.md` at `docs/where_we_are/remediation/`. The old `docs/issues/` and `docs/audits/` directories no longer exist. See `docs/where_we_are/others/engineering_records/reorganizations/`.
+- Documentation reorganizations (2026-11-19, 2026-12-10, 2026-12-12, 2026-12-20) placed the Phase 0 issue specification at `docs/where_we_are/remediation/phase0/issues.md`, the dated audit under `docs/where_we_are/others/audits/`, and kept `MASTER_REMEDIATION_TRACKER.md` at `docs/where_we_are/remediation/`. The 2026-12-20 pass moved every remaining `in_building/` record to `docs/where_we_are/what_is_built/rising_up/` (`docs-restructuring-2026-12-20.md`). The old `docs/issues/` and `docs/audits/` directories no longer exist. See `docs/where_we_are/others/engineering_records/reorganizations/`.
 
 These are snapshot observations. If files or scripts have changed, update this map only after verifying the current tree and tests.
 

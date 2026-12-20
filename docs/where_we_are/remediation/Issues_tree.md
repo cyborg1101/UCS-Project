@@ -1,6 +1,6 @@
 # Issues tree — unresolved issues
 
-**Snapshot date:** 2026-12-10 · **Total indexed: 48 review issues + 8 open exit criteria**
+**Snapshot date:** 2026-12-10 · **Lane update:** 2026-12-20 · **Total indexed: 48 review issues** (all `OPEN`); Phase 0 exit criteria settled at `G0-EXIT` 2026-12-16 — see §5
 
 This file is an **index, not a tracker**. It lists what is unresolved and links to the record that owns
 each item. It does not restate a description, a cause or a resolution in full: if this file and the
@@ -12,8 +12,8 @@ owning record disagree, the owning record wins and this file is the defect.
 
 > **Prefix collision, declared.** `CI-01..CI-06` below are **review issues** from the 2026-11-18 audit.
 > They are not the remediation-plan tasks `CI-01..CI-03` (the pipelines), which are recorded in
-> `what_is_built/rising_up/phase-0-remediation/ci-01/` and the `ci-01`, `ci-02`, `ci-03` task reports under
-`in_building/*/reports/`. Both schemes predate this
+> `what_is_built/rising_up/phase-0-remediation/ci-01/`, `.../ci-02/` and `.../ci-03/` (with the
+> original task reports under `others/engineering_records/phase-0/`). Both schemes predate this
 > tree and neither was renumbered; see `how_to_build/standards/identifier-conventions.md`.
 
 ## 1. Blockers — High severity, all `OPEN`
@@ -88,21 +88,26 @@ owning record disagree, the owning record wins and this file is the defect.
 A deferral requires an approving owner, date, accepted risk and reopen condition in the tracker row.
 None has all four, so none is presented here as deferred.
 
-## 5. Open exit criteria and verification gaps
+## 5. Exit criteria and carried-forward gaps
 
-Unresolved, but **deliverables or declared verification gaps**, not defects in delivered behaviour.
-Kept separate so that "Phase 0 is not finished" is not confused with "48 defects are open".
+**Phase 0 exit criteria are closed.** `G0-EXIT` was opened 2026-12-16 with the full `EC-01..EC-26`
+evidence matrix in `others/engineering_records/phase-0/g0-exit-report.md`; EC-11 (DEC-13),
+EC-22 (mobile), EC-23, EC-25 (DOC-05) and EC-26 are all recorded **Met** there. The rows formerly
+listed as open here were settled by that report, and the records were accepted and moved to
+`what_is_built/` on 2026-12-20 (owner decision `others/decisions/component-acceptance-2026-12-20.md`).
+K-11 is closed as superseded (plan §3.2 → `CON-02`/`CON-04`); K-12 is closed (ADR-0001 approved
+2026-12-18, Option A replay-all).
+
+Carried-forward gaps recorded in `g0-exit-report.md` — not open blockers of Phase 0:
 
 | ID | Item | Kind | Owning record |
 |---|---|---|---|
-| `EC-23` | `nightly.yml` zero runs; CI-02/CI-03 acceptance blocked on an owner-run dispatch | external dependency | `in_building/phase-0-remediation/properties.md`, `engineering_records/phase-0/ci-02.md` |
-| `EC-25 / DOC-05` | `sad-0.8-status.md` (§0.8 table with evidence per row) not delivered | M7 deliverable | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4 DOC-05 |
-| `EC-26` | `G0-EXIT` report and clean-clone verification; M8 not started | M8 | `in_building/phase-0-remediation/properties.md` |
-| `EC-11` | `SECURITY DEFINER` `search_path` policy; `check-sql` pinned at exit 43 | DEC-13 open | `decisions/phase0-decisions-log.md` DEC-13 |
-| `EC-22 (mobile)` | `flutter analyze` never run — no Dart SDK in the environment | tooling | `engineering_records/phase-0/` (M6), plan §8.1 |
-| `K-11` | Client generation incomplete (K11-T03/T04/T05) | kernel plan | `in_building/phase-0-kernel/Issues.md` |
-| `K-12` | Timer recurrence semantics awaiting owner decision | kernel plan | `decisions/adr/adr-0001-timer-recurrence-semantics.md` |
 | `CON-01 (Dart)` | Dart leg of SP-08 never verified; gate defined but unrun | M6/MOB with SDK | `engineering_records/spikes/SP-08.md` §4, `engineering_records/phase-0/m5-exit-audit.md` §5 |
+| `SAD IG-01..IG-11` | SAD information gaps remain owner/architecture inputs | architecture input | `what_to_build/SAD/SAD_v3.2.md` §9.6 |
+| `DEC-11` | Resolved in writing 2026-12-18 (24 h); carried in PF scope | closed decision | `decisions/pf-decisions-log.md` |
+
+The 48 review issues in §§1–3 remain `OPEN` in the Master Tracker — they are separate from the
+Phase 0 exit gate and are not closed by this acceptance.
 
 ## 6. Declared, not defects (deliberately not implemented)
 
@@ -118,8 +123,8 @@ implemented as if the plan had asked for them.
 | `NI-15` | Release / mobile-release / load-tests pipelines fail fast as NOT IMPLEMENTED | later phase | plan §4.5, `engineering_records/phase-0/ci-03.md` |
 
 The complete list is `NI-01..NI-15` in the remediation plan §4.5; the five above are the ones a reader
-of the current tree is most likely to trip over. `VER-02` ("zero of NI-01..NI-15 present") is an exit
-criterion that has **not** been verified.
+of the current tree is most likely to trip over. `VER-02` scope check is recorded in
+`g0-exit-report.md` (NI-01..NI-14 absent by scope; NI-15 placeholders fail with the exact message).
 
 ## 7. By component
 
@@ -132,8 +137,8 @@ criterion that has **not** been verified.
 | Gates & CI | `CI-01..06` (review issues) | same |
 | Repository hygiene | `REPO-01` | same |
 | Test suite | `TST-01` | same |
-| Phase 0 kernel plan | K-11, K-12 | `in_building/phase-0-kernel/Issues.md` |
-| Phase 0 remediation plan | EC-11, EC-23, EC-25, EC-26 (+ EC-22 mobile half) | `in_building/phase-0-remediation/properties.md` |
+| Phase 0 kernel plan | none (K-11 superseded, K-12 resolved) | `what_is_built/rising_up/phase-0-kernel/Issues.md` |
+| Phase 0 remediation plan | none (EC matrix met at `G0-EXIT` 2026-12-16) | `what_is_built/rising_up/phase-0-remediation/properties.md` |
 
 ## 8. How to update this file
 

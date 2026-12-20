@@ -22,6 +22,14 @@ released, or free of issues outside its criteria.
    criterion blocks acceptance.
 7. **The lane is singular.** The folder exists in one lane only.
 
+## Who may accept
+
+Acceptance is evidence-based, not signature-based (owner decision 2026-12-20): a contributor or agent
+may accept a component and move its folder when the checklist in `policies/component-acceptance.md`
+holds on recorded evidence. The acceptance record names who recorded it; an owner signature is
+needed only when the acceptance rests on an owner decision (scope, architecture, a gate, or a gap
+accepted as superseded/carried forward).
+
 ## Reviewer output
 
 | Field | Content |

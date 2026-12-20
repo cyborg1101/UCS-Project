@@ -9,7 +9,7 @@ belongs in `../where_we_are/`, not here.
 | `workflows/` | Repeatable multi-step sequences | You are starting, reviewing, accepting, handing off or closing work |
 | `templates/` | Blank, copyable record structures | You are creating a record (component, issue, audit, plan, ADR) |
 | `standards/` | Enforceable project conventions | You need the one rule, not advice |
-| `policies/` | Recommended practice, explanation, and human-operated gates | You need the reasoning, or you are signing something off |
+| `policies/` | Recommended practice, explanation, and acceptance/review gates | You need the reasoning, or you are checking a gate |
 
 ## Contents
 
@@ -41,7 +41,7 @@ belongs in `../where_we_are/`, not here.
 
 ### `policies/`
 
-Recommended practice, explanation, and the human-operated acceptance/review gates:
+Recommended practice, explanation, and the acceptance/review gates:
 
 | File | Explains / gates |
 |---|---|
@@ -73,8 +73,10 @@ folder changed.
 ## What is deliberately **not** here
 
 - **No documentation-validation automation, CI check, script or link-checker.** This was an explicit
-  constraint of the reorganization: the gates in `policies/` are operated by a human, and the one
+  constraint of the reorganization: the gates in `policies/` are applied manually, and the one
   documentation gate that does exist (`cargo xtask check-doc`) belongs to the SAD, not to this tree.
+  Component acceptance is evidence-based and needs no owner signature per component (owner decision
+  2026-12-20); see `policies/component-acceptance.md`.
 - **No invented process gates.** These workflows describe practice that already exists in `AGENTS.md`,
   `.opencode/context/handoff-protocol.md` and the remediation plan's execution protocol. Where a
   workflow adds nothing to those sources it links to them instead of restating them.

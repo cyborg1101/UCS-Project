@@ -67,6 +67,7 @@ defined in `../templates/component-*.md` and enforced by `../workflows/component
 ## No documentation-validation automation
 
 This tree deliberately has **no** doc link-checker, no CI validation of `docs/`. Adding one was an
-explicit non-goal of the restructuring. `how_to_build/policies/` gates are operated by humans. The single
+explicit non-goal of the restructuring. `how_to_build/policies/` gates are applied manually (component
+acceptance is evidence-based and needs no owner signature per component — owner decision 2026-12-20). The single
 documentation gate in the repo (`cargo xtask check-doc`) checks the **SAD's internal consistency**, not
 this tree's links, and belongs to the SAD.

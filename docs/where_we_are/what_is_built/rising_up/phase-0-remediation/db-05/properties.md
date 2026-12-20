@@ -43,5 +43,5 @@ From the plan: «تقرير بلا اختلاف غير مفسَّر» — a repo
 ## Canonical plan link
 
 - Plan: `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.3 (M4 task table), 8.1 (EC-16)
-- Work record: `where_we_are/in_building/phase-0-remediation/execution_log.md`
+- Work record: `where_we_are/what_is_built/rising_up/phase-0-remediation/execution_log.md`
 - Records: `execution_log.md`, `Issues.md`, `edit_log.md`

@@ -180,4 +180,4 @@ record does not claim otherwise.
    stage 7 is non-compliant (RUSTSEC-2026-0649/0650, DEC-14, RST-01); DOC-05 owns the
    §0.8 row. DOC-03 no longer waits on DEC-15 — DEC-15 was approved on 2026-12-09 for
    the recorded-allowlist option and `check-doc` now passes with 15 recorded SD-02
-   exceptions (see `docs/where_we_are/in_building/phase-0-remediation/execution_log.md` §20).
+   exceptions (see `docs/where_we_are/what_is_built/rising_up/phase-0-remediation/execution_log.md` §20).

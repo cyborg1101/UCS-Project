@@ -25,12 +25,12 @@ Neither supersedes the other. Both were moved unchanged; each carries its own au
 cross-references the other. **Owner decision Q1 in the restructuring plan was resolved by keeping both
 as distinct canonical plans** — the remediation plan is an accepted plan in its own right, not a work
 log, and its execution record lives separately in
-`../../where_we_are/in_building/phase-0-remediation/execution_log.md`.
+`../../where_we_are/what_is_built/rising_up/phase-0-remediation/execution_log.md`.
 
 ## Identifier ownership
 
-- `K-01..K-15` — kernel plan. Component records: `../../where_we_are/what_is_built/` and
-  `../../where_we_are/in_building/`.
+- `K-01..K-15` — kernel plan. Component records: `../../where_we_are/what_is_built/rising_up/phase-0-kernel/`
+  (and, when a component is active, the `where_we_are/in_building/` lane).
 - `M0..M8`, `MP-xx`, `DEC-xx`, `EC-xx`, `NI-xx`, `BAS-xx`, `DB-xx`, `CON-xx`, `CI-xx`, `DOC-xx`,
   `ENF-xx`, `GAT-xx`, `VER-xx`, `REP-xx`, `RST-xx`, `SPK-xx` — remediation plan.
 - `PF-T00..PF-T27`, `IN-xx`, `OUT-xx`, `EN-xx`, `PFP-xx`, `XC-PF-xx`, `DEC-PF-xx`, `CF-PF-xx`,

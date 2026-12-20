@@ -31,7 +31,7 @@ not a plan (`../../../what_to_build/`) and not a tracker (`../../remediation/`).
 | ENF-02 | `phase-0/enf-02.md` |
 | M5 (CON-01..CON-04) | `phase-0/m5-exit-audit.md`, `spikes/SP-08.md` |
 | Hardening / hygiene | `phase-0/phase0-hardening-and-repository-hygiene-report.md` |
-| DOC-01 / DOC-02 / DOC-03 | Recorded in `../../in_building/phase-0-remediation/execution_log.md` §18 and §20 |
+| DOC-01 / DOC-02 / DOC-03 | Recorded in `../../what_is_built/rising_up/phase-0-remediation/execution_log.md` §18 and §20 |
 | DOC-04 / DOC-05 | **No report** — DOC-05 is not delivered |
 
 A task with no report of its own has its evidence inside the Phase 0 execution log; that is recorded

@@ -1,7 +1,14 @@
 # Checklist — component acceptance (`in_building` → `what_is_built`)
 
-Operated by a human. A component moves to `what_is_built/` only when **every** box is true. A partial
-list is not "mostly accepted"; the component stays in `in_building/`.
+A component moves to `what_is_built/` only when **every** box below is true. A partial list is not
+"mostly accepted"; the component stays in `in_building/`.
+
+**Owner signature per component is not required** (owner decision 2026-12-20,
+`where_we_are/others/decisions/component-acceptance-2026-12-20.md`). Acceptance is evidence-based:
+any contributor or agent may complete this checklist and perform the move when the recorded evidence
+satisfies each criterion. Owner sign-off is still required for decisions that belong to the owner —
+product scope, architecture/ADR status, gates (`G0-EXIT`, `SIG-EP-*`) and decisions logs — and an
+unverified criterion (`NOT RUN` / `BLOCKED`) still blocks acceptance.
 
 ## Acceptance criteria
 
@@ -32,13 +39,16 @@ list is not "mostly accepted"; the component stays in `in_building/`.
 - [ ] `where_we_are/remediation/Issues_tree.md` no longer lists this component's resolved blockers.
 - [ ] Any Master Tracker rows this acceptance closes are closed **there**, with the same evidence.
 
-## Sign-off
+## Acceptance record (fill in `properties.md` / `execution_log.md`, not a sign-off)
 
 | Field | Value |
 |---|---|
 | Component | `<ID>` |
-| Accepted by | <role> |
+| Accepted by | <person, role or agent that ran the checklist> |
 | Date | YYYY-MM-DD |
 | Commit | `<hash>` |
 | Criteria accepted | <list ids> |
 | Criteria **not** accepted (component would stay in `in_building` if any) | — |
+
+An owner decision is cited only when the acceptance rests on one (e.g. an owner-recorded decision
+that a gap is superseded or carried forward); it is not a routine field.

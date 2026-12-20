@@ -68,7 +68,7 @@ definition or plan", never "this is approved". Approval is read from the documen
 - `workflows/` — repeatable sequences (start work, review, acceptance, handoff, close).
 - `templates/` — the four component records, issue tree, plan/audit/work-item/ADR templates.
 - `standards/` — enforceable project conventions.
-- `policies/` — recommended practice, explanation and the human-operated acceptance/review gates
+- `policies/` — recommended practice, explanation and the acceptance/review gates (component acceptance is evidence-based; no owner signature per component, owner decision 2026-12-20)
   (BRD authoring, ADR process, runbook index, agent environment, agent evaluation, component
   acceptance, issue closure, documentation review).
 
