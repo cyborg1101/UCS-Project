@@ -2,6 +2,10 @@
 //!
 //! Phase 0 scope (SAD v3.2 §10.3, plan NI-05): types, traits, and dependency
 //! edges only. No behaviour, no I/O, no domain rules.
+//!
+//! PF-T02 scope: the injected clock (`TK-05`) is built first because it needs no
+//! container; container-backed parts (`TestDb`, `TestIssuer`, the OpenBao counting
+//! decorator) follow in the same task on a Docker-enabled runner (`DEC-17`).
 #![forbid(unsafe_code)]
 // Phase 0 crates encode SAD §10.3/§10.5 dependency edges with no logic (plan
 // RST-02/RST-03, NI-05); the edges are real and are enforced by `xtask
@@ -14,3 +18,75 @@ pub struct TestKitCapability;
 
 /// Capability marker used by `xtask check-arch` to prove the crate is a real unit.
 pub const CAPABILITY: &str = "test-kit";
+
+/// An injected clock so time-based tests never sleep (plan §7.2, `TK-05`).
+pub mod clock {
+    use std::time::{Duration, SystemTime};
+
+    /// The clock port: production code reads time through this trait so a test can
+    /// inject `TestClock` instead of sleeping.
+    pub trait Clock: Send + Sync + std::fmt::Debug {
+        /// The current instant as seen by the code under test.
+        fn now(&self) -> SystemTime;
+    }
+
+    /// A controllable clock for tests.
+    ///
+    /// Red commit for `TK-05`: the type exists so the test compiles, but `advance`
+    /// does not move `now` yet — the test fails on its value assertion, not on a
+    /// compile error (plan §7.3).
+    #[derive(Debug)]
+    pub struct TestClock {
+        start: SystemTime,
+    }
+
+    impl TestClock {
+        /// A clock frozen at `start` until `advance` is called.
+        #[must_use]
+        pub fn new(start: SystemTime) -> Self {
+            Self { start }
+        }
+
+        /// Move the clock forward by `by` without sleeping.
+        pub fn advance(&self, _by: Duration) {}
+    }
+
+    impl Clock for TestClock {
+        fn now(&self) -> SystemTime {
+            self.start
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clock::{Clock, TestClock};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+    // trace: PF-T02, TK-05, SAD-22.1
+    #[test]
+    fn tk_05_injected_clock_advances_without_sleep() {
+        let start = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let clock = TestClock::new(start);
+
+        assert_eq!(
+            clock.now(),
+            start,
+            "a fresh clock starts at its seed instant"
+        );
+
+        // An hour is advanced; the wall clock must not wait for it.
+        let wall = Instant::now();
+        clock.advance(Duration::from_secs(3_600));
+        assert_eq!(
+            clock.now(),
+            start + Duration::from_secs(3_600),
+            "advance() must move now() by exactly the requested duration"
+        );
+        assert!(
+            wall.elapsed() < Duration::from_millis(250),
+            "advance() slept for {:?}",
+            wall.elapsed()
+        );
+    }
+}
