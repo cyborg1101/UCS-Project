@@ -6,15 +6,17 @@
 #![allow(dead_code)]
 
 /// One code from the registry. `code` is the {MODULE}-{nnn} string.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ErrorCode {
     pub code: &'static str,
     pub module: &'static str,
+    pub http_status: Option<u16>,
+    pub title_ar: Option<&'static str>,
 }
 
 /// Every code currently defined. A removed code is never reused (SAD §11.6).
 pub const CODES: &[ErrorCode] = &[
-    ErrorCode { code: "EXAM-012", module: "EXAM" },
+    ErrorCode { code: "EXAM-012", module: "EXAM", http_status: None, title_ar: None },
 ];
 
 /// The registry's own format pattern, so callers can validate an untrusted code.
