@@ -30,30 +30,44 @@ pub mod clock {
         fn now(&self) -> SystemTime;
     }
 
-    /// A controllable clock for tests.
+    /// A controllable clock for tests (`TK-05`).
     ///
-    /// Red commit for `TK-05`: the type exists so the test compiles, but `advance`
-    /// does not move `now` yet — the test fails on its value assertion, not on a
-    /// compile error (plan §7.3).
+    /// Starts frozen at its seed instant; [`TestClock::advance`] moves it forward
+    /// without sleeping. The instant is kept behind a `Mutex` so one clock can be
+    /// shared across threads (the trait requires `Send + Sync`) and still be
+    /// advanced from a test body.
     #[derive(Debug)]
     pub struct TestClock {
-        start: SystemTime,
+        at: std::sync::Mutex<SystemTime>,
     }
 
     impl TestClock {
         /// A clock frozen at `start` until `advance` is called.
         #[must_use]
         pub fn new(start: SystemTime) -> Self {
-            Self { start }
+            Self {
+                at: std::sync::Mutex::new(start),
+            }
         }
 
         /// Move the clock forward by `by` without sleeping.
-        pub fn advance(&self, _by: Duration) {}
+        pub fn advance(&self, by: Duration) {
+            let mut at = self
+                .at
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // `SystemTime + Duration` is the std addition for an instant; it
+            // panics only if the resulting instant overflows the platform clock.
+            *at += by;
+        }
     }
 
     impl Clock for TestClock {
         fn now(&self) -> SystemTime {
-            self.start
+            *self
+                .at
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
         }
     }
 }
@@ -61,7 +75,7 @@ pub mod clock {
 #[cfg(test)]
 mod tests {
     use super::clock::{Clock, TestClock};
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant, UNIX_EPOCH};
 
     // trace: PF-T02, TK-05, SAD-22.1
     #[test]
