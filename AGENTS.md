@@ -2,8 +2,12 @@
 
 > **Authority notice (BAS-03, 2026-12-04):** The binding architecture source is
 > `docs/what_to_build/SAD/SAD_v3.2.md` (SAD v3.2). SAD v2.1 and SAD v3 are superseded and must not be
-> used as binding. The execution plan is `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`.
-> Working authority values are recorded as `PENDING-CONFIRM` in `docs/where_we_are/others/decisions/phase0-decisions-log.md`.
+> used as binding. Phase 0 is closed (`GAT-01` signed, `G0-EXIT` opened 2026-12-16;
+> `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`). The current execution plan
+> is `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (PF, v1.5, `SIG-EP-PF`
+> signed 2026-12-19). Working authority values are recorded as `PENDING-CONFIRM` in
+> `docs/where_we_are/others/decisions/phase0-decisions-log.md` and
+> `docs/where_we_are/others/decisions/pf-decisions-log.md`.
 
 These rules apply repository-wide unless a deeper `AGENTS.md` overrides them. They govern engineering work; they do not replace the product requirements or approved architecture.
 
@@ -29,14 +33,15 @@ All paths below are repository-root-relative. Start with the concern-specific so
 | Functional/business requirements and acceptance criteria | `docs/what_to_build/BRD/BRD.md` | Defines what the system must do: actors, flows, business rules and functional AC. Trace behavior to exact FR/BR/AC identifiers and sections. |
 | Target system architecture | `docs/what_to_build/SAD/SAD_v3.2.md` | Defines how the architecture must be shaped: module boundaries, contracts, dependency direction and architecture decisions. This is the binding SAD (v3.2); SAD v2.1 is historical context only. Record unresolved conflicts. |
 | Accepted MVP scope, decisions, and delivery sequence | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` | Defines what is delivered and when. Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
-| Phase 0 execution details | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` | Use for Phase 0 task sequencing and its test-first acceptance criteria. Verify status in code and tests. |
+| Phase 0 execution details (closed 2026-12-16) | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` and `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` | Historical execution plans for Phase 0. Use for context and identifiers; Phase 0 is closed (`GAT-01` signed, `G0-EXIT` opened 2026-12-16). |
+| Current phase execution plan (PF) | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` | Plan `EP-PF`/`TTP-PF` v1.5, `SIG-EP-PF` signed 2026-12-19: task cards `PF-T00..PF-T27`, milestones `PF-M0..PF-M9`, entry conditions, decision register `DEC-PF-01..16` (all approved), evidence format. §0.7 is the recorded state at 2026-12-17 — re-check the tree. |
 | General remediation status (all phases) | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` | The single central record of issue status and IDs for every phase. It records status; it does not prove a fix and cannot close an item without verification evidence. |
 | Phase 0 technical issue details | `docs/where_we_are/remediation/phase0/issues.md` | Treat as a detailed technical/remediation specification, not proof that a finding remains open or has been fixed. Re-check current code and tests. |
 | Historical independent audits | `docs/where_we_are/others/audits/` | Dated review findings. Preserve each audit's history; verify current code before treating a finding as open or closed. |
 | Engineering execution evidence | `docs/where_we_are/others/engineering_records/` | Dated environment guides, ADRs, verification/hardening reports and observed command results. An ADR's own status controls whether a decision is accepted. |
 | Documentation navigation | `docs/README.md` | Explains directory ownership, document classes and naming rules. It is navigation, not authority. |
 | Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
-| Executable engineering policy | Source, migrations, tests, `package.json`, `opencode.json`, `.dependency-cruiser.cjs`, and CI configuration | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. |
+| Executable engineering policy | Source, migrations, tests, `justfile`, `server/Cargo.toml`, `server/xtask/`, `contracts/`, `opencode.json`, CI configuration, and `legacy/ts-kernel/package.json` for the oracle | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. There is no root `package.json` and no root `.dependency-cruiser.cjs`. |
 
 Use the BRD for behavior, the SAD for architecture, the Implementation Plan for scope and sequencing, the Master Tracker for recorded issue status, the audits for historical findings, and the engineering reports for dated execution evidence. Source, migrations, tests and observed command output establish what was actually implemented.
 
@@ -67,35 +72,45 @@ For a fast starting point, read `docs/README.md`, load `.opencode/skills/ucs-pro
 
 ## 3. Repository and implementation reality
 
-The supplied snapshot is a TypeScript/NestJS modular-monolith codebase using PostgreSQL and Kysely. Verify exact versions and current structure directly before relying on this statement.
+**Target stack (verified 2026-12-20 at `d85f3d2c`):** a Rust workspace of 49 crate members under `server/` (SAD v3.2): 16 module crates, 16 `-api` interface crates, 14 platform crates (including `ums-test-kit`), `ums-server`, `xtask` and `ums-system-tests`. PostgreSQL 17 and PgBouncer 1.23.1; Rust is pinned to 1.100.1 (`server/rust-toolchain.toml`). There is no root `package.json` and no `.dependency-cruiser.cjs`; the coordination layer is `justfile`, and the executable gates are the `xtask` subcommands under `server/xtask/` (`check-arch`, `check-pools`, `check-sql`, `check-runtime`, `check-legacy`, `check-doc`, `check-trace`, `check-contracts`, `migrate`, `gen`, `vectors`, `new-module`).
 
-Important known snapshot caveats (re-check before acting):
+**Legacy oracle:** `legacy/ts-kernel/` is the TypeScript Phase 0 implementation (about 16,400 TS lines, 31 test files). It is read-only until parity is signed (`MP-08`, `PFP-04`) and is checked by `cargo xtask check-legacy`. Do not extend it as the target architecture, and do not copy its NestJS/TypeScript patterns into `server/`.
 
-- The README's 2026-11-17 status describes Phase 0 as partially complete; it is a dated snapshot, not a live status service.
-- `legacy/ts-kernel/apps/api/` and `legacy/ts-kernel/apps/worker/` source trees now exist. Verify their entry points and tests before claiming they are runnable or production-ready.
-- `legacy/ts-kernel/tools/ci/check-pools.ts`, `legacy/ts-kernel/tools/ci/check-traceability.ts`, `legacy/ts-kernel/tools/ci/check-dev-auth.ts`, `legacy/ts-kernel/tools/generators/module/generate.ts`, and `legacy/ts-kernel/tools/demo/phase0.ts` now exist. Inspect the target and run it before reporting PASS.
-- `vitest.workspace.ts` defines named `unit` and `integration` projects; both extend `vitest.config.ts`. Verify the live config before using the split scripts.
-- The dependency-cruiser rule currently permits `src/index.ts` as an exception in addition to the intended public facade pattern. Do not claim the `*.public.ts`-only rule is fully enforced until the executable rule is corrected and verified.
-- Existing module structure and tests are the implementation evidence. Do not assume planned modules, routes, schemas, generated clients, or tools exist because they appear in a plan.
+**Phase status (verified 2026-12-20):**
 
-Use the package scripts only after checking that their target files and prerequisites exist. If a command is missing or blocked by the environment, report **NOT RUN** or **BLOCKED**, not PASS.
+- Phase 0 is closed: `GAT-01` signed and `G0-EXIT` opened 2026-12-16 (`docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`); recorded CI `49907983032` and Nightly `49907982584` SUCCESS.
+- The PF phase is in progress under plan v1.5. Milestone `PF-M0` (`PF-T00`, `PF-T23`, `PF-T01`, `PF-T02`) has no commits yet. `PF-T03` is **partially delivered**: `ums-problem` is implemented (`server/crates/platform/problem/`, about 437 lines; `PRB-01..PRB-05` recorded passing in `docs/where_we_are/others/engineering_records/phase-pf/pf-t03-progress-2026-12-20.md`); `ums-config` and `ums-observability` are not implemented. Do not claim `PF-T03`, `PF-M1` or `PF-M0` complete.
+- The other 13 platform crates and all 16 module crates plus 16 `-api` crates are Phase 0 skeletons (about 14–16 lines: dependency edges and marker traits only).
+- `ums-server` accepts the six roles (`api`, `jobs`, `scheduler`, `relay`, `realtime`, `migrate`); every accepted role returns `NOT IMPLEMENTED` (exit 78). Unknown or missing role exits 64.
+- `web/` (about 20 TS/TSX files) and `mobile/` (about 124 Dart lines) are scaffolding, not features.
+- `db/migrations/` has 7 migrations (`_platform` 6, `tenancy` 1). `contracts/` holds error codes, the event envelope, kernel `job_due`, OpenAPI, realtime and sync contracts, 4 implemented vector families (money, time, bigint, public-id) and 5 declared-not-implemented families.
+- CI: `.github/workflows/ci.yml` (stages 1–8) and `nightly.yml`; `release.yml`, `mobile-release.yml` and `load-tests.yml` are placeholders that fail `NOT IMPLEMENTED (NI-15)`.
+
+Important caveats (re-check before acting):
+
+- Rust builds need a C linker. On a Windows host without MSVC Build Tools the build fails with `linker link.exe not found`; the verification environment is Linux GitHub Actions `ubuntu-latest` (`DEC-17`). Report **BLOCKED**, not PASS, when the toolchain cannot build.
+- `just` may not be installed; run the equivalent `cargo xtask ...` commands from `server/` directly.
+- `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §0.7 records the state at 2026-12-17; re-read the tree before relying on it.
+- Existing crates, tests and gates are the implementation evidence. Do not assume planned crates, routes, schemas, generated clients, or tools exist because they appear in a plan.
+- Use scripts only after checking that their targets and prerequisites exist. If a command is missing or blocked by the environment, report **NOT RUN** or **BLOCKED**, not PASS.
 
 ## 4. Architectural invariants
 
 Follow the accepted SAD and executable repository rules. Unless an approved ADR explicitly changes them, preserve these invariants:
 
 1. **Modular monolith:** keep module ownership and dependency direction explicit. Do not introduce microservices or new infrastructure without an approved decision.
-2. **Public module contracts:** a module must not consume another module's private implementation. Use the accepted public facade (`*.public.ts`) or a versioned event contract. If the current checker still permits `index.ts`, report that as an enforcement gap; do not copy the exception into new code.
+2. **Public module contracts (`-api` crates, SAD §10.3):** an implementation crate consumes another module only through its `-api` interface crate or a versioned event contract. Per `DR-A1` it never depends on another module's implementation crate; per `DR-A2` implementation crates are reachable only from `ums-server` and `ums-system-tests`; per `DR-A4` interface crates never depend on `sqlx`/`axum`/Tokio IO or another interface crate. `cargo xtask check-arch` enforces the edges.
 3. **Kernel independence:** Kernel contains cross-cutting mechanisms, not university business rules, tables, or domain state machines.
-4. **Shared as a leaf:** shared primitives must not depend on Kernel, Platform, or business modules.
-5. **Platform boundaries:** Platform services must not depend on business modules.
-6. **Database-enforced tenant isolation:** preserve PostgreSQL RLS, FORCE RLS, least-privilege roles/grants, and transaction-local tenant context. Application filters alone are not tenant isolation.
-7. **Tenant transaction boundary:** tenant-scoped work must use the established tenant transaction helper and context model. Never introduce session-scoped tenant settings or bypass the approved boundary.
+4. **Layer direction (PFP-07):** platform crates follow the SAD §10.3 order — `problem`/`config`/`observability` → `crypto`/`public-id` → `db`/`cache`/`object-store` → `idempotency`/`audit`/`messaging`/`authn` → `realtime`. A platform crate never depends on a module crate; `check-arch` fails a violation.
+5. **Platform boundaries:** platform services must not depend on business modules.
+6. **Database-enforced tenant isolation:** preserve PostgreSQL RLS, FORCE RLS, least-privilege roles/grants, and transaction-local tenant context. Application filters alone are not tenant isolation. `check-sql` enforces the `search_path` policy (`DEC-13`); `check-pools` enforces pool budgets.
+7. **Tenant transaction boundary:** tenant-scoped work must use `tenant_tx()` and its `set_config(..., true)` model. Never introduce session-scoped tenant settings or bypass the approved boundary. `check-runtime` enforces `DR-A6` (no `PgPool` in module crates) and `DR-A7` (`tokio::spawn` only inside a function holding the transaction helper).
 8. **Auditable and reliable writes:** preserve the approved Audit, idempotency, Outbox/Inbox, deduplication, retry, and event-delivery guarantees.
-9. **Stable contracts:** treat API schemas, event contracts, public facades, database constraints, and state machines as compatibility boundaries.
+9. **Stable contracts:** treat API schemas, event contracts, `-api` traits, generated contract snapshots, database constraints, and state machines as compatibility boundaries. Generated files (`contracts/generated/`) are produced by `cargo xtask gen`; never hand-edit them.
 10. **No speculative infrastructure:** do not add brokers, caches, queues, frameworks, cloud services, or dependencies unless the accepted documents and task justify them and the owner approves material scope/cost changes.
+11. **Legacy oracle is read-only:** do not modify `legacy/ts-kernel/` before the parity report is signed (`MP-08`, `PFP-04`); `check-legacy` guards it.
 
-The `.dependency-cruiser.cjs` configuration and CI checks are executable policy. Do not weaken them merely to make a change pass.
+The `xtask` gates, the negative proofs in `tools/dev/prove_gates.py`, and CI checks are executable policy. Do not weaken them merely to make a change pass.
 
 ## 5. Security, privacy, and data safety
 
@@ -104,7 +119,7 @@ The `.dependency-cruiser.cjs` configuration and CI checks are executable policy.
 - Never trust client-supplied tenant IDs, user IDs, roles, permissions, ownership, or workflow state without server-side validation and authorization.
 - Validate untrusted input at system boundaries using the project's established contract/validation approach.
 - Do not log secrets, credentials, access tokens, or unnecessary student/payment personal data.
-- Preserve financial integrity and the repository's Money/decimal rules. Never use JavaScript `number` on money arithmetic or precision-sensitive paths.
+- Preserve financial integrity and the repository's Money/decimal rules. Never use binary floating point (JavaScript `number` in the legacy oracle, or `f64` in Rust) on money arithmetic or precision-sensitive paths; use the decimal/string rules in SAD §6.5 and `contracts/test-vectors/money/`.
 - Preserve UUID/public-ID, UTC/timestamptz, idempotency, and audit conventions where applicable.
 - Do not run destructive database commands, reset/drop shared databases, alter production data, rotate secrets, push, deploy, or perform irreversible operations without explicit user authorization.
 
@@ -132,6 +147,7 @@ Use Red → Green → Refactor:
 - Implement the minimum behavior needed to pass.
 - Run targeted tests and relevant regressions.
 - Refactor only while behavior remains covered and tests stay green.
+- In the PF phase, commit order proves red-first (`PFP-01`, plan §7.3): a failing-test commit (`test(<task>): red — <what>`) must precede the production-code commit for the same task, and a migration is preceded by its `DBM-04` RLS test commit. Do not land red and green in one commit.
 
 Never delete, skip, weaken, or mock away a failing test to obtain a green run. If a test is invalid or obsolete, explain why and obtain approval before changing its guarantee.
 
@@ -166,7 +182,7 @@ Keep these responsibilities separate:
 
 Use native OpenCode project paths and the V2 Markdown formats already used in this repository. Do not introduce Claude Code-only configuration or assume that an OpenCode feature exists without checking the installed version/documentation.
 
-After changing `opencode.json`, `.opencode/`, or these agent instructions, run `npm run check:agent-config`. This static gate validates configuration structure, permissions, agent/command/Skill references, local paths, and package-script targets; it does not evaluate model behavior or prove application correctness.
+After changing `opencode.json`, `.opencode/`, or these agent instructions, run the agent-config gate from `legacy/ts-kernel`: `npm run check:agent-config` (the script sets `UCS_REPO_ROOT=../..` and runs `tools/ci/check-agent-config.mjs`; equivalent: `node tools/ci/check-agent-config.mjs` with `UCS_REPO_ROOT` set). The gate validates configuration structure, permissions, agent/command/Skill references, and local paths; it does not evaluate model behavior or prove application correctness. Observed PASS on 2026-12-20 (OpenCode V1 permission maps validated for 10 agents).
 
 ## 8. Agent coordination and handoffs
 
@@ -233,7 +249,9 @@ Rules:
 
 A Context Impact Assessment is part of task completion, not a reason to expand
 the task scope. If the repository evidence is insufficient, report the
-uncertainty and leave the context unchanged.\n\n## 9. Definition of done
+uncertainty and leave the context unchanged.
+
+## 9. Definition of done
 
 A task is not complete merely because code was written or the app builds. Verify all applicable items:
 
