@@ -1051,6 +1051,10 @@ fn render_error_codes_rs(errors: &Value) -> String {
         "pub struct ErrorCode {\n    pub code: &'static str,\n    pub module: &'static str,\n    pub http_status: Option<u16>,\n    pub title_ar: Option<&'static str>,\n}\n\n",
     );
     out.push_str("/// Every code currently defined. A removed code is never reused (SAD §11.6).\n");
+    // PF-T03: the generated file is included by `ums-problem` as a module, so
+    // `cargo fmt --all` would reformat it and break the byte-for-byte snapshot
+    // compare in `xtask gen`. `rustfmt::skip` keeps the generator the only writer.
+    out.push_str("#[rustfmt::skip]\n");
     out.push_str("pub const CODES: &[ErrorCode] = &[\n");
     if let Some(codes) = errors.get("codes").and_then(Value::as_array) {
         for entry in codes {
@@ -1067,10 +1071,10 @@ fn render_error_codes_rs(errors: &Value) -> String {
                 .and_then(Value::as_u64)
                 .filter(|status| (100..=599).contains(status))
                 .map_or_else(|| "None".to_string(), |status| format!("Some({status})"));
-            let title_ar = entry
-                .get("title_ar")
-                .and_then(Value::as_str)
-                .map_or_else(|| "None".to_string(), |title| format!("Some({})", rust_str(title)));
+            let title_ar = entry.get("title_ar").and_then(Value::as_str).map_or_else(
+                || "None".to_string(),
+                |title| format!("Some({})", rust_str(title)),
+            );
             out.push_str(&format!(
                 "    ErrorCode {{ code: {}, module: {}, http_status: {}, title_ar: {} }},\n",
                 rust_str(code),

@@ -89,9 +89,7 @@ impl Gate for CheckDoc {
 
 fn check_version_name(text: &str) -> Vec<Violation> {
     let mut out = Vec::new();
-    let has_version = text
-        .lines()
-        .any(|l| l.trim() == "Version 3.2, Approved");
+    let has_version = text.lines().any(|l| l.trim() == "Version 3.2, Approved");
     if !has_version {
         out.push(Violation::new(
             "DOC-VERSION",

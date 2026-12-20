@@ -15,6 +15,7 @@ pub struct ErrorCode {
 }
 
 /// Every code currently defined. A removed code is never reused (SAD §11.6).
+#[rustfmt::skip]
 pub const CODES: &[ErrorCode] = &[
     ErrorCode { code: "EXAM-012", module: "EXAM", http_status: None, title_ar: None },
 ];
