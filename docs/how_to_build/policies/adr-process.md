@@ -11,12 +11,16 @@ An ADR folder holds one Architecture Decision Record (ADR) per decision. The **c
 decision is owned by the SAD**; this index records only what the SAD states and whether the ADR
 file exists yet. Nothing here creates, changes or interprets a decision.
 
-> **Status of the record set (updated 2026-12-18):** none of the SAD ADR-01..ADR-38 per-decision files
+> **Status of the record set (updated 2026-12-21, `PF-T00`):** none of the SAD ADR-01..ADR-38 per-decision files
 > has been written; the SAD carries those decisions in §26.1. One engineering ADR exists and is
 > approved by the owner: `adr-0001-timer-recurrence-semantics.md` (Option A, 2026-12-18). PF ADR
-> numbers `ADR-39..ADR-52` are allocated by the owner decision of 2026-12-18 (`CF-PF-12`); their
-> files have not been written yet. An ADR number appearing in a table does **not** mean its file
-> exists. Check the "File present" / "File status" column, not the row.
+> numbers `ADR-39..ADR-52` are allocated by the owner decision of 2026-12-18 (`CF-PF-12`) and their
+> **14 files were written at `PF-T00` on 2026-12-21**, each with status `Approved` because the
+> underlying `DEC-PF` decisions were already approved by the owner in
+> `docs/where_we_are/others/decisions/pf-decisions-log.md`. The file names follow SAD §10.2 and the
+> template (`ADR-<NN>-<topic>.md`); the template's convention note on the `docs/README.md` alternative
+> naming remains recorded there. An ADR number appearing in a table does **not** by itself mean its
+> file exists. Check the "File present" column, not the row.
 
 ## Numbering rules (SAD v3.2 §26.2, quoted)
 
@@ -82,24 +86,24 @@ owner decision of 2026-12-18 (`CF-PF-12`), below.
    `docs/where_we_are/others/decisions/pf-decisions-log.md`. An ADR file restates the decision with
    context, alternatives and consequences; it does not create or change a decision.
 
-### PF ADR numbers allocated (files not written yet)
+### PF ADR numbers allocated (files written at `PF-T00`, 2026-12-21)
 
-| ADR | PF decision | Topic | Decision status (2026-12-19) | File present |
+| ADR | PF decision | Topic | Decision status | File present |
 |---|---|---|---|---|
-| ADR-39 | `DEC-PF-01` | JOSE / COSE / CBOR libraries and independent reference | `APPROVED` | No |
-| ADR-40 | `DEC-PF-02` | Rust Valkey client (`redis` 1.8.x) | `APPROVED` (2026-12-19) | No |
-| ADR-41 | `DEC-PF-03` | Identity security-table location (fixtures now, tables in P1) | `APPROVED` | No |
-| ADR-42 | `DEC-PF-04` | Consumer backoff schedule | `APPROVED` | No |
-| ADR-43 | `DEC-PF-05` | Idempotency table placement | `APPROVED` | No |
-| ADR-44 | `DEC-PF-06` | Previous Nonce window | `APPROVED` | No |
-| ADR-45 | `DEC-PF-07` | S3 client crate (`aws-sdk-s3`) | `APPROVED` | No |
-| ADR-46 | `DEC-PF-08` | SBOM tool and temporary CI registry | `APPROVED` | No |
-| ADR-47 | `DEC-PF-10` | Metric names | `APPROVED` | No |
-| ADR-48 | `DEC-PF-11` | Signing/ticket key rotation propagation | `APPROVED` | No |
-| ADR-49 | `DEC-PF-12` | Audit chainer lease | `APPROVED` | No |
-| ADR-50 | `DEC-PF-13` | Failpoint mechanism | `APPROVED` | No |
-| ADR-51 | `DEC-PF-15` | OpenBao outage behaviour for object operations | `APPROVED` | No |
-| ADR-52 | `DEC-PF-16` | Concurrency quota vs authentication order | `APPROVED` | No |
+| ADR-39 | `DEC-PF-01` | JOSE / COSE / CBOR libraries and independent reference | `APPROVED` (2026-12-18) | Yes — `ADR-39-jose-cose-cbor-libraries.md` |
+| ADR-40 | `DEC-PF-02` | Rust Valkey client (`redis` 1.8.x) | `APPROVED` (2026-12-19) | Yes — `ADR-40-rust-valkey-client.md` |
+| ADR-41 | `DEC-PF-03` | Identity security-table location (fixtures now, tables in P1) | `APPROVED` (2026-12-18) | Yes — `ADR-41-identity-security-table-location.md` |
+| ADR-42 | `DEC-PF-04` | Consumer backoff schedule | `APPROVED` (2026-12-18) | Yes — `ADR-42-consumer-backoff-schedule.md` |
+| ADR-43 | `DEC-PF-05` | Idempotency table placement | `APPROVED` (2026-12-18) | Yes — `ADR-43-idempotency-table-placement.md` |
+| ADR-44 | `DEC-PF-06` | Previous Nonce window | `APPROVED` (2026-12-18) | Yes — `ADR-44-dpop-previous-nonce-window.md` |
+| ADR-45 | `DEC-PF-07` | S3 client crate (`aws-sdk-s3`) | `APPROVED` (2026-12-18) | Yes — `ADR-45-s3-client-crate.md` |
+| ADR-46 | `DEC-PF-08` | SBOM tool and temporary CI registry | `APPROVED` (2026-12-18) | Yes — `ADR-46-sbom-tool-and-ci-registry.md` |
+| ADR-47 | `DEC-PF-10` | Metric names | `APPROVED` (2026-12-18) | Yes — `ADR-47-metric-names.md` |
+| ADR-48 | `DEC-PF-11` | Signing/ticket key rotation propagation | `APPROVED` (2026-12-18) | Yes — `ADR-48-key-rotation-propagation.md` |
+| ADR-49 | `DEC-PF-12` | Audit chainer lease | `APPROVED` (2026-12-18) | Yes — `ADR-49-audit-chainer-lease.md` |
+| ADR-50 | `DEC-PF-13` | Failpoint mechanism | `APPROVED` (2026-12-18) | Yes — `ADR-50-failpoint-mechanism.md` |
+| ADR-51 | `DEC-PF-15` | OpenBao outage behaviour for object operations | `APPROVED` (2026-12-18) | Yes — `ADR-51-openbao-outage-object-operations.md` |
+| ADR-52 | `DEC-PF-16` | Concurrency quota vs authentication order | `APPROVED` (2026-12-18) | Yes — `ADR-52-middleware-quota-before-authentication.md` |
 
 `DEC-PF-09` and `DEC-PF-14` have no ADR number assigned in the PF register.
 
@@ -120,8 +124,8 @@ owner decision of 2026-12-18 (`CF-PF-12`), below.
   two numbering schemes.
 - `docs/how_to_build/templates/adr-template.md` — the file structure per §26.2.
 - `docs/where_we_are/others/decisions/adr/` — the folder where written ADR files live. It currently contains
-  exactly one: `adr-0001-timer-recurrence-semantics.md`, a pre-existing engineering ADR whose own
-  status is *approved by the owner on 2026-12-18 (Option A, replay-all)*. It is **not** one of the
-  SAD §26.1 numbers.
+  `adr-0001-timer-recurrence-semantics.md` (a pre-existing engineering ADR whose own
+  status is *approved by the owner on 2026-12-18 (Option A, replay-all)*; it is **not** one of the
+  SAD §26.1 numbers) and the 14 PF ADR files `ADR-39..ADR-52` written at `PF-T00` (2026-12-21).
 - `docs/where_we_are/others/decisions/pf-decisions-log.md` — owner decisions for PF, including the
   resolutions behind the allocated ADR-39..ADR-52 numbers.

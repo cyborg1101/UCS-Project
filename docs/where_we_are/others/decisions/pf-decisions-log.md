@@ -63,6 +63,34 @@
 recorded met. `SAD-OI-23` remains open for production/WORM validation and does not block PF
 development/test on SeaweedFS; it is a launch-level item, not a PF entry condition.
 
+## 5. Inherited decisions (plan §2.2) — indexed at `PF-T00` (2026-12-21)
+
+Plan §9.5 names the PF successor decisions log (`[TBC]` at `PF-T00`): this file,
+`docs/where_we_are/others/decisions/pf-decisions-log.md`, alongside the Phase 0 file
+`docs/where_we_are/others/decisions/phase0-decisions-log.md`. The owner decisions behind the §2.2
+inherited items are recorded in the Phase 0 log unless noted; this table indexes them so every §2.2
+and §2.3 item has an entry in the PF successor log. Statuses were re-read at `PF-T00`; nothing below
+changes a decision.
+
+| ID | Decision | Accepted value (per plan §2.2) | Status | Date | Recorded in | Blocks |
+|---|---|---|---|---|---|---|
+| `DEC-05` | Technical tenant table | `tenancy.tenant` — already migrated (`V202612061035`) | `APPROVED` | not recorded | `phase0-decisions-log.md` | `PF-T16` |
+| `DEC-07` | Pinned tool versions | PostgreSQL 17, PgBouncer 1.23.1, Rust 1.100.1 as pinned in the repository | `APPROVED` | 2026-12-16 | `phase0-decisions-log.md` | `PF-T02` |
+| `DEC-08` | MAC width in the public identifier | `hmac8` = first 8 bytes (SAD AC-039) | `APPROVED` | 2026-12-16 | `phase0-decisions-log.md` | none (was `PF-T05`) |
+| `DEC-09` | Envelope fields | The eight fields of SAD §17.3 (see `CF-PF-11` for the aggregate-ordering gap) | `APPROVED` | 2026-12-16 | `phase0-decisions-log.md` | none (was `PF-T12`) |
+| `DEC-11` | Idempotency key TTL | 24 h (SAD §11.1; legacy 48 h) | `APPROVED` | 2026-12-18 | this log §1 and `phase0-decisions-log.md` | `PF-T10` (working value only) |
+| `DEC-12` | DR-A7 enforcement mechanism | `cargo xtask check-runtime` (source gate; exit 53): DR-A6 `PgPool` in module crates, DR-A7 `tokio::spawn` in a function holding a transaction helper | `APPROVED` | 2026-12-16 | `phase0-decisions-log.md` | none (was `PF-T07`) |
+| `DEC-13` | `search_path` in SECURITY DEFINER | `{schema}, public, pg_temp`; one recorded exception `messaging.outbox_unpublished_age` = `public, pg_temp`; policy in `server/xtask/sql-policy.toml`; SAD §12.2 text not amended (`CF-06`) | `APPROVED` | 2026-12-16 | `phase0-decisions-log.md` | none |
+| `DEC-16` | MVP scope | Full SAD scope | `APPROVED` | not recorded | `phase0-decisions-log.md` | none |
+| `DEC-17` | Verification environment | Linux: GitHub Actions `ubuntu-latest`; container tests are verified there | `APPROVED` | 2026-12-04 | `phase0-decisions-log.md` | `PF-T02`, `PF-T21` |
+| `EC-03` | Repetition count N for concurrency tests | N = 20 (the Phase 0 evidence for E-08 was 20/20) | PF working value | — | PF plan §2.2 (Phase 0 evidence, `g0-exit-report.md` EC-03) | §7.5 |
+| `ADR-0001` | Timer recurrence semantics (engineering ADR) | Option A: current behaviour kept — `publish_due_jobs` advances `due_at` by one interval (replay-all) | `APPROVED` | 2026-12-18 | this log §1 and `adr-0001-timer-recurrence-semantics.md` | `PF-T16` (`KRN-01`, `KRN-03`) |
+
+**§2.2 status after `PF-T00`:** every item is `APPROVED` or a recorded PF working value; no inherited
+decision remains `PENDING-CONFIRM`. §2.3 `DEC-PF-01..16` are all `APPROVED` (§3). ADR files
+`ADR-39..ADR-52` were written at `PF-T00` on 2026-12-21 in
+`docs/where_we_are/others/decisions/adr/`.
+
 ## Approval
 
 | Role | Name | Signature | Date |
