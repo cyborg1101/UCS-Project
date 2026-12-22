@@ -53,6 +53,8 @@ CASES = [
     ("check-legacy", "legacy/pubspec", "LEGACY-PUB-DEP", 52),
     ("check-runtime", "runtime/dr-a6", "DR-A6", 53),
     ("check-runtime", "runtime/dr-a7", "DR-A7", 53),
+    # CFG-10 (PF-T03): Secret::expose call sites must be on the secret-handling.md allowlist.
+    ("check-secrets", "secrets/exposed", "SECRET-EXPOSE-ALLOWLIST", 49),
 ]
 
 # (gate, fixture) that must PASS
@@ -64,6 +66,7 @@ CLEAN = [
     ("check-doc", "doc/clean"),
     ("check-legacy", "legacy/clean"),
     ("check-runtime", "runtime/clean"),
+    ("check-secrets", "secrets/clean"),
 ]
 
 

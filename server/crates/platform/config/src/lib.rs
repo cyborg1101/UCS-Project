@@ -1,14 +1,19 @@
-//! `ums-config` — loading the configuration and OpenBao secrets at startup.
-//!
-//! Phase 0 scope (SAD v3.2 §10.3, plan NI-05): types, traits, and dependency
-//! edges only. No behaviour, no I/O, no domain rules.
+//! `ums-config` — loading the configuration and OpenBao secrets at startup
+//! (SAD v3.2 §12.2, §15.9; plan PF-T03 §5.2).
 #![forbid(unsafe_code)]
-// Phase 0 crates encode SAD §10.3/§10.5 dependency edges with no logic (plan
-// RST-02/RST-03, NI-05); the edges are real and are enforced by `xtask
-// check-arch`, so declared-but-unreferenced dependencies are intentional.
 #![allow(unused_crate_dependencies)]
 
-/// Structural marker for a capability owned by `ums-config` (no logic in Phase 0).
+pub mod openbao;
+pub mod secret;
+pub mod settings;
+
+pub use openbao::OpenBaoSource;
+pub use secret::Secret;
+pub use settings::{
+    assert_zeroize_on_drop, load, load_with, ConfigError, DbSettings, Role, SecretSource, Settings,
+};
+
+/// Structural marker for a capability owned by `ums-config`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConfigCapability;
 

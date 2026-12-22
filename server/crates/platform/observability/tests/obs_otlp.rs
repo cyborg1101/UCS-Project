@@ -1,0 +1,88 @@
+//! `OBS-04`: a trace is exported to an OTLP collector container and received.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use std::net::{SocketAddr, TcpStream};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use testcontainers::core::IntoContainerPort;
+use testcontainers::runners::SyncRunner;
+use testcontainers::ImageExt;
+use ums_test_kit::containers;
+
+const OTEL_CONFIG: &str = r#"receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+exporters:
+  debug:
+    verbosity: detailed
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
+"#;
+
+fn wait_for_tcp(port: u16, timeout: Duration) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let deadline = Instant::now() + timeout;
+    loop {
+        if TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+}
+
+// trace: PF-T03, OBS-04, SAD-24.1
+#[test]
+fn obs_04_trace_is_exported_to_otlp_collector_and_received() {
+    let container = containers::OTEL_COLLECTOR
+        .image()
+        .with_exposed_port(4317.tcp())
+        .with_env_var("UCS_TEST_OTEL_CONFIG", OTEL_CONFIG)
+        .with_cmd(["--config=env:UCS_TEST_OTEL_CONFIG"])
+        .with_startup_timeout(Duration::from_secs(60))
+        .start()
+        .expect("OTLP collector starts");
+    let port = container
+        .get_host_port_ipv4(4317.tcp())
+        .expect("OTLP port is mapped");
+    assert!(
+        wait_for_tcp(port, Duration::from_secs(60)),
+        "collector gRPC port did not open"
+    );
+
+    let endpoint = format!("http://127.0.0.1:{port}");
+    let guard = ums_observability::init_otlp_tracing(&endpoint, "ucs-observability-test")
+        .expect("OTLP tracing initialises");
+    {
+        let span = tracing::info_span!("obs_04_probe_span", marker = "obs-04");
+        let _entered = span.enter();
+        tracing::info!(target: "obs_otlp_test", "obs-04 export probe");
+    }
+    guard.shutdown().expect("provider flushes");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut received = false;
+    let mut last_logs = String::new();
+    while Instant::now() < deadline {
+        let mut bytes = container.stdout_to_vec().unwrap_or_default();
+        bytes.extend(container.stderr_to_vec().unwrap_or_default());
+        last_logs = String::from_utf8_lossy(&bytes).into_owned();
+        if last_logs.contains("obs_04_probe_span") {
+            received = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    assert!(
+        received,
+        "collector did not receive the span; logs: {last_logs}"
+    );
+}
