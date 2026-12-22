@@ -95,6 +95,6 @@ fn obs_04_trace_is_exported_to_otlp_collector_and_received() {
     }
     assert!(
         received,
-        "collector did not receive the span; logs: {last_logs}"
+        "Error: collector did not receive the span; logs: {last_logs}"
     );
 }

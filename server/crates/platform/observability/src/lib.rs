@@ -10,6 +10,8 @@ use std::time::Duration;
 
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_otlp::WithExportConfig;
+use opentelemetry_sdk::runtime::Tokio;
+use opentelemetry_sdk::trace::span_processor_with_async_runtime::BatchSpanProcessor;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use tracing_subscriber::layer::SubscriberExt;
 
@@ -113,9 +115,12 @@ pub fn init_otlp_tracing(endpoint: &str, service_name: &str) -> ObservabilityRes
     let resource = opentelemetry_sdk::Resource::builder()
         .with_service_name(service_name.to_string())
         .build();
+    // The thread-based batch processor has no Tokio context for the tonic
+    // exporter; use the async-runtime processor on the caller's runtime.
+    let batch = BatchSpanProcessor::builder(exporter, Tokio).build();
     let provider = SdkTracerProvider::builder()
         .with_resource(resource)
-        .with_batch_exporter(exporter)
+        .with_span_processor(batch)
         .build();
     let tracer = provider.tracer("ums-observability");
     let telemetry = tracing_opentelemetry::layer().with_tracer(tracer);
