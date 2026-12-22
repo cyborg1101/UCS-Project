@@ -262,7 +262,18 @@ jobs:
           restore-keys: cargo-test-
 
       - name: just rust-test
-        run: just rust-test
+        run: |
+          set +e
+          just rust-test 2>&1 | tee /tmp/rust-test.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            # Surface failing-test lines as check-run annotations so the cause
+            # can be read from the public annotations API (job logs need auth).
+            grep -nE 'FAILED|panicked|test result:|error(\[|:)|Error:|Caused by|---- .* stdout ----|left:|right:' /tmp/rust-test.log | head -40 | while IFS= read -r line; do
+              echo "::error title=rust-test failure::${line}"
+            done
+          fi
+          exit "$code"
 
       - name: Record test-kit boot time (reference only)
         # PF-T02 (plan A7.2): the test-environment boot time is a reference, not
