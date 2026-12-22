@@ -117,6 +117,7 @@ pub struct SealStatus {
 const OPENBAO_CONFIG: &str = r#"ui = false
 disable_mlock = true
 api_addr = "http://127.0.0.1:8200"
+cluster_addr = "http://127.0.0.1:8201"
 
 storage "file" {
   path = "/openbao/file"
@@ -138,11 +139,15 @@ pub struct SealedOpenBao {
 impl SealedOpenBao {
     /// Start OpenBao in sealed mode (file storage, TLS disabled locally).
     pub fn start() -> TestKitResult<Self> {
+        // Bypass the image entrypoint: it injects `-dev-*` flags meant for the
+        // default dev mode. `bao server -config=<file>` starts a real sealed
+        // server backed by file storage.
         let container = containers::OPENBAO
             .image()
+            .with_entrypoint("/usr/bin/bao")
             .with_exposed_port(8200.tcp())
             .with_copy_to("/openbao/config/config.hcl", OPENBAO_CONFIG)
-            .with_cmd(["server", "-config=/openbao/config"])
+            .with_cmd(["server", "-config=/openbao/config/config.hcl"])
             .with_startup_timeout(Duration::from_secs(90))
             .start()?;
         let port = container.get_host_port_ipv4(8200.tcp())?;
@@ -157,7 +162,11 @@ impl SealedOpenBao {
                 Ok(_) => return Ok(bao),
                 Err(err) => {
                     if Instant::now() >= deadline {
-                        return Err(format!("OpenBao did not become reachable: {err}").into());
+                        let logs = container_logs(&bao._container);
+                        return Err(format!(
+                            "OpenBao did not become reachable: {err}; logs: {logs}"
+                        )
+                        .into());
                     }
                     thread::sleep(Duration::from_millis(250));
                 }
@@ -280,6 +289,27 @@ impl SealedOpenBao {
             body.to_string()
         };
         Ok((status, body))
+    }
+}
+
+/// One-line tail of a container's stdout/stderr for failure diagnostics.
+fn container_logs(container: &Container<GenericImage>) -> String {
+    let mut bytes = container.stdout_to_vec().unwrap_or_default();
+    bytes.extend(container.stderr_to_vec().unwrap_or_default());
+    let text = String::from_utf8_lossy(&bytes);
+    let tail: String = text
+        .lines()
+        .rev()
+        .take(12)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join(" | ");
+    if tail.len() > 1200 {
+        tail[tail.len() - 1200..].to_string()
+    } else {
+        tail
     }
 }
 

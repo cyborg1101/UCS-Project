@@ -52,7 +52,7 @@ impl TestEnvironment {
             .with_startup_timeout(Duration::from_secs(60))
             .start()?;
         let valkey_port = valkey.get_host_port_ipv4(6379.tcp())?;
-        wait_for_tcp(valkey_port, Duration::from_secs(60))?;
+        wait_for_tcp(valkey_port, Duration::from_secs(60), &valkey, "valkey")?;
 
         let openbao = SealedOpenBao::start()?;
 
@@ -64,7 +64,12 @@ impl TestEnvironment {
             .with_startup_timeout(Duration::from_secs(120))
             .start()?;
         let seaweedfs_port = seaweedfs.get_host_port_ipv4(8333.tcp())?;
-        wait_for_tcp(seaweedfs_port, Duration::from_secs(120))?;
+        wait_for_tcp(
+            seaweedfs_port,
+            Duration::from_secs(120),
+            &seaweedfs,
+            "seaweedfs",
+        )?;
 
         let otlp = containers::OTEL_COLLECTOR
             .image()
@@ -74,7 +79,7 @@ impl TestEnvironment {
             .with_startup_timeout(Duration::from_secs(60))
             .start()?;
         let otlp_port = otlp.get_host_port_ipv4(4317.tcp())?;
-        wait_for_tcp(otlp_port, Duration::from_secs(60))?;
+        wait_for_tcp(otlp_port, Duration::from_secs(60), &otlp, "otel-collector")?;
 
         Ok(Self {
             db,
@@ -86,7 +91,12 @@ impl TestEnvironment {
     }
 }
 
-fn wait_for_tcp(port: u16, timeout: Duration) -> TestKitResult<()> {
+fn wait_for_tcp(
+    port: u16,
+    timeout: Duration,
+    container: &Container<GenericImage>,
+    name: &str,
+) -> TestKitResult<()> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let deadline = Instant::now() + timeout;
     loop {
@@ -94,7 +104,22 @@ fn wait_for_tcp(port: u16, timeout: Duration) -> TestKitResult<()> {
             return Ok(());
         }
         if Instant::now() >= deadline {
-            return Err(format!("port {port} did not open within {timeout:?}").into());
+            let mut bytes = container.stdout_to_vec().unwrap_or_default();
+            bytes.extend(container.stderr_to_vec().unwrap_or_default());
+            let text = String::from_utf8_lossy(&bytes);
+            let tail: String = text
+                .lines()
+                .rev()
+                .take(12)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" | ");
+            return Err(format!(
+                "{name}: port {port} did not open within {timeout:?}; logs: {tail}"
+            )
+            .into());
         }
         thread::sleep(Duration::from_millis(250));
     }
