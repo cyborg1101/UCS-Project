@@ -1310,6 +1310,9 @@ dependencies = [
 [[package]]
 name = "ums-system-tests"
 version = "0.0.0"
+dependencies = [
+ "ums-test-kit",
+]
 
 [[package]]
 name = "ums-tenancy"
