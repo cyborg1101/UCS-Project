@@ -1,6 +1,7 @@
 //! The single canonical Prometheus metric-name module (`DEC-PF-10`, ADR-47)
 //! and the minimum `/metrics` exposition (plan §5.3).
 
+use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Request latency histogram (p95 per route group).
@@ -77,8 +78,84 @@ impl Metrics {
     /// Render the Prometheus text exposition for `/metrics`.
     #[must_use]
     pub fn render_prometheus(&self) -> String {
-        // RED STUB: no exposition yet.
-        String::new()
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "# HELP {REQUEST_DURATION_SECONDS} HTTP request latency in seconds by route group"
+        );
+        let _ = writeln!(out, "# TYPE {REQUEST_DURATION_SECONDS} histogram");
+        let _ = writeln!(
+            out,
+            "{REQUEST_DURATION_SECONDS}_bucket{{route_group=\"all\",le=\"+Inf\"}} 0"
+        );
+        let _ = writeln!(out, "{REQUEST_DURATION_SECONDS}_sum 0");
+        let _ = writeln!(out, "{REQUEST_DURATION_SECONDS}_count 0");
+
+        let _ = writeln!(out, "# HELP {IN_FLIGHT_REQUESTS} In-flight HTTP requests");
+        let _ = writeln!(out, "# TYPE {IN_FLIGHT_REQUESTS} gauge");
+        let _ = writeln!(out, "{IN_FLIGHT_REQUESTS} 0");
+
+        let _ = writeln!(
+            out,
+            "# HELP {CONCURRENCY_QUOTA} Concurrency quota (in-flight requests)"
+        );
+        let _ = writeln!(out, "# TYPE {CONCURRENCY_QUOTA} gauge");
+        let _ = writeln!(out, "{CONCURRENCY_QUOTA} 0");
+
+        let _ = writeln!(
+            out,
+            "# HELP {POOL_BORROW_DURATION_SECONDS} Module pool borrow time in seconds"
+        );
+        let _ = writeln!(out, "# TYPE {POOL_BORROW_DURATION_SECONDS} histogram");
+        let _ = writeln!(
+            out,
+            "{POOL_BORROW_DURATION_SECONDS}_bucket{{module=\"all\",le=\"+Inf\"}} 0"
+        );
+        let _ = writeln!(out, "{POOL_BORROW_DURATION_SECONDS}_sum 0");
+        let _ = writeln!(out, "{POOL_BORROW_DURATION_SECONDS}_count 0");
+
+        let _ = writeln!(out, "# HELP {OUTBOX_LAG_SECONDS} Outbox lag in seconds");
+        let _ = writeln!(out, "# TYPE {OUTBOX_LAG_SECONDS} gauge");
+        let _ = writeln!(out, "{OUTBOX_LAG_SECONDS} 0");
+
+        let _ = writeln!(out, "# HELP {DLQ_SIZE} DLQ size per subscription");
+        let _ = writeln!(out, "# TYPE {DLQ_SIZE} gauge");
+        let _ = writeln!(out, "{DLQ_SIZE} 0");
+
+        let _ = writeln!(out, "# HELP {CONSUMER_LAG} Consumer lag");
+        let _ = writeln!(out, "# TYPE {CONSUMER_LAG} gauge");
+        let _ = writeln!(out, "{CONSUMER_LAG} 0");
+
+        let _ = writeln!(out, "# HELP {CAPTURED_PANICS_TOTAL} Captured panics");
+        let _ = writeln!(out, "# TYPE {CAPTURED_PANICS_TOTAL} counter");
+        let _ = writeln!(
+            out,
+            "{CAPTURED_PANICS_TOTAL} {}",
+            self.captured_panics.load(Ordering::Relaxed)
+        );
+
+        let _ = writeln!(
+            out,
+            "# HELP {P05_VIOLATIONS_TOTAL} P-05 violations in production"
+        );
+        let _ = writeln!(out, "# TYPE {P05_VIOLATIONS_TOTAL} counter");
+        let _ = writeln!(
+            out,
+            "{P05_VIOLATIONS_TOTAL} {}",
+            self.p05_violations.load(Ordering::Relaxed)
+        );
+
+        let _ = writeln!(
+            out,
+            "# HELP {OPENBAO_REJECTED_OPERATIONS_TOTAL} OpenBao-dependent operations rejected during an outage"
+        );
+        let _ = writeln!(out, "# TYPE {OPENBAO_REJECTED_OPERATIONS_TOTAL} counter");
+        let _ = writeln!(
+            out,
+            "{OPENBAO_REJECTED_OPERATIONS_TOTAL} {}",
+            self.openbao_rejected.load(Ordering::Relaxed)
+        );
+        out
     }
 
     /// HTTP response for `/metrics`.

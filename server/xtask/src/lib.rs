@@ -10,6 +10,7 @@ pub mod check_doc;
 pub mod check_legacy;
 pub mod check_pools;
 pub mod check_runtime;
+pub mod check_secrets;
 pub mod check_sql;
 pub mod check_trace;
 pub mod contracts;

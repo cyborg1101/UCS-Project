@@ -65,6 +65,8 @@ rust-check:
     # Moved here from `check-blocked`: DEC-13 working value (PENDING-CONFIRM) is
     # recorded in server/xtask/sql-policy.toml as `{schema}, public, pg_temp`.
     cd {{server}} && cargo xtask check-sql --root {{root}}
+    # CFG-10 (PF-T03): Secret::expose call sites must be on the secret-handling.md allowlist.
+    cd {{server}} && cargo xtask check-secrets --root {{root}}
     # Moved here from `check-blocked`: DOC-05 delivered
     # docs/what_to_build/SAD/sad-0.8-status.md and the gate checks all eight rows.
     cd {{server}} && cargo xtask check-trace --root {{root}}

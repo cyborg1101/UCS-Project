@@ -1,6 +1,4 @@
 //! `Settings`, `Role`, `SecretSource` and `load` (plan §5.2).
-//!
-//! RED STUB for PF-T03: `load_with` returns `NotImplemented` so the CFG tests fail.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -171,8 +169,6 @@ pub enum ConfigError {
         /// Path.
         path: String,
     },
-    /// RED STUB only.
-    NotImplemented,
 }
 
 impl fmt::Display for ConfigError {
@@ -192,7 +188,6 @@ impl fmt::Display for ConfigError {
             Self::MissingFile { key, path } => {
                 write!(f, "missing file for key {key}: {path}")
             }
-            Self::NotImplemented => f.write_str("not implemented"),
         }
     }
 }
@@ -207,21 +202,94 @@ pub trait SecretSource: Send + Sync {
 }
 
 /// Load settings for `role`, reading environment variables from the process.
+///
+/// Configuration keys: `UCS_DB_HOST`, `UCS_DB_PORT`, `UCS_DB_NAME`, `UCS_DB_USER`,
+/// `UCS_DB_PASSWORD_PATH`, and optionally `UCS_POOLS_DIR` (default
+/// `server/bin/ums-server/pools`). `realtime` loads no database settings.
+///
+/// # Errors
+/// Returns [`ConfigError`] naming the missing/invalid key or secret path.
 pub async fn load(role: Role, src: &dyn SecretSource) -> Result<Settings, ConfigError> {
     load_with(role, src, |key| std::env::var(key).ok()).await
 }
 
 /// Load settings for `role` using `get` for environment values (testable).
+///
+/// # Errors
+/// Returns [`ConfigError`] naming the missing/invalid key or secret path.
 pub async fn load_with<F>(
-    _role: Role,
-    _src: &dyn SecretSource,
-    _get: F,
+    role: Role,
+    src: &dyn SecretSource,
+    get: F,
 ) -> Result<Settings, ConfigError>
 where
     F: Fn(&str) -> Option<String>,
 {
-    // RED STUB: no configuration loading yet.
-    Err(ConfigError::NotImplemented)
+    if !role.uses_database() {
+        return Ok(Settings {
+            role,
+            pools_file: None,
+            db: None,
+        });
+    }
+
+    let host = required(&get, "UCS_DB_HOST")?;
+    let port_text = required(&get, "UCS_DB_PORT")?;
+    let port = port_text
+        .parse::<u16>()
+        .map_err(|_| ConfigError::InvalidValue {
+            key: "UCS_DB_PORT".to_string(),
+            reason: "must be a valid TCP port".to_string(),
+        })?;
+    let database = required(&get, "UCS_DB_NAME")?;
+    let user = required(&get, "UCS_DB_USER")?;
+    let password_path = required(&get, "UCS_DB_PASSWORD_PATH")?;
+    let password = src
+        .read(&password_path)
+        .await?
+        .ok_or_else(|| ConfigError::MissingSecret {
+            path: password_path.clone(),
+        })?;
+
+    let pools_file = if let Some(name) = role.pools_file_name() {
+        let dir = get("UCS_POOLS_DIR")
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "server/bin/ums-server/pools".to_string());
+        let path = PathBuf::from(&dir).join(name);
+        if !path.is_file() {
+            return Err(ConfigError::MissingFile {
+                key: "UCS_POOLS_DIR".to_string(),
+                path: path.display().to_string(),
+            });
+        }
+        Some(path)
+    } else {
+        None
+    };
+
+    Ok(Settings {
+        role,
+        pools_file,
+        db: Some(DbSettings {
+            host,
+            port,
+            database,
+            user,
+            password,
+        }),
+    })
+}
+
+fn required<F: Fn(&str) -> Option<String>>(
+    get: &F,
+    key: &'static str,
+) -> Result<String, ConfigError> {
+    match get(key) {
+        Some(value) if !value.is_empty() => Ok(value),
+        _ => Err(ConfigError::MissingKey {
+            key: key.to_string(),
+        }),
+    }
 }
 
 /// Compile-time assertion helper used by `CFG-06` and by future key types.
