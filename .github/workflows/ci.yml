@@ -269,7 +269,7 @@ jobs:
           if [ "$code" -ne 0 ]; then
             # Surface failing-test lines as check-run annotations so the cause
             # can be read from the public annotations API (job logs need auth).
-            grep -nE 'FAILED|panicked|test result:|error(\[|:)|Error:|Caused by|---- .* stdout ----|left:|right:' /tmp/rust-test.log | head -40 | while IFS= read -r line; do
+            grep -nE 'FAILED|panicked at|assertion|left:|right:|---- .* stdout ----|^error(\[|:)|Error:|Caused by' /tmp/rust-test.log | head -60 | while IFS= read -r line; do
               echo "::error title=rust-test failure::${line}"
             done
           fi
