@@ -179,6 +179,24 @@ impl SealedOpenBao {
         format!("http://127.0.0.1:{}", self.port)
     }
 
+    /// Perform one request against the OpenBao HTTP API (for test setup and
+    /// outage tests in other crates' integration tests).
+    pub fn api_request(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Option<&str>,
+    ) -> TestKitResult<(u16, String)> {
+        self.request(method, path, token, body)
+    }
+
+    /// Stop the container (to test behaviour after OpenBao becomes unavailable).
+    pub fn stop(&self) -> TestKitResult<()> {
+        self._container.stop()?;
+        Ok(())
+    }
+
     /// Initialize with `shares` shares and `threshold` required to unseal.
     pub fn init(&self, shares: u8, threshold: u8) -> TestKitResult<InitResult> {
         let body = serde_json::json!({
