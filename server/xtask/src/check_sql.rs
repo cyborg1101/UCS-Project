@@ -401,40 +401,12 @@ fn sql_files(root: &Path) -> Result<Vec<PathBuf>, Violation> {
 }
 
 /// Drop `--` line comments and `/* */` blocks so that prose cannot trip a rule.
+///
+/// The implementation lives in `ums-migrate` so the migration gate and this gate
+/// read the same text (plan PF-T02).
 #[must_use]
 pub fn strip_comments(sql: &str) -> String {
-    let mut out = String::with_capacity(sql.len());
-    let mut chars = sql.chars().peekable();
-    let mut in_line = false;
-    let mut in_block = false;
-    while let Some(c) = chars.next() {
-        if in_line {
-            if c == '\n' {
-                in_line = false;
-                out.push(c);
-            }
-            continue;
-        }
-        if in_block {
-            if c == '*' && chars.peek() == Some(&'/') {
-                chars.next();
-                in_block = false;
-            }
-            continue;
-        }
-        if c == '-' && chars.peek() == Some(&'-') {
-            chars.next();
-            in_line = true;
-            continue;
-        }
-        if c == '/' && chars.peek() == Some(&'*') {
-            chars.next();
-            in_block = true;
-            continue;
-        }
-        out.push(c);
-    }
-    out
+    ums_migrate::strip_comments(sql)
 }
 
 /// Extract `schema.table` for each `CREATE TABLE` in a migration.

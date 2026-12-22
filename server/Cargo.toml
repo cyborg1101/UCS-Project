@@ -16,6 +16,7 @@ members = [
     "crates/platform/authn",
     "crates/platform/realtime",
     "crates/platform/test-kit",
+    "crates/internal/migrate",
     "crates/modules/identity-api",
     "crates/modules/identity",
     "crates/modules/tenancy-api",

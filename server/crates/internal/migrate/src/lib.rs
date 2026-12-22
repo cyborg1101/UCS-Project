@@ -1,0 +1,626 @@
+//! `ums-migrate` — the shared migration library (SAD v3.2 §12.9, plan PF-T02).
+//!
+//! The library is extracted from `xtask` so that the migration chain is discovered,
+//! validated and applied by exactly one implementation: `cargo xtask migrate` uses it
+//! offline and with `--apply`, and `ums-server` uses it for the `migrate` role
+//! (PF-T19). It is an internal crate: no module or platform crate may depend on it.
+//!
+//! Refusals required by EC-12, each with its own rule id:
+//! * `MIGRATE-DUPLICATE-TIMESTAMP` — two files share a `V{yyyymmddHHMM}` stamp.
+//! * `MIGRATE-INSERTED-BEFORE-APPLIED` — an unapplied file sorts before an applied one.
+//! * `MIGRATE-CHECKSUM-CHANGED` — a file recorded as applied now hashes differently.
+//! * `MIGRATE-NAME` — a file does not follow `V{yyyymmddHHMM}__{expand|contract}_{desc}.sql`.
+//! * `MIGRATE-NO-LOCK-TIMEOUT` — a DDL statement runs without `lock_timeout` (§12.9).
+//!
+//! The real run is transactional per migration and applies `SET LOCAL lock_timeout`
+//! from the configuration (`MIGRATE_LOCK_TIMEOUT`, default `2s`, §13.3).
+#![forbid(unsafe_code)]
+
+use std::path::{Path, PathBuf};
+
+use postgres::{Client, NoTls};
+use sha2::{Digest, Sha256};
+
+/// One rule breach. The rule id is stable so a proof can assert *why* it refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Issue {
+    /// Stable rule identifier, e.g. `MIGRATE-CHECKSUM-CHANGED`.
+    pub rule: &'static str,
+    /// Human-readable explanation naming the offending artefact.
+    pub message: String,
+}
+
+impl Issue {
+    /// Build an issue.
+    #[must_use]
+    pub fn new(rule: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            rule,
+            message: message.into(),
+        }
+    }
+}
+
+/// The result of a migration operation: either a value or one or more issues.
+pub type Outcome<T> = Result<T, Vec<Issue>>;
+
+/// One migration file discovered on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Migration {
+    /// Repository-relative path used as the tracking key.
+    pub key: String,
+    /// Absolute path on disk.
+    pub path: PathBuf,
+    /// The `V{yyyymmddHHMM}` stamp parsed to a comparable 12-digit string.
+    pub stamp: String,
+    /// `expand` or `contract`.
+    pub phase: Phase,
+    /// SHA-256 of the file bytes, lower-case hex.
+    pub checksum: String,
+}
+
+/// Migration phase (§12.9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// Additive change.
+    Expand,
+    /// Removal of the previous shape.
+    Contract,
+}
+
+impl Phase {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "expand" => Some(Self::Expand),
+            "contract" => Some(Self::Contract),
+            _ => None,
+        }
+    }
+
+    /// The wire name recorded in the tracking table.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Expand => "expand",
+            Self::Contract => "contract",
+        }
+    }
+}
+
+/// A row already recorded in the tracking table.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct Applied {
+    /// Repository-relative migration key.
+    pub key: String,
+    /// Checksum recorded when the file was applied.
+    pub checksum: String,
+}
+
+/// The tracking table (§12.9: "each migration is recorded in a tracking table with a
+/// checksum"). It lives in `platform` because roles and the tracking table are the
+/// platform's own concern.
+pub const TRACKING_SCHEMA: &str = "platform";
+/// The tracking table name.
+pub const TRACKING_TABLE: &str = "schema_migration";
+
+/// Outcome of an apply run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApplyReport {
+    /// Keys applied by this run, in order.
+    pub applied: Vec<String>,
+    /// Keys already recorded and therefore skipped.
+    pub skipped: Vec<String>,
+}
+
+/// Discover and parse migration files, reporting name/shape problems.
+pub fn discover(dir: &Path, root: &Path) -> Outcome<Vec<Migration>> {
+    let mut issues = Vec::new();
+    let mut out = Vec::new();
+
+    let entries = std::fs::read_dir(dir).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-DIR",
+            format!("cannot read {}: {err}", dir.display()),
+        )]
+    })?;
+
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|err| vec![Issue::new("MIGRATE-DIR", format!("entry: {err}"))])?
+            .path();
+        if path.is_dir() {
+            collect_sql(&path, &mut paths, &mut issues);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("sql") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+
+    for path in paths {
+        let rel = path.strip_prefix(root).unwrap_or(&path);
+        let key = rel.display().to_string().replace('\\', "/");
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .to_string();
+
+        let Some((stamp, phase)) = parse_name(&stem) else {
+            issues.push(Issue::new(
+                "MIGRATE-NAME",
+                format!(
+                    "{key}: expected V{{yyyymmddHHMM}}__{{expand|contract}}_{{description}}.sql"
+                ),
+            ));
+            continue;
+        };
+
+        let bytes = std::fs::read(&path).map_err(|err| {
+            vec![Issue::new(
+                "MIGRATE-READ",
+                format!("cannot read {key}: {err}"),
+            )]
+        })?;
+        let checksum = hex(&Sha256::digest(&bytes));
+
+        out.push(Migration {
+            key,
+            path: path.clone(),
+            stamp,
+            phase,
+            checksum,
+        });
+    }
+
+    if out.is_empty() {
+        issues.push(Issue::new(
+            "MIGRATE-EMPTY",
+            format!("no migrations under {}", dir.display()),
+        ));
+    }
+
+    if issues.is_empty() {
+        Ok(out)
+    } else {
+        Err(issues)
+    }
+}
+
+fn collect_sql(dir: &Path, out: &mut Vec<PathBuf>, issues: &mut Vec<Issue>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        issues.push(Issue::new(
+            "MIGRATE-DIR",
+            format!("cannot read {}", dir.display()),
+        ));
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_sql(&path, out, issues);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("sql") {
+            out.push(path);
+        }
+    }
+}
+
+/// Parse `V{yyyymmddHHMM}__{phase}_{description}`.
+#[must_use]
+pub fn parse_name(stem: &str) -> Option<(String, Phase)> {
+    let rest = stem.strip_prefix('V')?;
+    let (stamp, tail) = rest.split_once("__")?;
+    if stamp.len() != 12 || !stamp.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let (phase_word, description) = tail.split_once('_')?;
+    if description.is_empty() {
+        return None;
+    }
+    let phase = Phase::parse(phase_word)?;
+    Some((stamp.to_string(), phase))
+}
+
+/// Validate a discovered set against the applied rows (empty for a clean tree).
+#[must_use]
+pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Issue> {
+    let mut issues = Vec::new();
+
+    // MIGRATE-DUPLICATE-TIMESTAMP
+    let mut seen: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for m in migrations {
+        seen.entry(m.stamp.as_str())
+            .or_default()
+            .push(m.key.as_str());
+    }
+    for (stamp, keys) in &seen {
+        if keys.len() > 1 {
+            issues.push(Issue::new(
+                "MIGRATE-DUPLICATE-TIMESTAMP",
+                format!("stamp {stamp} is shared by {keys:?}"),
+            ));
+        }
+    }
+
+    // MIGRATE-CHECKSUM-CHANGED
+    for row in applied {
+        if let Some(m) = migrations.iter().find(|m| m.key == row.key) {
+            if m.checksum != row.checksum {
+                issues.push(Issue::new(
+                    "MIGRATE-CHECKSUM-CHANGED",
+                    format!(
+                        "{}: applied checksum {} != on-disk {}",
+                        row.key, row.checksum, m.checksum
+                    ),
+                ));
+            }
+        } else {
+            issues.push(Issue::new(
+                "MIGRATE-CHECKSUM-CHANGED",
+                format!("{}: recorded as applied but no longer on disk", row.key),
+            ));
+        }
+    }
+
+    // MIGRATE-INSERTED-BEFORE-APPLIED
+    if let Some(max_applied) = applied
+        .iter()
+        .filter_map(|row| {
+            migrations
+                .iter()
+                .find(|m| m.key == row.key)
+                .map(|m| m.stamp.clone())
+        })
+        .max()
+    {
+        for m in migrations {
+            let is_applied = applied.iter().any(|row| row.key == m.key);
+            if !is_applied && m.stamp < max_applied {
+                issues.push(Issue::new(
+                    "MIGRATE-INSERTED-BEFORE-APPLIED",
+                    format!(
+                        "{} (stamp {}) sorts before the highest applied stamp {}",
+                        m.key, m.stamp, max_applied
+                    ),
+                ));
+            }
+        }
+    }
+
+    // MIGRATE-NO-LOCK-TIMEOUT: DDL files must pin lock_timeout.
+    for m in migrations {
+        if let Ok(sql) = std::fs::read_to_string(&m.path) {
+            let lower = strip_comments(&sql).to_ascii_lowercase();
+            let has_ddl =
+                lower.contains("create ") || lower.contains("alter ") || lower.contains("drop ");
+            let has_lock_timeout = lower.contains("lock_timeout");
+            if has_ddl && !has_lock_timeout {
+                issues.push(Issue::new(
+                    "MIGRATE-NO-LOCK-TIMEOUT",
+                    format!("{}: DDL without lock_timeout (§12.9)", m.key),
+                ));
+            }
+        }
+    }
+
+    issues
+}
+
+/// Order migrations globally by stamp, then by key for determinism.
+#[must_use]
+pub fn ordered(migrations: &[Migration]) -> Vec<&Migration> {
+    let mut list: Vec<&Migration> = migrations.iter().collect();
+    list.sort_by(|a, b| a.stamp.cmp(&b.stamp).then_with(|| a.key.cmp(&b.key)));
+    list
+}
+
+/// Read `MIGRATE_LOCK_TIMEOUT` (default `2s`, §13.3).
+#[must_use]
+pub fn lock_timeout() -> String {
+    std::env::var("MIGRATE_LOCK_TIMEOUT").unwrap_or_else(|_| "2s".to_string())
+}
+
+/// Connect, validate, and apply.
+///
+/// # Errors
+/// Returns the issues when validation refuses; a transport error is wrapped as a
+/// `MIGRATE-APPLY` issue so the caller never confuses "refused" with "broke".
+pub fn apply(root: &Path, database_url: &str) -> Outcome<ApplyReport> {
+    let dir = root.join("db/migrations");
+    let migrations = discover(&dir, root)?;
+
+    let mut client = Client::connect(database_url, NoTls).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-APPLY",
+            format!("cannot connect to the database: {err}"),
+        )]
+    })?;
+
+    ensure_tracking(&mut client)?;
+    let applied = load_applied(&mut client)?;
+
+    let issues = validate(&migrations, &applied);
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+
+    let timeout = lock_timeout();
+    let mut report = ApplyReport {
+        applied: Vec::new(),
+        skipped: Vec::new(),
+    };
+
+    for migration in ordered(&migrations) {
+        if applied.iter().any(|row| row.key == migration.key) {
+            report.skipped.push(migration.key.clone());
+            continue;
+        }
+        apply_one(&mut client, migration, &timeout)?;
+        report.applied.push(migration.key.clone());
+    }
+
+    Ok(report)
+}
+
+fn ensure_tracking(client: &mut Client) -> Outcome<()> {
+    let sql = format!(
+        "CREATE SCHEMA IF NOT EXISTS {TRACKING_SCHEMA};\n\
+         CREATE TABLE IF NOT EXISTS {TRACKING_SCHEMA}.{TRACKING_TABLE} (\n\
+           key text PRIMARY KEY,\n\
+           stamp text NOT NULL,\n\
+           phase text NOT NULL CHECK (phase IN ('expand','contract')),\n\
+           checksum text NOT NULL,\n\
+           applied_at timestamptz NOT NULL DEFAULT now()\n\
+         );"
+    );
+    client.batch_execute(&sql).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-TRACKING",
+            format!("cannot create the tracking table: {err}"),
+        )]
+    })
+}
+
+fn load_applied(client: &mut Client) -> Outcome<Vec<Applied>> {
+    let sql = format!("SELECT key, checksum FROM {TRACKING_SCHEMA}.{TRACKING_TABLE}");
+    let rows = client.query(&sql, &[]).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-TRACKING",
+            format!("cannot read the tracking table: {err}"),
+        )]
+    })?;
+    Ok(rows
+        .iter()
+        .map(|row| Applied {
+            key: row.get(0),
+            checksum: row.get(1),
+        })
+        .collect())
+}
+
+fn apply_one(client: &mut Client, migration: &Migration, timeout: &str) -> Outcome<()> {
+    let sql = std::fs::read_to_string(&migration.path).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-READ",
+            format!("cannot read {}: {err}", migration.key),
+        )]
+    })?;
+
+    let mut tx = client
+        .transaction()
+        .map_err(|err| vec![Issue::new("MIGRATE-APPLY", format!("begin failed: {err}"))])?;
+
+    // §12.9 "A short lock_timeout for DDL" — set as a local setting so it cannot leak
+    // into the pooled connection.
+    let timeout_stmt = format!("SET LOCAL lock_timeout = '{}'", sanitise(timeout));
+    tx.batch_execute(&timeout_stmt).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-LOCK-TIMEOUT",
+            format!("cannot set lock_timeout on {}: {err}", migration.key),
+        )]
+    })?;
+
+    tx.batch_execute(&sql).map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-SQL",
+            format!("{} failed: {}", migration.key, describe(&err)),
+        )]
+    })?;
+
+    let insert = format!(
+        "INSERT INTO {TRACKING_SCHEMA}.{TRACKING_TABLE} (key, stamp, phase, checksum) VALUES ($1,$2,$3,$4)"
+    );
+    tx.execute(
+        &insert,
+        &[
+            &migration.key,
+            &migration.stamp,
+            &migration.phase.as_str(),
+            &migration.checksum,
+        ],
+    )
+    .map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-TRACKING",
+            format!("cannot record {}: {err}", migration.key),
+        )]
+    })?;
+
+    tx.commit().map_err(|err| {
+        vec![Issue::new(
+            "MIGRATE-APPLY",
+            format!("commit failed for {}: {err}", migration.key),
+        )]
+    })
+}
+
+/// Render a PostgreSQL error so the operator sees *why* a migration failed.
+///
+/// `postgres::Error`'s `Display` prints only the generic "db error"; the
+/// server-supplied message and the SQLSTATE live in the `DbError` source. Losing
+/// them turns every migration failure into an unactionable line (DB-07).
+fn describe(err: &postgres::Error) -> String {
+    match err.as_db_error() {
+        Some(db) => format!("{} (SQLSTATE {})", db.message(), db.code().code()),
+        None => err.to_string(),
+    }
+}
+
+/// Keep only characters that can appear in a PostgreSQL timeout literal.
+fn sanitise(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+        .collect()
+}
+
+/// Drop every non-system schema, so a rebuild starts from an empty database.
+///
+/// # Errors
+/// Returns a `DB-RESET` issue naming the schema that could not be dropped.
+pub fn reset_schemas(client: &mut Client) -> Result<Vec<String>, Issue> {
+    let rows = client
+        .query(
+            "SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname <> 'information_schema' ORDER BY 1",
+            &[],
+        )
+        .map_err(|err| Issue::new("DB-RESET", format!("cannot list schemas: {err}")))?;
+    let mut dropped = Vec::new();
+    for row in rows {
+        let schema: String = row.get(0);
+        if schema == "public" {
+            continue;
+        }
+        client
+            .batch_execute(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .map_err(|err| Issue::new("DB-RESET", format!("cannot drop {schema}: {err}")))?;
+        dropped.push(schema);
+    }
+    Ok(dropped)
+}
+
+/// Drop `--` line comments and `/* */` blocks so that prose cannot trip a rule.
+///
+/// Shared with `check-sql` so the migration and SQL gates read the same text.
+#[must_use]
+pub fn strip_comments(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut chars = sql.chars().peekable();
+    let mut in_line = false;
+    let mut in_block = false;
+    while let Some(c) = chars.next() {
+        if in_line {
+            if c == '\n' {
+                in_line = false;
+                out.push(c);
+            }
+            continue;
+        }
+        if in_block {
+            if c == '*' && chars.peek() == Some(&'/') {
+                chars.next();
+                in_block = false;
+            }
+            continue;
+        }
+        if c == '-' && chars.peek() == Some(&'-') {
+            chars.next();
+            in_line = true;
+            continue;
+        }
+        if c == '/' && chars.peek() == Some(&'*') {
+            chars.next();
+            in_block = true;
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_name, strip_comments, validate, Applied, Migration, Phase};
+
+    fn mig(key: &str, stamp: &str, checksum: &str) -> Migration {
+        Migration {
+            key: key.to_string(),
+            path: std::path::PathBuf::from("/dev/null"),
+            stamp: stamp.to_string(),
+            phase: Phase::Expand,
+            checksum: checksum.to_string(),
+        }
+    }
+
+    #[test]
+    fn parses_valid_names() {
+        assert_eq!(
+            parse_name("V202611011200__expand_add_close_anchor"),
+            Some(("202611011200".to_string(), Phase::Expand))
+        );
+        assert_eq!(parse_name("V202611011200_expand_x"), None);
+        assert_eq!(parse_name("V20261101120__expand_x"), None);
+        assert_eq!(parse_name("V202611011200__weird_x"), None);
+    }
+
+    #[test]
+    fn duplicate_stamp_is_refused() {
+        let list = vec![
+            mig("a", "202601010000", "aa"),
+            mig("b", "202601010000", "bb"),
+        ];
+        let rules: Vec<_> = validate(&list, &[]).iter().map(|v| v.rule).collect();
+        assert!(rules.contains(&"MIGRATE-DUPLICATE-TIMESTAMP"));
+    }
+
+    #[test]
+    fn checksum_change_is_refused() {
+        let list = vec![mig("a", "202601010000", "aa")];
+        let applied = vec![Applied {
+            key: "a".to_string(),
+            checksum: "zz".to_string(),
+        }];
+        let rules: Vec<_> = validate(&list, &applied).iter().map(|v| v.rule).collect();
+        assert!(rules.contains(&"MIGRATE-CHECKSUM-CHANGED"));
+    }
+
+    #[test]
+    fn insertion_before_applied_is_refused() {
+        let list = vec![
+            mig("new", "202601010000", "aa"),
+            mig("old", "202602010000", "bb"),
+        ];
+        let applied = vec![Applied {
+            key: "old".to_string(),
+            checksum: "bb".to_string(),
+        }];
+        let rules: Vec<_> = validate(&list, &applied).iter().map(|v| v.rule).collect();
+        assert!(rules.contains(&"MIGRATE-INSERTED-BEFORE-APPLIED"));
+    }
+
+    #[test]
+    fn clean_set_passes() {
+        let list = vec![
+            mig("a", "202601010000", "aa"),
+            mig("b", "202602010000", "bb"),
+        ];
+        let applied = vec![Applied {
+            key: "a".to_string(),
+            checksum: "aa".to_string(),
+        }];
+        assert!(validate(&list, &applied).is_empty());
+    }
+
+    #[test]
+    fn comments_are_dropped() {
+        assert_eq!(strip_comments("-- x\nSELECT 1; /* y */"), "\nSELECT 1; ");
+    }
+}

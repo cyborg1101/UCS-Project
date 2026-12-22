@@ -32,3 +32,6 @@ ums-files = { version = "0.0.0", path = "../../crates/modules/files"  }
 ums-notifications = { version = "0.0.0", path = "../../crates/modules/notifications"  }
 ums-reporting = { version = "0.0.0", path = "../../crates/modules/reporting"  }
 ums-kernel = { version = "0.0.0", path = "../../crates/modules/kernel"  }
+# The shared migration library: the `migrate` role and `cargo xtask migrate` run
+# exactly one implementation (SAD §12.9, plan PF-T02/T19).
+ums-migrate = { version = "0.0.0", path = "../../crates/internal/migrate"  }

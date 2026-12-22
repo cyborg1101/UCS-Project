@@ -9,6 +9,7 @@ description = "Repository tools: check-arch, check-pools, check-sql, check-doc, 
 workspace = true
 
 [dependencies]
+ums-migrate = { version = "0.0.0", path = "../crates/internal/migrate" }
 cargo_metadata = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

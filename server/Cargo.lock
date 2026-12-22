@@ -1142,6 +1142,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ums-migrate"
+version = "0.0.0"
+dependencies = [
+ "postgres",
+ "serde",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "ums-notifications"
 version = "0.0.0"
 dependencies = [
@@ -1287,6 +1296,7 @@ dependencies = [
  "ums-integrity",
  "ums-kernel",
  "ums-messaging",
+ "ums-migrate",
  "ums-notifications",
  "ums-observability",
  "ums-payment",
@@ -1522,6 +1532,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "toml",
+ "ums-migrate",
  "walkdir",
 ]
 
