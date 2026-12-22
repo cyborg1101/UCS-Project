@@ -243,7 +243,7 @@ fn tk_04_test_issuer_verifies_with_independent_jose_reference() -> TestKitResult
         "sub": "user-0001",
         "tenant_id": "00000000-0000-7000-8000-0000000000aa",
         "iat": 1_700_000_000_i64,
-        "exp": 1_700_003_600_i64,
+        "exp": 4_102_444_800_i64,
         "cnf": { "jkt": jkt },
     });
     let token = issuer.sign_jwt(&claims)?;
@@ -453,6 +453,31 @@ fn tenants_aa_bb_match_dev_seed() {
 // trace: PF-T02, boot-time-reference, SAD-22.1
 #[test]
 fn tk_boot_time_reference() -> TestKitResult<()> {
+    // Every container image is pinned by digest (SAD §15.7, plan §7.2), and the
+    // two images already in deploy/compose/compose.dev.yaml must agree.
+    let pins = ums_test_kit::containers::all();
+    assert_eq!(pins.len(), 6, "all six test-kit images must be declared");
+    for pin in pins {
+        assert_eq!(
+            pin.digest.len(),
+            7 + 64,
+            "{} must be pinned by a sha256 digest",
+            pin.reference()
+        );
+        assert!(pin.digest.starts_with("sha256:"));
+        assert!(pin.reference().contains("@sha256:"));
+        assert!(pin.digest[7..].chars().all(|c| c.is_ascii_hexdigit()));
+    }
+    let compose = std::fs::read_to_string(repo_root().join("deploy/compose/compose.dev.yaml"))?;
+    assert!(
+        compose.contains(ums_test_kit::containers::POSTGRES.digest),
+        "PostgreSQL digest must match deploy/compose/compose.dev.yaml"
+    );
+    assert!(
+        compose.contains(ums_test_kit::containers::PGBOUNCER.digest),
+        "PgBouncer digest must match deploy/compose/compose.dev.yaml"
+    );
+
     let _serial = container_guard();
     let started = Instant::now();
     let _environment = TestEnvironment::start()?;

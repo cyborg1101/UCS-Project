@@ -1,10 +1,18 @@
 //! OpenBao test support: the counting decorator (`TK-06`) and a sealed
 //! OpenBao container helper (`TK-03`, plan §7.2, SAD §5.16).
-//!
-//! RED STUB: the HTTP client and container helper land in the green commit.
 
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
 use std::sync::Mutex;
+use std::thread;
+use std::time::{Duration, Instant};
 
+use serde_json::Value;
+use testcontainers::core::IntoContainerPort;
+use testcontainers::runners::SyncRunner;
+use testcontainers::{Container, GenericImage, ImageExt};
+
+use crate::containers;
 use crate::TestKitResult;
 
 /// One recorded call on the OpenBao client.
@@ -23,6 +31,9 @@ pub trait OpenBaoClient {
 }
 
 /// Test-only counting decorator around an [`OpenBaoClient`] (`TK-06`).
+///
+/// It records every call, including calls whose inner client fails, so the
+/// "no OpenBao call on the request path" invariant (SAD §5.16) can be asserted.
 #[derive(Debug)]
 pub struct CountingOpenBao<C> {
     inner: C,
@@ -67,7 +78,16 @@ impl<C> CountingOpenBao<C> {
 
 impl<C: OpenBaoClient> OpenBaoClient for CountingOpenBao<C> {
     fn request(&self, method: &str, path: &str, body: Option<&str>) -> Result<String, String> {
-        // RED STUB: delegates without recording the call.
+        {
+            let mut calls = self
+                .calls
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            calls.push(OpenBaoCall {
+                method: method.to_string(),
+                path: path.to_string(),
+            });
+        }
         self.inner.request(method, path, body)
     }
 }
@@ -75,7 +95,7 @@ impl<C: OpenBaoClient> OpenBaoClient for CountingOpenBao<C> {
 /// Result of `POST /v1/sys/init`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InitResult {
-    /// The five base64 unseal shares.
+    /// The five unseal shares (base64).
     pub keys_b64: Vec<String>,
     /// The initial root token.
     pub root_token: String,
@@ -94,39 +114,210 @@ pub struct SealStatus {
     pub progress: u64,
 }
 
+const OPENBAO_CONFIG: &str = r#"ui = false
+disable_mlock = true
+api_addr = "http://127.0.0.1:8200"
+
+storage "file" {
+  path = "/openbao/file"
+}
+
+listener "tcp" {
+  address = "0.0.0.0:8200"
+  tls_disable = 1
+}
+"#;
+
 /// A sealed-mode OpenBao container (file storage, not dev mode) for `TK-03`.
 #[derive(Debug)]
-pub struct SealedOpenBao;
+pub struct SealedOpenBao {
+    _container: Container<GenericImage>,
+    port: u16,
+}
 
 impl SealedOpenBao {
     /// Start OpenBao in sealed mode (file storage, TLS disabled locally).
     pub fn start() -> TestKitResult<Self> {
-        Err("SealedOpenBao::start is not implemented yet".into())
+        let container = containers::OPENBAO
+            .image()
+            .with_exposed_port(8200.tcp())
+            .with_copy_to("/openbao/config/config.hcl", OPENBAO_CONFIG)
+            .with_cmd(["server", "-config=/openbao/config"])
+            .with_startup_timeout(Duration::from_secs(90))
+            .start()?;
+        let port = container.get_host_port_ipv4(8200.tcp())?;
+        let bao = Self {
+            _container: container,
+            port,
+        };
+
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            match bao.seal_status() {
+                Ok(_) => return Ok(bao),
+                Err(err) => {
+                    if Instant::now() >= deadline {
+                        return Err(format!("OpenBao did not become reachable: {err}").into());
+                    }
+                    thread::sleep(Duration::from_millis(250));
+                }
+            }
+        }
     }
 
     /// The base URL of the OpenBao container.
     #[must_use]
     pub fn addr(&self) -> String {
-        String::new()
+        format!("http://127.0.0.1:{}", self.port)
     }
 
     /// Initialize with `shares` shares and `threshold` required to unseal.
-    pub fn init(&self, _shares: u8, _threshold: u8) -> TestKitResult<InitResult> {
-        Err("SealedOpenBao::init is not implemented yet".into())
+    pub fn init(&self, shares: u8, threshold: u8) -> TestKitResult<InitResult> {
+        let body = serde_json::json!({
+            "secret_shares": shares,
+            "secret_threshold": threshold,
+        })
+        .to_string();
+        let (status, response) = self.request("POST", "/v1/sys/init", None, Some(&body))?;
+        if status != 200 {
+            return Err(format!("POST /v1/sys/init returned {status}: {response}").into());
+        }
+        let value: Value = serde_json::from_str(&response)?;
+        let keys = value
+            .get("keys_base64")
+            .or_else(|| value.get("keys"))
+            .and_then(Value::as_array)
+            .ok_or("init: no unseal keys in response")?;
+        let mut keys_b64 = Vec::with_capacity(keys.len());
+        for key in keys {
+            let key = key.as_str().ok_or("init: unseal key is not a string")?;
+            keys_b64.push(key.to_string());
+        }
+        let root_token = value
+            .get("root_token")
+            .and_then(Value::as_str)
+            .ok_or("init: no root_token in response")?
+            .to_string();
+        Ok(InitResult {
+            keys_b64,
+            root_token,
+        })
     }
 
     /// Read `/v1/sys/seal-status`.
     pub fn seal_status(&self) -> TestKitResult<SealStatus> {
-        Err("SealedOpenBao::seal_status is not implemented yet".into())
+        let (status, body) = self.request("GET", "/v1/sys/seal-status", None, None)?;
+        if status != 200 {
+            return Err(format!("GET /v1/sys/seal-status returned {status}: {body}").into());
+        }
+        parse_seal_status(&body)
     }
 
     /// Seal the server using `root_token`.
-    pub fn seal(&self, _root_token: &str) -> TestKitResult<()> {
-        Err("SealedOpenBao::seal is not implemented yet".into())
+    pub fn seal(&self, root_token: &str) -> TestKitResult<()> {
+        let (status, body) = self.request("PUT", "/v1/sys/seal", Some(root_token), None)?;
+        if status != 200 && status != 204 {
+            return Err(format!("PUT /v1/sys/seal returned {status}: {body}").into());
+        }
+        Ok(())
     }
 
     /// Submit one unseal share and return the new seal status.
-    pub fn unseal(&self, _key: &str) -> TestKitResult<SealStatus> {
-        Err("SealedOpenBao::unseal is not implemented yet".into())
+    pub fn unseal(&self, key: &str) -> TestKitResult<SealStatus> {
+        let body = serde_json::json!({ "key": key }).to_string();
+        let (status, response) = self.request("PUT", "/v1/sys/unseal", None, Some(&body))?;
+        if status != 200 {
+            return Err(format!("PUT /v1/sys/unseal returned {status}: {response}").into());
+        }
+        parse_seal_status(&response)
     }
+
+    fn request(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Option<&str>,
+    ) -> TestKitResult<(u16, String)> {
+        let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
+        let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5))?;
+        stream.set_read_timeout(Some(Duration::from_secs(20)))?;
+        stream.set_write_timeout(Some(Duration::from_secs(20)))?;
+
+        let payload = body.unwrap_or("");
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\n\
+             Host: 127.0.0.1\r\n\
+             Connection: close\r\n\
+             Content-Type: application/json\r\n\
+             Content-Length: {}\r\n",
+            payload.len()
+        );
+        if let Some(token) = token {
+            head.push_str(&format!("X-Vault-Token: {token}\r\n"));
+        }
+        head.push_str("\r\n");
+        stream.write_all(head.as_bytes())?;
+        if !payload.is_empty() {
+            stream.write_all(payload.as_bytes())?;
+        }
+
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw)?;
+        let text = String::from_utf8(raw)?;
+        let (head, body) = text
+            .split_once("\r\n\r\n")
+            .ok_or("malformed HTTP response from OpenBao")?;
+        let mut parts = head.split_whitespace();
+        let _version = parts.next().ok_or("missing HTTP version")?;
+        let status: u16 = parts.next().ok_or("missing HTTP status")?.parse()?;
+        let chunked = head
+            .to_ascii_lowercase()
+            .contains("transfer-encoding: chunked");
+        let body = if chunked {
+            decode_chunked(body)?
+        } else {
+            body.to_string()
+        };
+        Ok((status, body))
+    }
+}
+
+fn parse_seal_status(body: &str) -> TestKitResult<SealStatus> {
+    let value: Value = serde_json::from_str(body)?;
+    Ok(SealStatus {
+        sealed: value
+            .get("sealed")
+            .and_then(Value::as_bool)
+            .ok_or("seal-status: sealed missing")?,
+        shares: value
+            .get("n")
+            .and_then(Value::as_u64)
+            .ok_or("seal-status: n missing")?,
+        threshold: value
+            .get("t")
+            .and_then(Value::as_u64)
+            .ok_or("seal-status: t missing")?,
+        progress: value.get("progress").and_then(Value::as_u64).unwrap_or(0),
+    })
+}
+
+fn decode_chunked(mut input: &str) -> TestKitResult<String> {
+    let mut out = String::new();
+    loop {
+        let (size_line, rest) = input
+            .split_once("\r\n")
+            .ok_or("malformed chunked response body")?;
+        let size_text = size_line.split(';').next().unwrap_or(size_line).trim();
+        let size = usize::from_str_radix(size_text, 16).map_err(|_| "invalid chunk size")?;
+        if size == 0 {
+            break;
+        }
+        if rest.len() < size + 2 {
+            return Err("truncated chunked response body".into());
+        }
+        out.push_str(&rest[..size]);
+        input = &rest[size + 2..];
+    }
+    Ok(out)
 }

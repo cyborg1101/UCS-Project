@@ -36,7 +36,7 @@ async function attempt(name, fn) {
 if (input.jwk_thumbprint !== undefined) {
   await attempt("jkt", async () => ({
     ok: true,
-    value: await calculateJwkThumbprint(input.jwk, "SHA-256"),
+    value: await calculateJwkThumbprint(input.jwk, "sha256"),
   }));
 }
 

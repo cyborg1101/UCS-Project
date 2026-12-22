@@ -160,13 +160,17 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
             }
 
             // ARCH-INTERNAL-CONSUMER: `crates/internal/` is shared build tooling.
-            // Only a composition root (xtask, ums-server, ums-system-tests) may use
+            // Only a composition root (xtask, ums-server, ums-system-tests) or the
+            // dev-only test kit (TestDb applies the shared migrate library) may use
             // it; a platform, interface or module crate may not.
-            if to_kind == CrateKind::Internal && from_kind != CrateKind::Root {
+            if to_kind == CrateKind::Internal
+                && from_kind != CrateKind::Root
+                && pkg.name != TEST_KIT
+            {
                 violations.push(Violation::new(
                     "ARCH-INTERNAL-CONSUMER",
                     format!(
-                        "{} depends on internal crate {}; only a composition root may",
+                        "{} depends on internal crate {}; only a composition root or {TEST_KIT} may",
                         pkg.name, dep.name
                     ),
                 ));

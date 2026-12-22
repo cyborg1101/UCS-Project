@@ -264,6 +264,20 @@ jobs:
       - name: just rust-test
         run: just rust-test
 
+      - name: Record test-kit boot time (reference only)
+        # PF-T02 (plan A7.2): the test-environment boot time is a reference, not
+        # a pass/fail criterion. tk_boot_time_reference writes it after starting
+        # all six digest-pinned containers; the notice is read from the check
+        # run annotations API.
+        run: |
+          set -euo pipefail
+          if [ ! -f server/target/tk-boot-time.txt ]; then
+            echo "test-kit boot-time file missing: tk_boot_time_reference did not run" >&2
+            exit 1
+          fi
+          line="$(cat server/target/tk-boot-time.txt)"
+          echo "::notice title=UCS test-kit boot time (reference only)::${line}"
+
   # ---------------------------------------------------------------------------
   # §23.1 stage 2 (web half) + stage 3 web tests.
   # ---------------------------------------------------------------------------
