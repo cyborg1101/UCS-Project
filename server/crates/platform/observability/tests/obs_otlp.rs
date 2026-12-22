@@ -57,6 +57,25 @@ fn obs_04_trace_is_exported_to_otlp_collector_and_received() {
         wait_for_tcp(port, Duration::from_secs(60)),
         "collector gRPC port did not open"
     );
+    // TCP may be open before the collector finishes initialising its gRPC
+    // receiver; wait for the documented readiness log line.
+    let ready_deadline = Instant::now() + Duration::from_secs(60);
+    let mut ready = false;
+    let mut ready_logs = String::new();
+    while Instant::now() < ready_deadline {
+        let mut bytes = container.stdout_to_vec().unwrap_or_default();
+        bytes.extend(container.stderr_to_vec().unwrap_or_default());
+        ready_logs = String::from_utf8_lossy(&bytes).into_owned();
+        if ready_logs.contains("Everything is ready") {
+            ready = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    assert!(
+        ready,
+        "Error: collector did not become ready; logs: {ready_logs}"
+    );
 
     let endpoint = format!("http://127.0.0.1:{port}");
     // The tonic/hyper OTLP exporter needs a Tokio runtime context; the
