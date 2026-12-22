@@ -12,8 +12,10 @@ owning record disagree, the owning record wins and this file is the defect.
 
 > **Prefix collision, declared.** `CI-01..CI-06` below are **review issues** from the 2026-11-18 audit.
 > They are not the remediation-plan tasks `CI-01..CI-03` (the pipelines), which are recorded in
-> `what_is_built/rising_up/phase-0-remediation/ci-01/`, `.../ci-02/` and `.../ci-03/` (with the
-> original task reports under `others/engineering_records/phase-0/`). Both schemes predate this
+> `what_is_built/rising_up/phase-0-remediation/ci-01/`, `.../ci-02/` and `.../ci-03/`; the task
+> reports moved on 2026-12-20 and now live under
+> `what_is_built/rising_up/phase-0-remediation/ci-01/reports/`, `.../ci-02/reports/` and
+> `.../ci-03/reports/`. Both schemes predate this
 > tree and neither was renumbered; see `how_to_build/standards/identifier-conventions.md`.
 
 ## 1. Blockers — High severity, all `OPEN`
@@ -102,9 +104,9 @@ Carried-forward gaps recorded in `g0-exit-report.md` — not open blockers of Ph
 
 | ID | Item | Kind | Owning record |
 |---|---|---|---|
-| `CON-01 (Dart)` | Dart leg of SP-08 never verified; gate defined but unrun | M6/MOB with SDK | `engineering_records/spikes/SP-08.md` §4, `engineering_records/phase-0/m5-exit-audit.md` §5 |
+| `CON-01 (Dart)` | Dart leg of SP-08 never verified; gate defined but unrun | M6/MOB with SDK | `others/engineering_records/spikes/SP-08.md` §4, `remediation/reports/m5-exit-audit.md` §5 |
 | `SAD IG-01..IG-11` | SAD information gaps remain owner/architecture inputs | architecture input | `what_to_build/SAD/SAD_v3.2.md` §9.6 |
-| `DEC-11` | Resolved in writing 2026-12-18 (24 h); carried in PF scope | closed decision | `decisions/pf-decisions-log.md` |
+| `DEC-11` | Resolved in writing 2026-12-18 (24 h); carried in PF scope | closed decision | `others/decisions/pf-decisions-log.md` |
 
 The 48 review issues in §§1–3 remain `OPEN` in the Master Tracker — they are separate from the
 Phase 0 exit gate and are not closed by this acceptance.
@@ -120,7 +122,7 @@ implemented as if the plan had asked for them.
 | `NI-02` | No business endpoint, BFF or sync | Phase 1+ | plan §4.5 |
 | `NI-03` | No business tables in the schema | Phase 1+ | plan §4.5 |
 | `NI-09` | No load-test seed data | Phase 1+ | plan §4.5 |
-| `NI-15` | Release / mobile-release / load-tests pipelines fail fast as NOT IMPLEMENTED | later phase | plan §4.5, `engineering_records/phase-0/ci-03.md` |
+| `NI-15` | Release / mobile-release / load-tests pipelines fail fast as NOT IMPLEMENTED | later phase | plan §4.5, `what_is_built/rising_up/phase-0-remediation/ci-03/reports/ci-03.md` |
 
 The complete list is `NI-01..NI-15` in the remediation plan §4.5; the five above are the ones a reader
 of the current tree is most likely to trip over. `VER-02` scope check is recorded in

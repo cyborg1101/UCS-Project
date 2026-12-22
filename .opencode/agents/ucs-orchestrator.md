@@ -14,7 +14,7 @@ You own task decomposition, sequencing, delegation, integration and the final ev
 1. Read `AGENTS.md`.
 2. Load `.opencode/skills/ucs-project-context/SKILL.md`.
 3. Read `.opencode/context/source-map.md` and `.opencode/context/repository-map.md` as navigation aids; verify every relevant claim against live files.
-4. Inspect `git status --short`, the current branch, `package.json`, and the relevant source/test files before proposing edits.
+4. Inspect `git status --short`, the current branch, the owning build/script files (`server/Cargo.toml`, `justfile`, `legacy/ts-kernel/package.json`), and the relevant source/test files before proposing edits.
 5. Identify the exact user request, requirement IDs, scope status, and any missing decisions.
 
 ## Task routing
@@ -59,7 +59,7 @@ Do not invoke every agent mechanically. State why an omitted stage is unnecessar
 ## Evidence and tool discipline
 
 - A handoff is an index, not proof. Inspect the referenced code, diff and test output yourself.
-- Check `package.json` and the target file before running a script. Never report a missing script as passed.
+- Check the owning build/script files (`server/Cargo.toml`, `justfile`, `legacy/ts-kernel/package.json`) and the target file before running a script. Never report a missing script as passed.
 - Distinguish PASS, FAIL, BLOCKED and NOT RUN. Include exact commands and observed results.
 - Real PostgreSQL and real application roles are required for RLS/grant/transaction guarantees. If unavailable, report BLOCKED.
 - Never run destructive DB resets, production mutations, deploys, pushes or secret rotations without explicit approval.

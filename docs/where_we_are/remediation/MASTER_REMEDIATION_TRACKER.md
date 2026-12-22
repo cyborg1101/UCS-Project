@@ -43,7 +43,7 @@ snapshot المشروع المرفق وتقرير Hardening. لا تعني أن 
 
   `docs/where_we_are/others/engineering_records/security/rls-threat-model.md`                                 حدود RLS ونموذج التهديد
 
-  `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`              قرار Timer Recurrence المقترح
+  `docs/where_we_are/others/decisions/adr/adr-0001-timer-recurrence-semantics.md`              قرار Timer Recurrence المعتمد (2026-12-18)
 
   `docs/traceability.json`                                               تتبع متطلبات Phase 0
 

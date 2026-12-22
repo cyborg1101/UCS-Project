@@ -21,9 +21,12 @@ chronology, the milestone state and which exit criteria are settled. The plan it
 
 - **In scope:** the chronological execution log (§1–§22), and the milestone/exit-criteria state it
   records.
-- **Out of scope:** restating the task reports that have their own file under
-  `../../../others/engineering_records/phase-0/`; the log links to them. It does not own the task text — the plan
-  does. It does not own individual issue status — the Master Tracker does.
+- **Out of scope:** restating the task reports that have their own file — single-component reports
+  under `<component>/reports/` in this folder, cross-component reports under
+  `../../../remediation/reports/`, and the `G0-EXIT` report at
+  `../../../others/engineering_records/phase-0/g0-exit-report.md`; the log links to them. It does not
+  own the task text — the plan does. It does not own individual issue status — the Master Tracker
+  does.
 
 ## Files
 

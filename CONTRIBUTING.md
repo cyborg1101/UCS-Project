@@ -1,7 +1,9 @@
 # Contributing
 
-This repository is governed by `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`
-and the binding architecture in `docs/what_to_build/SAD/SAD_v3.2.md`.
+This repository is governed by `AGENTS.md`, the current execution plan
+`docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5), and the binding
+architecture in `docs/what_to_build/SAD/SAD_v3.2.md`. The Phase 0 remediation and kernel plans are
+closed historical plans (Phase 0 closed 2026-12-16).
 
 ## Ground rules
 

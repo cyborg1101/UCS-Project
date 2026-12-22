@@ -45,7 +45,7 @@ Recommended practice, explanation, and the acceptance/review gates:
 
 | File | Explains / gates |
 |---|---|
-| `adr-process.md` | ADR index, numbering rules, consumed numbers, and the **open filename discrepancy** |
+| `adr-process.md` | ADR index, numbering rules, consumed numbers (filename discrepancy resolved 2026-12-21) |
 | `brd-authoring.md` | How a BRD is structured, and how this project's BRD was built |
 | `documentation-handling.md` | Canonical-home rule, duplicate policy, historical-record labelling |
 | `runbook-index.md` | The seven SAD-named operating guides and their true status (**0 of 7 written**) |

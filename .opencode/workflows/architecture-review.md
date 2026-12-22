@@ -4,12 +4,12 @@ Trigger for a new module, cross-module interaction, Kernel/Platform change, data
 
 1. Collect the exact proposal, business driver and requested decision.
 2. Read `AGENTS.md`, binding SAD v3.2, accepted MVP plan and relevant BRD requirements.
-3. Inspect current code, module tree, public facades, migrations, tests and `.dependency-cruiser.cjs`.
+3. Inspect current code, module tree, public facades, migrations, tests, `legacy/ts-kernel/.dependency-cruiser.cjs` (legacy oracle) and the Rust target-architecture gate `cargo xtask check-arch`.
 4. Map module ownership, dependency direction, data ownership, trust boundaries and transaction boundaries.
 5. Analyze security, consistency, retries/failure windows, observability, deployment, migration and backward-compatibility implications.
 6. Compare at least one viable alternative for consequential decisions; include complexity and operational cost.
 7. Classify each statement as accepted, proposed, open, implemented or verified. Identify the decision owner.
-8. Create/update an ADR only after the owner approves the decision. Use `.opencode/templates/adr-template.md`.
+8. Create/update an ADR only after the owner approves the decision. Use `docs/how_to_build/templates/adr-template.md`.
 9. Identify enforceable rules and propose legacy/ts-kernel/tests/checks rather than relying only on prompt instructions.
 10. Return a read-only report with exact source references and unresolved questions.
 

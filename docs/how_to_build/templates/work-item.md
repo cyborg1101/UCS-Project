@@ -1,6 +1,6 @@
 # <TaskID> — <task title>
 
-> **Template.** Copy to `where_we_are/engineering_records/<class>/<task-id>.md`. Delete guidance.
+> **Template.** Copy to `where_we_are/others/engineering_records/<class>/<task-id>.md`. Delete guidance.
 >
 > A **work record** states what was executed, the exact commands and the observed result. It is not a
 > plan and not a status dashboard.

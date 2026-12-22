@@ -28,11 +28,11 @@ see below). No fourth directory.
 | What is the recorded status of a project issue? | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` |
 | Which issues are unresolved right now? | `docs/where_we_are/remediation/Issues_tree.md` |
 | Which components are accepted as built? | `docs/where_we_are/what_is_built/` |
-| What is actively underway? | `docs/where_we_are/in_building/` |
+| What is actively underway? | `docs/where_we_are/in_building/` (lane policy exists; no active tracked component as of 2026-12-22, so the directory is currently absent — all 2026-12-20 records were accepted and moved to `what_is_built/rising_up/`) |
 | What did an independent audit find, and when? | `docs/where_we_are/others/audits/` |
 | What are the detailed Phase 0 technical issue specifications? | `docs/where_we_are/remediation/phase0/issues.md` |
 | What engineering work was performed and verified? | `docs/where_we_are/others/engineering_records/` |
-| What governance decisions were recorded? | `docs/where_we_are/others/decisions/phase0-decisions-log.md` |
+| What governance decisions were recorded? | `docs/where_we_are/others/decisions/` — `phase0-decisions-log.md`, `pf-decisions-log.md`, and the dated owner decisions |
 | What architecture decision records exist? | `docs/where_we_are/others/decisions/adr/` + index in `how_to_build/policies/adr-process.md` |
 | What actually happens in the implementation? | Source, migrations, tests and observed command output |
 | How do I add a document / record / issue / ADR? | `docs/how_to_build/` |
@@ -50,7 +50,7 @@ see below). No fourth directory.
 - `General_plans/rising_up/MVP_Implementation_Plan.md` — owner-accepted MVP scope, decisions D-1..D-10
   and sequencing, with its historical authority notices intact. `General_plans/` contains nothing but
   `rising_up/`.
-- `Mini_plans/phase-0-kernel/plan.md` — the Phase 0 kernel TDD plan.
+- `Mini_plans/phase-0-kernel/plan.md` — the Phase 0 kernel TDD plan (execution plan for Phase 0; Phase 0 closed 2026-12-16; plan body not edited).
 - `Mini_plans/phase-0-remediation/plan.md` — the accepted Phase 0 migration/remediation execution
   plan (v1.1, activated by the owner on 2026-12-04). It is a distinct accepted plan, not a
   duplicate of the kernel plan; each links to the other.
@@ -81,7 +81,9 @@ Two status lanes for tracked plan components, exactly one per component:
 
 - `what_is_built/` — the component's acceptance criteria and evidence have been accepted. Nested
   `rising_up/<mini-plan>/<component>/` (general plan → mini plan → completed component).
-- `in_building/` — actively underway, blocked, or awaiting acceptance.
+- `in_building/` — actively underway, blocked, or awaiting acceptance. The directory is currently absent
+  because no tracked component is active: all 2026-12-20 records were accepted and moved to
+  `what_is_built/rising_up/`.
 
 There is no third lane. "Blocked" / "on hold" is a metadata state inside the record, not a folder.
 
@@ -106,9 +108,9 @@ Supporting state areas, none of them a status lane:
 | `remediation/phase0/issues.md` | Phase 0 technical issue specifications (detail, not status) |
 | `remediation/legacy-issue-register.md` | Dated BAS-05 reconciliation snapshot of ISSUE-001..028 |
 | `remediation/reports/` | Cross-component review reports (currently the M5 exit audit spanning CON-01..CON-04) |
-| `others/audits/` | Dated independent reviews and one dated SSD review note, preserved as history |
+| `others/audits/` | Dated independent reviews and one SSD review note preserved as received (provenance date not established; see `others/audits/README.md`) |
 | `others/decisions/phase0-decisions-log.md` | Phase 0 governance decision ledger (DEC-01..DEC-17) |
-| `others/decisions/adr/` | Written Architecture Decision Records (only `adr-0001-…` exists) |
+| `others/decisions/adr/` | Written Architecture Decision Records: `adr-0001-timer-recurrence-semantics.md` (grandfathered, approved 2026-12-18) and 14 PF ADRs `ADR-39..ADR-52` (written 2026-12-21); index in `how_to_build/policies/adr-process.md` |
 | `others/engineering_records/` | Task reports, spikes, hardening reports, reorganizations, security assessment |
 | `others/evidence/` | Immutable evidence: `phase-0/baseline/` (frozen snapshot + SHA-256) and `handoff/` |
 

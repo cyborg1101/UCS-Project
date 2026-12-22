@@ -11,7 +11,7 @@ does not replace that contract.
 | 1 | Task and outcome | Component `execution_log.md` entry, or the work record |
 | 2 | Source references (paths, BR/FR/AC, SAD sections) | The same entry, "Sources" |
 | 3 | Scope state (in MVP / deferred / open / N/A, with evidence) | `properties.md` scope + the entry |
-| 4 | Decisions (accepted / proposed / assumption / open question) | `where_we_are/decisions/` and the entry |
+| 4 | Decisions (accepted / proposed / assumption / open question) | `where_we_are/others/decisions/` and the entry |
 | 5 | Files inspected / changed / not changed | The entry, "Files" |
 | 6 | Contracts/data (ownership, contracts, migrations, RLS, grants) | The entry + `Issues.md` if affected |
 | 7 | Security/reliability (tenant, authz, PII, audit, idempotency) | The entry + `Issues.md` |

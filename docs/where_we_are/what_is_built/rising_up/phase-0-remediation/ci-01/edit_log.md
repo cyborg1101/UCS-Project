@@ -7,6 +7,7 @@ belongs in `execution_log.md`.
 | Date | Change | Rationale | Behaviour affected | Verification | Commit / PR |
 |---|---|---|---|---|---|
 | 2026-12-10 | Component record created (documentation restructuring) | The record had no four-file home before; content is transcribed from existing evidence | None — documentation only | `git diff --stat` on `docs/` shows no code change | `4af1473`+ |
+| 2026-12-22 | Corrected stale report path after the 2026-12-20 lane move in properties.md | Task report moved to reports/ on 2026-12-20 | None — documentation only | Target path checked on disk; no gate re-run | uncommitted working tree |
 
 ## Notes
 

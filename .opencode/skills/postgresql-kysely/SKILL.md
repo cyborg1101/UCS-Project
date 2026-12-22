@@ -14,5 +14,5 @@ metadata:
 - Use `timestamptz`/UTC. Money storage and arithmetic follow the repository's numeric/decimal policy; never use JS `number` for money.
 - Use parameterized values. Dynamic identifiers cannot be parameterized; validate them against a trusted allowlist before interpolation.
 - Consider transaction boundaries, lock duration, query plans, connection/pool behavior, backfill, compatibility and rollback limitations.
-- Inspect `package.json` before running specialist checks. Run only scripts that exist (such as grants/RLS/index/contract checks when present) and relevant real-PostgreSQL integration tests.
+- Inspect `legacy/ts-kernel/package.json` before running specialist checks. Run only scripts that exist (such as grants/RLS/index/contract checks when present) and relevant real-PostgreSQL integration tests.
 - Never run destructive migration/reset commands without explicit approval. Never edit an applied migration without authorization; prefer a corrective migration.

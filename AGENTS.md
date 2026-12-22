@@ -5,9 +5,11 @@
 > used as binding. Phase 0 is closed (`GAT-01` signed, `G0-EXIT` opened 2026-12-16;
 > `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`). The current execution plan
 > is `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (PF, v1.5, `SIG-EP-PF`
-> signed 2026-12-19). Working authority values are recorded as `PENDING-CONFIRM` in
+> signed 2026-12-19). Decision records live in
 > `docs/where_we_are/others/decisions/phase0-decisions-log.md` and
-> `docs/where_we_are/others/decisions/pf-decisions-log.md`.
+> `docs/where_we_are/others/decisions/pf-decisions-log.md`; recorded decisions are `APPROVED`
+> (no `PENDING-CONFIRM` decision remains as of 2026-12-22; PF working values stay marked in
+> `pf-decisions-log.md`).
 
 These rules apply repository-wide unless a deeper `AGENTS.md` overrides them. They govern engineering work; they do not replace the product requirements or approved architecture.
 
@@ -72,15 +74,15 @@ For a fast starting point, read `docs/README.md`, load `.opencode/skills/ucs-pro
 
 ## 3. Repository and implementation reality
 
-**Target stack (verified 2026-12-20 at `d85f3d2c`):** a Rust workspace of 49 crate members under `server/` (SAD v3.2): 16 module crates, 16 `-api` interface crates, 14 platform crates (including `ums-test-kit`), `ums-server`, `xtask` and `ums-system-tests`. PostgreSQL 17 and PgBouncer 1.23.1; Rust is pinned to 1.100.1 (`server/rust-toolchain.toml`). There is no root `package.json` and no `.dependency-cruiser.cjs`; the coordination layer is `justfile`, and the executable gates are the `xtask` subcommands under `server/xtask/` (`check-arch`, `check-pools`, `check-sql`, `check-runtime`, `check-legacy`, `check-doc`, `check-trace`, `check-contracts`, `migrate`, `gen`, `vectors`, `new-module`).
+**Target stack (verified 2026-12-22 at `6ab7b14f`):** a Rust workspace of 50 crate members under `server/` (SAD v3.2): 16 module crates, 16 `-api` interface crates, 14 platform crates (including `ums-test-kit`), `ums-server`, `xtask`, `ums-system-tests` and the internal `ums-migrate` binary. PostgreSQL 17 and PgBouncer 1.23.1; Rust is pinned to 1.100.1 (`server/rust-toolchain.toml`). There is no root `package.json` and no `.dependency-cruiser.cjs`; the coordination layer is `justfile`, and the executable gates are the `xtask` subcommands under `server/xtask/` (`check-arch`, `check-pools`, `check-sql`, `check-runtime`, `check-legacy`, `check-doc`, `check-trace`, `check-contracts`, `migrate`, `gen`, `vectors`, `new-module`).
 
 **Legacy oracle:** `legacy/ts-kernel/` is the TypeScript Phase 0 implementation (about 16,400 TS lines, 31 test files). It is read-only until parity is signed (`MP-08`, `PFP-04`) and is checked by `cargo xtask check-legacy`. Do not extend it as the target architecture, and do not copy its NestJS/TypeScript patterns into `server/`.
 
-**Phase status (verified 2026-12-20):**
+**Phase status (verified 2026-12-22):**
 
 - Phase 0 is closed: `GAT-01` signed and `G0-EXIT` opened 2026-12-16 (`docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`); recorded CI `49907983032` and Nightly `49907982584` SUCCESS.
-- The PF phase is in progress under plan v1.5. Milestone `PF-M0` (`PF-T00`, `PF-T23`, `PF-T01`, `PF-T02`) has no commits yet. `PF-T03` is **partially delivered**: `ums-problem` is implemented (`server/crates/platform/problem/`, about 437 lines; `PRB-01..PRB-05` recorded passing in `docs/where_we_are/others/engineering_records/phase-pf/pf-t03-progress-2026-12-20.md`); `ums-config` and `ums-observability` are not implemented. Do not claim `PF-T03`, `PF-M1` or `PF-M0` complete.
-- The other 13 platform crates and all 16 module crates plus 16 `-api` crates are Phase 0 skeletons (about 14–16 lines: dependency edges and marker traits only).
+- The PF phase is in progress under plan v1.5. The `PF-M0` tasks `PF-T00`, `PF-T23` and `PF-T01` are delivered with records (`docs/where_we_are/others/engineering_records/phase-pf/pf-entry-report.md`, `spikes/SP-01.md`, `spikes/SP-08.md`, `parity-matrix.md`, `legacy-test-count.txt`). `PF-T02` is **partially delivered**: only `TK-05` (injected clock in `ums-test-kit`), the shared `ums-migrate` binary, the nextest `default`/`ci`/`nightly` profiles, five test-group READMEs under `server/tests/` and the arch rules exist; `TK-01..04` and `TK-06` are not implemented (`docs/where_we_are/others/engineering_records/phase-pf/pf-t02-progress-2026-12-22.md`). `PF-T03` is **partially delivered**: `ums-problem` is implemented (`server/crates/platform/problem/src/lib.rs`, 437 lines; `PRB-01..PRB-05` recorded passing in `docs/where_we_are/others/engineering_records/phase-pf/pf-t03-progress-2026-12-20.md`), `ums-test-kit` is partial, and `ums-config` and `ums-observability` are 14-line skeletons. Do not claim `PF-T02`, `PF-T03`, `PF-M0` or `PF-M1` complete.
+- The other 12 platform crates and all 16 module crates plus 16 `-api` crates are Phase 0 skeletons (about 14–16 lines: dependency edges and marker traits only).
 - `ums-server` accepts the six roles (`api`, `jobs`, `scheduler`, `relay`, `realtime`, `migrate`); every accepted role returns `NOT IMPLEMENTED` (exit 78). Unknown or missing role exits 64.
 - `web/` (about 20 TS/TSX files) and `mobile/` (about 124 Dart lines) are scaffolding, not features.
 - `db/migrations/` has 7 migrations (`_platform` 6, `tenancy` 1). `contracts/` holds error codes, the event envelope, kernel `job_due`, OpenAPI, realtime and sync contracts, 4 implemented vector families (money, time, bigint, public-id) and 5 declared-not-implemented families.

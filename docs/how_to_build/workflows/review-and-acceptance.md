@@ -42,6 +42,6 @@ accepted as superseded/carried forward).
 
 ## Independent review
 
-An independent audit (`where_we_are/audits/`) is a **separate dated record**. It does not accept a
+An independent audit (`where_we_are/others/audits/`) is a **separate dated record**. It does not accept a
 component and is not rewritten when the component later changes. Findings from an audit become tracker
 rows; the audit body keeps its original findings.

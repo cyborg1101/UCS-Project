@@ -1,6 +1,6 @@
 # <Migration> report — YYYY-MM-DD
 
-> **Template.** Copy to `where_we_are/engineering_records/reorganizations/<name>.md`.
+> **Template.** Copy to `where_we_are/others/engineering_records/reorganizations/<name>.md`.
 >
 > Records every move, rename, merge, deletion and unresolved decision of a documentation or data
 > migration, so that a reader can reconstruct exactly what existed before and where it went.

@@ -16,6 +16,6 @@ _None open for this component as of 2026-12-20._
 
 ## Notes
 
-The original task report is preserved at `where_we_are/others/engineering_records/phase-0/enf-02.md`.
+The original task report is preserved at `where_we_are/what_is_built/rising_up/phase-0-remediation/enf-02/reports/enf-02.md`.
 Limitations stated in the report (YAML scanned line-by-line; `deploy/` not covered; reverse direction
 not attempted) stay as recorded scope notes, not open defects.

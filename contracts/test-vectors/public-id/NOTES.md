@@ -25,8 +25,9 @@ replaced the id with base32 and widened the MAC to 128 bits.
 So the two sources disagree on **three** things: MAC width (8 vs 16 bytes),
 MAC encoding (base32/hex vs base64url), and the MAC input (`tenant_id ‖ id` vs
 `v2:tenantCode:uuid`). `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`
-records this as IG-09 and routes it to DEC-08, whose status is
-`PENDING-CONFIRM`.
+records this as IG-09 and routes it to DEC-08. DEC-08 was `APPROVED` on
+2026-12-16 (`docs/where_we_are/others/decisions/phase0-decisions-log.md`):
+`hmac8` per SAD AC-039.
 
 ## What this family therefore asserts
 
@@ -47,18 +48,17 @@ canonicality — which is the part that actually breaks interoperability:
 
 ## What it does not assert, and why that is correct
 
-No case contains a MAC, a full public id, or a verification result. Writing one
-would require choosing the MAC width, the encoding and the input string — that is
-DEC-08, and the plan forbids resolving it without owner approval. A vector that
-picked 8 bytes would silently make AC-039 "true" while leaving the legacy 16-byte
-implementation broken, or vice versa; either way the suite would go green on an
-unmade decision.
+No case contains a MAC, a full public id, or a verification result. DEC-08 was
+approved on 2026-12-16 (`hmac8` per SAD AC-039), but this family has not been
+extended with MAC cases yet; a vector added before the codec exists would only
+fix the formula twice by hand and could not be cross-checked against an
+implementation.
 
 ## What unblocks the MAC vectors
 
-1. The owner confirms DEC-08 (which width, which encoding, which input).
-2. `ums-public-id` (currently a Phase 0 marker crate, plan NI-05) gains the codec.
-3. A `public-id-mac-*` family is added here with cases generated from that codec
+1. `ums-public-id` (currently a Phase 0 marker crate, plan NI-05) gains the codec
+   implementing the approved DEC-08 formula.
+2. A `public-id-mac-*` family is added here with cases generated from that codec
    and cross-checked by hand against the SAD formula.
 
 Until then, `cargo xtask vectors` reports this family as passing **for the part it

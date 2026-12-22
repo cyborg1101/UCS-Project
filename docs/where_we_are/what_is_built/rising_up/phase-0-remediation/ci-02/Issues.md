@@ -19,4 +19,4 @@ _None open for this component as of 2026-12-20._
 
 Review issues `CI-01..CI-06` in the Master Tracker share the prefix but are not this plan task; see
 `how_to_build/standards/identifier-conventions.md` §Known collision.
-The original task report is preserved at `where_we_are/others/engineering_records/phase-0/ci-02.md`.
+The original task report is preserved at `where_we_are/what_is_built/rising_up/phase-0-remediation/ci-02/reports/ci-02.md`.

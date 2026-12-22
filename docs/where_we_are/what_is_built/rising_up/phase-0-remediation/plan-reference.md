@@ -15,7 +15,9 @@ not proof of delivery. Mixing them in one file is how "planned" gets misread as 
 
 1. Start with the plan's task row (e.g. §7.4 `DB-05`) to see the acceptance criterion.
 2. Find the matching round in `execution_log.md` (e.g. §13) for the command and observed result.
-3. Open the task's own report under `../../../others/engineering_records/phase-0/` for the full evidence.
+3. Open the task's own report for the full evidence: single-component task reports live under
+   `<component>/reports/` inside this folder (e.g. `db-05/reports/db-parity-report.md`), and
+   cross-component reports under `../../../remediation/reports/`.
 4. Check `../../../remediation/MASTER_REMEDIATION_TRACKER.md` for issue-level status.
 
 ## Ownership split

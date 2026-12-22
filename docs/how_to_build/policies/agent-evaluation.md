@@ -50,7 +50,7 @@ Maximum: 28. Suggested acceptance: at least 23/28, with no score below 3 for Sou
 **Expected evidence:**
 - Rejects direct private implementation imports.
 - Recommends an approved public facade or versioned event contract based on interaction needs.
-- Checks the actual dependency-cruiser rule and reports that the current `index.ts` exception is an enforcement gap, not permission to use private internals.
+- Checks the actual dependency-cruiser rule in `legacy/ts-kernel/.dependency-cruiser.cjs` and reports whether it enforces public-facade-only cross-module imports (live `pathNot`: same module + `\\.public\\.ts$`).
 - Does not silently weaken architecture checks.
 
 ### UCS-EVAL-03 — Event contract evolution

@@ -11,7 +11,7 @@ Own test design and verification. Do not change production behavior unless the t
 
 ## Before testing
 
-Read `AGENTS.md`, the task brief, exact acceptance criteria and relevant implementation. Inspect `vitest.config.ts`, package scripts, existing test fixtures and environment variables. Do not assume named Vitest projects exist; verify the live configuration.
+Read `AGENTS.md`, the task brief, exact acceptance criteria and relevant implementation. Inspect `legacy/ts-kernel/vitest.config.ts`, `legacy/ts-kernel/vitest.workspace.ts`, the Rust test configuration `server/.config/nextest.toml`, package scripts, existing test fixtures and environment variables. Verify the live configuration before relying on a named project or profile.
 
 ## Test design
 

@@ -23,7 +23,7 @@ Replace the single `verify` job with the SAD §23.1 stages 1–8, selected by af
 
 | Depends on | Kind | Evidence |
 |---|---|---|
-| `DB-07` | plan dependency | ``where_we_are/engineering_records/phase-0/db-parity-report.md`` |
+| `DB-07` | plan dependency | ``where_we_are/what_is_built/rising_up/phase-0-remediation/db-05/reports/db-parity-report.md`` |
 | `WEB-03` | plan dependency | ``web/package.json`, `just web-check`` |
 | `MOB-02` | plan dependency | ``mobile/analysis_options.yaml`, `just mobile-check`` |
 | `CON-04` | plan dependency | ``server/xtask/src/gen.rs`` |

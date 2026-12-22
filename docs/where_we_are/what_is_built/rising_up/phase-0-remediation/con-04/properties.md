@@ -23,7 +23,7 @@ Generate the OpenAPI and Rust contract artefacts from their source and compare t
 
 | Depends on | Kind | Evidence |
 |---|---|---|
-| `CON-01` | plan dependency | ``where_we_are/engineering_records/spikes/SP-08.md`` |
+| `CON-01` | plan dependency | ``where_we_are/others/engineering_records/spikes/SP-08.md`` |
 | `CON-02` | plan dependency | ``contracts/events/envelope.schema.json`` |
 
 ## Expected behaviour

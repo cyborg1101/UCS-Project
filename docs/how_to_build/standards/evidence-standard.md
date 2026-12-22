@@ -51,6 +51,6 @@ fail is unproven. `${repo}/tools/dev/prove_gates.py` is where these proofs are e
 | Kind of evidence | Record |
 |---|---|
 | A component's acceptance | `where_we_are/<lane>/<component>/execution_log.md` |
-| A remediation task | `where_we_are/engineering_records/phase-0/<task>.md` |
-| An independent finding | `where_we_are/audits/<scope>-audit-YYYY-MM-DD.md` |
+| A remediation task | `where_we_are/others/engineering_records/phase-0/<task>.md` |
+| An independent finding | `where_we_are/others/audits/<scope>-audit-YYYY-MM-DD.md` |
 | An issue's closure | `where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` row |

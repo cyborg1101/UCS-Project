@@ -55,7 +55,7 @@ step 2 again afterwards.
 ## 7. Record the migration
 
 Produce a migration report from `templates/migration-report.md` under
-`where_we_are/engineering_records/reorganizations/`, listing every move, rename, merge, deletion
+`where_we_are/others/engineering_records/reorganizations/`, listing every move, rename, merge, deletion
 (with SHA-256) and unresolved owner decision.
 
 ## 8. Verify

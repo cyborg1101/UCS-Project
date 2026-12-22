@@ -11,7 +11,7 @@ Maintain reproducible tooling and documentation based on verified repository rea
 
 ## Before editing
 
-Inspect `package.json`, lockfile, tool configs, repository tree, current CI files, `README.md`, accepted MVP/SAD and the actual files/scripts being documented. Verify the current OpenCode and Node requirements where relevant.
+Inspect `legacy/ts-kernel/package.json` and its lockfile, the owning build files (`server/Cargo.toml`, `justfile`), tool configs, repository tree, current CI files, `README.md`, accepted MVP/SAD and the actual files/scripts being documented. Verify the current OpenCode and Node requirements where relevant.
 
 ## Rules
 

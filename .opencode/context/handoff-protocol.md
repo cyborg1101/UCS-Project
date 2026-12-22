@@ -29,12 +29,13 @@ Every non-trivial handoff must name the sources actually used:
 
 - Requirements: exact sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`.
 - Scope/sequencing: accepted decisions in `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`.
-- Architecture: accepted sections in `docs/what_to_build/SAD/historical/SAD_v2-1.md`.
-- Phase 0 execution: `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md`.
+- Architecture: accepted sections in `docs/what_to_build/SAD/SAD_v3.2.md` (the binding SAD; `docs/what_to_build/SAD/historical/SAD_v2-1.md` is superseded historical context only).
+- Phase 0 execution: `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` (Phase 0 closed 2026-12-16).
+- Current phase (PF) execution: `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5, `SIG-EP-PF` signed 2026-12-19).
 - Recorded issue status: `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`.
 - Phase 0 issue detail (when relevant): `docs/where_we_are/remediation/phase0/issues.md`.
 - Historical findings: the relevant dated file in `docs/where_we_are/others/audits/`.
-- Execution evidence/ADRs/environment: the relevant file in `docs/where_we_are/others/engineering_records/`.
+- Execution evidence/environment: the relevant file in `docs/where_we_are/others/engineering_records/`; ADRs at `docs/where_we_are/others/decisions/adr/` and decision records at `docs/where_we_are/others/decisions/`.
 - Navigation only: `docs/README.md` and `.opencode/context/`.
 
 ## Recording new issues

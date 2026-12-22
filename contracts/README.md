@@ -12,7 +12,7 @@ The legacy JSON event schemas under `legacy/ts-kernel/db/schemas-contract/` rema
 
 | Path | SAD §11.6 row | Format | State |
 | --- | --- | --- | --- |
-| `events/envelope.schema.json` | Events | JSON Schema 2020-12 | DEC-09 PENDING-CONFIRM |
+| `events/envelope.schema.json` | Events | JSON Schema 2020-12 | DEC-09 APPROVED 2026-12-16 |
 | `events/kernel/job_due.v1.schema.json` | Events | JSON Schema 2020-12 | migrated from the oracle |
 | `errors/error-codes.json` | Errors | JSON | registry, format-only |
 | `sync/sync-item.cddl` | Sync | CDDL | COSE_Sign1 per §6.5 |
@@ -66,9 +66,10 @@ tree:
   `messaging.event_log`**, exactly as the legacy table already had them. The legacy Zod
   envelope was wrong only in putting `aggregate_*` on the wire. Carried forward as **D-01**
   (an event-store column obligation for Phase 1), not a contract defect.
-- **DEC-09** is implemented to §17.3's eight fields and fully verified, but formal closure
-  is an owner act and stays `PENDING-CONFIRM`. Nothing else about it is unsettled.
-- **DEC-08** still blocks the MAC. The public-id vectors assert only the undisputed
-  `tenantCode` + `base32(UUIDv7)` parts, and **no MAC or cryptographic guarantee is
-  claimed anywhere** until width, encoding and input are decided.
+- **DEC-09** is implemented to §17.3's eight fields and verified; the owner `APPROVED` it on
+  2026-12-16 (`docs/where_we_are/others/decisions/phase0-decisions-log.md`).
+- **DEC-08** was `APPROVED` on 2026-12-16 (`hmac8` per SAD AC-039). The public-id vectors
+  still assert only the undisputed `tenantCode` + `base32(UUIDv7)` parts because the Rust
+  public-id codec is not implemented yet (see `test-vectors/public-id/NOTES.md`); **no MAC or
+  cryptographic guarantee is claimed anywhere** until the MAC vectors are added.
 

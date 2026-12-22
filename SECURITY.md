@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Phase 0 is pre-release. Only the current `main` branch is supported.
+The project is pre-release (Phase 0 closed 2026-12-16; PF in progress). Only the current `main` branch is supported.
 
 ## Reporting a vulnerability
 

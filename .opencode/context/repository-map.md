@@ -32,23 +32,21 @@ This map describes the current repository snapshot, not a permanent architecture
 | `tools/dev/` | Bootstrap, mobile rule checker, gate negative-proof fixtures and the PF parity count check (`bootstrap.sh`, `check-mobile.mjs`, `count-legacy-parity.mjs`, `prove_gates.py`, `make_gate_fixtures.py`, `README.md`). |
 | `docs/README.md` | Documentation navigation guide: directory ownership, source-by-question, document classes and naming rules. |
 | `docs/traceability.json` | Phase 0 requirement-to-implementation-to-test traceability. |
-| `docs/where_we_are/others/engineering_records/` | Engineering execution records: agent environment, evaluation, ADRs, verification/hardening reports and the documentation reorganization report. |
+| `docs/where_we_are/others/engineering_records/` | Engineering execution records: `phase-0/`, `phase-pf/`, `spikes/`, `security/`, `agent-environment/` and `reorganizations/` (the documentation reorganization reports). ADRs live at `docs/where_we_are/others/decisions/adr/`. |
 | `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` | G0-EXIT evidence matrix (VER-03), GAT-01 signed and G0-EXIT opened 2026-12-16; Phase 0 closed. |
-| `docs/where_we_are/others/engineering_records/phase-pf/` | PF execution records as of 2026-12-22: `pf-entry-report.md` (PF-T00 entry report), `pf-t02-progress-2026-12-22.md` (PF-T02 partial progress), `pf-t03-progress-2026-12-20.md` (PF-T03 partial progress), `pf-evidence.jsonl` (`EV-PF` evidence records `EV-PF-T00/T01/T02/T23`), `parity-matrix.md` + `legacy-test-count.txt` (PF-T01). |
+| `docs/where_we_are/others/engineering_records/phase-pf/` | PF execution records as of 2026-12-22: `pf-entry-report.md` (PF-T00 entry report), `pf-plan-reconciliation-2026-12-17.md`, `pf-t02-progress-2026-12-22.md` (PF-T02 partial progress), `pf-t03-progress-2026-12-20.md` (PF-T03 partial progress), `pf-evidence.jsonl` (`EV-PF` evidence records `EV-PF-T00/T01/T02/T23`), `parity-matrix.md` + `legacy-test-count.txt` (PF-T01). |
 | `docs/where_we_are/others/engineering_records/spikes/` | Spike reports `SP-01.md` (PgBouncer per-user `pool_size`) and `SP-08.md` (OpenAPI 3.1 client generators); PF-T23 closure sections added 2026-12-21 (`SP-08` Dart leg not verified, fallback recorded). |
 | `docs/where_we_are/others/decisions/adr/` | ADR files: `ADR-39..ADR-52` (PF decisions, status Approved) plus the grandfathered `adr-0001-timer-recurrence-semantics.md`. |
 | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` | PF plan v1.5; `SIG-EP-PF` signed 2026-12-19. Written Phase 1 scope decision and `EN-04`/`EN-07` resolution: `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`, `pf-decisions-log.md`. |
 | `docs/what_to_build/SAD/sad-0.8-status.md` | SAD §0.8 status matrix with path/evidence per row (DOC-05). |
-| `docs/where_we_are/remediation/` | Remediation records: master tracker, Phase 0 issue detail (`phase0/issues.md`) and dated audits. |
+| `docs/where_we_are/remediation/` | Remediation records: `MASTER_REMEDIATION_TRACKER.md`, `Issues_tree.md`, `legacy-issue-register.md`, `phase0/issues.md` and `reports/` (`m5-exit-audit.md`, `README.md`). |
 | `docs/what_to_build/BRD/` | Business requirements, the BRD writing guide and supporting source material. |
-| `docs/where_we_are/others/engineering_records/` | Binding SAD v3.2 (`SAD_v3.2.md`), decisions log, baselines and Phase 0 execution log. |
-| `docs/what_to_build/SAD/` | Historical SAD v2.1 architecture document (superseded by `docs/what_to_build/SAD/SAD_v3.2.md`); `Resource/` holds supporting material. |
-| `docs/what_to_build/General_plans/` | Accepted MVP and Phase 0 execution plans. |
-| `docs/where_we_are/remediation/` | Central issue management: `MASTER_REMEDIATION_TRACKER.md`, `audits/` and `phase0/`. |
+| `docs/what_to_build/SAD/` | Binding architecture `SAD_v3.2.md`, status matrix `sad-0.8-status.md`, superseded `historical/SAD_v2-1.md`, and `resources/`. |
+| `docs/what_to_build/General_plans/` | Accepted MVP general plan, inside `rising_up/` only. |
 | `docs/where_we_are/others/audits/` | Dated independent audit and reconciliation reports. |
-| `docs/where_we_are/remediation/phase0/` | Detailed Phase 0 technical issue specification (ISSUE-001..028). |
-| `docs/where_we_are/what_is_built/rising_up/` | Accepted component records: Phase 0 mini-plan records (`phase-0-kernel`, `phase-0-remediation`) and components (`ci-01..03`, `con-03/04`, `db-01/05`, `enf-02`); accepted and moved from `in_building/` 2026-12-20, which is empty. Acceptance is evidence-based; no per-component owner signature (`docs/where_we_are/others/decisions/component-acceptance-2026-12-20.md`). |
-| `vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `vitest.config.ts`. |
+| `docs/where_we_are/remediation/phase0/` | Phase 0 technical issue detail spec `issues.md` (`ISSUE-001..028`). |
+| `docs/where_we_are/what_is_built/rising_up/` | Accepted component records: Phase 0 mini-plan records (`phase-0-kernel`, `phase-0-remediation`) and components (`ci-01..03`, `con-03/04`, `db-01/05`, `enf-02`); accepted and moved from `in_building/` 2026-12-20. The `in_building/` directory is absent (no active tracked component). Acceptance is evidence-based; no per-component owner signature (`docs/where_we_are/others/decisions/component-acceptance-2026-12-20.md`). |
+| `legacy/ts-kernel/vitest.workspace.ts` | Defines the named `unit` and `integration` projects; both extend `legacy/ts-kernel/vitest.config.ts`. |
 | `.opencode/agents/` | One primary orchestrator and specialist subagents. |
 | `.opencode/skills/` | Reusable engineering skills, loaded on demand. |
 | `.opencode/commands/` | User-invoked task entry points. |
@@ -58,12 +56,12 @@ This map describes the current repository snapshot, not a permanent architecture
 
 ## Important implementation facts to re-check
 
-The README snapshot dated 2026-11-18 reports Phase 0 as partially complete. In the current tree:
+Phase 0 is closed: `GAT-01` signed and `G0-EXIT` opened 2026-12-16 (`docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md`). In the current tree:
 
 - `legacy/ts-kernel/apps/api` and `legacy/ts-kernel/apps/worker` source trees exist. Verify their entry points before claiming they are runnable or production-ready.
 - `legacy/ts-kernel/tools/ci/check-pools.ts`, `check-traceability.ts`, `check-dev-auth.ts`, the module generator and the Phase 0 demo exist. Verify each command before reporting PASS.
-- `vitest.workspace.ts` defines named `unit` and `integration` projects. `vitest.config.ts` supplies shared settings and aliases.
-- `.dependency-cruiser.cjs` still permits `legacy/ts-kernel/libs/modules/*/src/index.ts` in its module import exception. This is weaker than the intended public-facade-only rule.
+- `legacy/ts-kernel/vitest.workspace.ts` defines named `unit` and `integration` projects. `legacy/ts-kernel/vitest.config.ts` supplies shared settings and aliases.
+- `legacy/ts-kernel/.dependency-cruiser.cjs` rule `no-module-to-module-except-public` sets `to.pathNot` to the same module (`^libs/modules/$1/`) and `\\.public\\.ts$`, so a module may consume another module only through its `*.public.ts` facade; `src/index.ts` is not an exception. The Rust target boundaries in `server/crates/` are enforced separately by `cargo xtask check-arch`.
 - The only business module currently present is `sample`; planned academic and other product modules must not be treated as implemented.
 - `.github/workflows/ci.yml` runs the Phase 0 gates on Ubuntu with a PostgreSQL 17 service. **Observed 2026-12-16:** CI run `49907983032` at `059a02b3` green; Nightly run `49907982584` at `059a02b3` green (Rust, Web, Mobile + `flutter analyze`, Database + stage-6 parity, Supply-chain, Legacy, SP-01, ENV-01). `release.yml`, `mobile-release.yml` and `load-tests.yml` are registered placeholders whose jobs fail with `NOT IMPLEMENTED (NI-15)` (CI-03 runs `49884455963`, `49884512360`, `49884519718`). **Observed 2026-12-21:** CI run `50929490606` at `7d6cea7b` and run `50930429455` at `8648b825` green (docs/tools pushes; `database` and `legacy` jobs skipped by the path filter). **Observed 2026-12-22:** CI run `51054387756` at `b9c550c1`, run `51060418936` at `8e350d7b` and run `51061931286` at `2d95b495` green (Stage 5 database job ran and succeeded on `51060418936`/`51061931286`).
 - `npm run check` chains typecheck, lint, boundaries, agent config, contracts, money, DB/security gates and both Vitest projects.

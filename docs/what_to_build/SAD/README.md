@@ -45,7 +45,9 @@ status.
 
 ## Known, declared SAD defects
 
-The SAD does not currently pass its own consistency gate (`cargo xtask check-doc`, SAD §30.6):
+`cargo xtask check-doc` passes with 0 unrecorded violations and the 15 recorded allowlist exceptions
+(`server/xtask/doc-allowlist.txt`, DEC-15/SD-02); a green gate means "no unrecorded finding", not "the
+SAD is consistent". The SAD's own declared findings (SAD §30.6) remain:
 
 - §0.6 omits identifiers that §22.4, §26 and §28 cite. This is recorded as **SD-02** and handled by
   DEC-15's *recorded allowlist* (`server/xtask/doc-allowlist.txt`), which prints every exception it

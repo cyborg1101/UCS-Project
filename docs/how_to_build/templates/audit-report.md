@@ -1,6 +1,6 @@
 # <Scope> audit — YYYY-MM-DD
 
-> **Template.** Copy to `where_we_are/audits/<scope>-audit-YYYY-MM-DD.md`. Delete guidance in *italics*.
+> **Template.** Copy to `where_we_are/others/audits/<scope>-audit-YYYY-MM-DD.md`. Delete guidance in *italics*.
 >
 > An audit is a **dated, immutable** record of independent findings. It is never rewritten to match a
 > later state. When a later reconciliation changes a status, add a dated follow-up or update the

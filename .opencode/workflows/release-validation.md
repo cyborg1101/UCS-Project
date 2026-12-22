@@ -4,8 +4,8 @@
 
 1. Clean and understood Git diff; no unapproved temporary/generated files or secrets.
 2. Requirement/AC traceability and documentation match verified behavior.
-3. Run `npm run check` after inspecting the script and prerequisites. In this snapshot it includes typecheck, lint, dependency boundaries, the agent-configuration checker and Vitest tests.
-4. Run relevant specialist checks only when their scripts exist in the current `package.json` and their target files/prerequisites exist. Current snapshot includes `check:grants`, `check:rls`, `check:indexes`, `check:money`, `check:contracts`, and `check:agent-config` after V2 is installed. Do not assume missing `check:pools`, `check:traceability`, or `check:dev-auth` targets exist.
+3. Run `npm run check` in `legacy/ts-kernel/` after inspecting the script and prerequisites. In this snapshot it chains typecheck, lint, check:boundaries, check:agent-config, check:contracts, check:money, check:grants, check:rls, check:indexes, check:pools, check:traceability, check:dev-auth and test. These are legacy-oracle checks; they do not replace the Rust target gates.
+4. Run the Rust target gates from `server/` (for example `cargo xtask check-arch`, `check-pools`, `check-sql`, `check-runtime`, `check-legacy`, `check-doc`, `check-trace`, `check-contracts`, `migrate`, `gen`, `vectors`), the `justfile` recipes where applicable, and the stages recorded in `.github/workflows/ci.yml`. Run a check only when its script/target and prerequisites exist; do not assume a missing script or target exists.
 5. Run migration validation on a disposable/test database where available; never target production or a shared database.
 6. Obtain independent Code Review and Security review for applicable changes.
 7. Run implementation verification against every in-scope acceptance criterion.

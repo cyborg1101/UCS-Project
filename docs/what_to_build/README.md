@@ -11,7 +11,7 @@ Nothing here records whether work is done; that belongs in `../where_we_are/`.
 | `SAD/historical/SAD_v2-1.md` | SAD v2.1 | **Superseded / historical** |
 | `SAD/resources/` | Function-layer classification and all-functions-by-module analysis | Supporting analysis |
 | `General_plans/rising_up/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
-| `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Draft for review |
+| `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Execution plan for Phase 0 (Phase 0 closed 2026-12-16; plan body not edited) |
 | `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
 | `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) execution plan + TDD technical plan (`EP-PF` / `TTP-PF` v1.5) | **Approved** — `SIG-EP-PF` signed 2026-12-19 (on the owner's behalf under explicit owner instruction); all entry conditions `EN-01..EN-07` met; `EN-04` written Phase 1 scope decision in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md` |
 
@@ -25,7 +25,8 @@ what_to_build/
 │   └── rising_up/          # the accepted MVP general plan lives here, and only here
 └── Mini_plans/             # one folder per phase of the general plan
     ├── phase-0-kernel/plan.md
-    └── phase-0-remediation/plan.md
+    ├── phase-0-remediation/plan.md
+    └── phase-pf-platform-foundations/plan.md
 ```
 
 `General_plans/` holds nothing except `rising_up/`. The plan files that used to sit directly under

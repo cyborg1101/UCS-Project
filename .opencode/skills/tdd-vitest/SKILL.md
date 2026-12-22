@@ -15,4 +15,4 @@ metadata:
 4. Run targeted tests, then relevant regression suites and checks.
 5. Refactor only while the behavior remains covered and tests stay green.
 
-Use the live `vitest.config.ts` and package scripts. The supplied snapshot has a single Vitest configuration and does not define named `unit`/`integration` projects, even though split scripts are referenced in `package.json`; verify before using them. Unit tests suit pure logic. RLS, grants, transaction semantics, Outbox persistence and Relay behavior require real PostgreSQL and real app roles, not mocks. Never delete, skip or weaken a failing test to obtain green.
+Use the live `legacy/ts-kernel/vitest.config.ts`, `legacy/ts-kernel/vitest.workspace.ts` and `legacy/ts-kernel/package.json` scripts. The workspace defines named `unit` and `integration` projects used by `test:unit` (`--project unit`) and `test:integration` (`--project integration`); verify the live configuration before using them. Unit tests suit pure logic. RLS, grants, transaction semantics, Outbox persistence and Relay behavior require real PostgreSQL and real app roles, not mocks. Never delete, skip or weaken a failing test to obtain green.

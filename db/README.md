@@ -95,7 +95,7 @@ Uses §12.9 "Safety" plus the gates:
 
 `cargo xtask check-sql` (exit code 43) enforces the last four.
 
-### `SECURITY DEFINER` and `search_path` (DEC-13 — open)
+### `SECURITY DEFINER` and `search_path` (DEC-13 — APPROVED 2026-12-16)
 
 SAD §12.2 says `SET search_path = pg_catalog, {schema}`. Applying that literally
 re-opens the temp-table shadowing hole that `0009_public_schema_hardening.sql` in the
@@ -103,18 +103,18 @@ legacy chain closed (SD-01 in the plan): PostgreSQL searches `pg_temp` **first**
 is absent from `search_path`, so one unqualified relation reference in a new definer
 function silently resolves to an attacker's temp table.
 
-Working value while DEC-13 is unresolved: **keep the hardened spelling**
+The owner approved DEC-13 on 2026-12-16 (`docs/where_we_are/others/decisions/phase0-decisions-log.md`)
+with the hardened spelling:
 
 ```sql
 SET search_path = {schema}, public, pg_temp     -- pg_temp LAST
 ```
 
-`public` stays because `pgcrypto` (`sha256`, `gen_random_uuid`) lives there. This is the
-knowledge-preserving option, recorded in `docs/where_we_are/others/decisions/phase0-decisions-log.md` as
-`PENDING-CONFIRM`. Consequence: `cargo xtask check-sql` reports
-`SQL-SECDEF-POLICY-UNDECIDED` for every definer function and **fails by design** — the
-gate refuses to guess (see `server/xtask/sql-policy.toml`). The equivalent invariant is
-proven by `db/tests/invariants.sql` instead, and the gate's other rules keep their own
+`public` stays because `pgcrypto` (`sha256`, `gen_random_uuid`) lives there. The policy
+is recorded in `server/xtask/sql-policy.toml` (`search_path_mode = "REQUIRE"`), with one
+recorded exception (`messaging.outbox_unpublished_age = public, pg_temp`), and
+`cargo xtask check-sql` enforces it (exit code 43). The equivalent invariant is also
+proven by `db/tests/invariants.sql` (I-3), and the gate's other rules keep their own
 negative proofs.
 
 ## Applying it
