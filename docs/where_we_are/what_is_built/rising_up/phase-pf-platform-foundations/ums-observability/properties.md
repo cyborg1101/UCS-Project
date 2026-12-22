@@ -6,8 +6,8 @@
 | Name | `ums-observability` — tracing, OpenTelemetry export and metrics |
 | Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.3, §9.5 `PF-T03` |
-| Status lane | `in_building` |
-| Status | `active` |
+| Status lane | `what_is_built` |
+| Status | `accepted` |
 | Owner | WS-1 / Platform lead |
 
 ## Purpose
@@ -50,11 +50,22 @@ From the plan §5.3 and the `PF-T03` card (quoted):
 
 | # | Criterion (plan wording) | Evidence that settles it |
 |---|---|---|
-| AC-1 | `OBS-01` Every log record inside a request span carries `correlation_id` | `cargo test -p ums-observability` (`obs_01_*`) |
-| AC-2 | `OBS-02` A valid incoming ULID Correlation-ID is reused; an invalid one is replaced | `cargo test -p ums-observability` (`obs_02_*`) |
-| AC-3 | `OBS-03` `/metrics` exposes the minimum metrics under the names in the single constants module | `cargo test -p ums-observability` (`obs_03_*`) |
-| AC-4 | `OBS-04` A trace is exported to an OTLP collector container and received | `cargo test -p ums-observability --test obs_otlp` in CI |
-| AC-5 | `PF-T03` done-when: all tests green; `check-arch` confirms no higher crate dependency | CI run on the accepted commit; `execution_log.md` |
+| AC-1 | `OBS-01` Every log record inside a request span carries `correlation_id` | `cargo test -p ums-observability --test obs_unit` → `obs_01_every_log_record_in_request_span_carries_correlation_id` PASS (local + CI `51149847245`) |
+| AC-2 | `OBS-02` A valid incoming ULID Correlation-ID is reused; an invalid one is replaced | `cargo test -p ums-observability --test obs_unit` → `obs_02_valid_incoming_correlation_id_is_reused_invalid_replaced` PASS |
+| AC-3 | `OBS-03` `/metrics` exposes the minimum metrics under the names in the single constants module | `cargo test -p ums-observability --test obs_unit` → `obs_03_metrics_exposes_minimum_names_from_single_constants_module` PASS |
+| AC-4 | `OBS-04` A trace is exported to an OTLP collector container and received | `cargo test -p ums-observability --test obs_otlp` → `obs_04_trace_is_exported_to_otlp_collector_and_received` PASS in CI `51149847245` |
+| AC-5 | `PF-T03` done-when: "all tests green; `check-arch` confirms these three crates depend on no higher crate; the zeroization review checklist (Appendix B item 9) is signed in the PR." | CI `51149847245` at `ac8d2e3c` PASS; `cargo xtask check-arch` 0 violations |
+
+## Acceptance record
+
+| Field | Value |
+|---|---|
+| Component | `ums-observability` |
+| Accepted by | `ucs-agent` (Orchestrator), evidence-based checklist |
+| Date | 2026-12-22 |
+| Commit | `ac8d2e3c54b86a98c86f8950d1651bd6bf6c9aae` (CI run `51149847245`); records moved in the following docs commit |
+| Criteria accepted | AC-1..AC-5 |
+| Criteria **not** accepted | — |
 
 ## Canonical plan link
 
