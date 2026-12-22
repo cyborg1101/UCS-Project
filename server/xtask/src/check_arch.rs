@@ -7,6 +7,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use cargo_metadata::DependencyKind;
+
 use crate::gate::{Gate, Verdict, Violation};
 
 /// Interface crates may not depend on these (DR-A4).
@@ -14,6 +16,9 @@ const FORBIDDEN_FOR_INTERFACE: [&str; 3] = ["sqlx", "axum", "tokio"];
 
 /// Packages allowed to depend on implementation crates (DR-A2).
 const IMPL_CONSUMERS: [&str; 2] = ["ums-server", "ums-system-tests"];
+
+/// The test kit is a dev-dependency only (plan §7.2, SAD §10.3).
+const TEST_KIT: &str = "ums-test-kit";
 
 /// The gate.
 #[derive(Debug, Default, Clone, Copy)]
@@ -46,7 +51,25 @@ impl Gate for CheckArch {
     }
 }
 
-fn kind_of(name: &str) -> CrateKind {
+fn kind_of(pkg: &cargo_metadata::Package) -> CrateKind {
+    if is_internal(pkg) {
+        CrateKind::Internal
+    } else {
+        kind_of_name(&pkg.name)
+    }
+}
+
+/// A package under `crates/internal/` is shared build tooling, not a domain layer.
+fn is_internal(pkg: &cargo_metadata::Package) -> bool {
+    pkg.manifest_path
+        .as_std_path()
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::file_name)
+        .is_some_and(|name| name == "internal")
+}
+
+fn kind_of_name(name: &str) -> CrateKind {
     if name == "ums-server" || name == "ums-system-tests" || name == "xtask" {
         CrateKind::Root
     } else if let Some(rest) = name.strip_prefix("ums-") {
@@ -87,18 +110,27 @@ enum CrateKind {
     Platform,
     Interface,
     Implementation,
+    Internal,
     Root,
 }
 
-/// Evaluate DR-A1..A5 over resolved metadata.
+/// Evaluate DR-A1..A5 plus the PF internal-crate and test-kit rules over resolved metadata.
 #[must_use]
 pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
     let mut violations = Vec::new();
+    let kinds: BTreeMap<&str, CrateKind> = meta
+        .packages
+        .iter()
+        .map(|pkg| (pkg.name.as_str(), kind_of(pkg)))
+        .collect();
 
     for pkg in &meta.packages {
-        let from_kind = kind_of(&pkg.name);
+        let from_kind = kind_of(pkg);
         for dep in &pkg.dependencies {
-            let to_kind = kind_of(&dep.name);
+            let to_kind = kinds
+                .get(dep.name.as_str())
+                .copied()
+                .unwrap_or_else(|| kind_of_name(&dep.name));
 
             // DR-A1: an implementation crate does not depend on another module's
             // implementation crate.
@@ -123,6 +155,32 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
                     format!(
                         "{} depends on implementation crate {}; only {:?} may",
                         pkg.name, dep.name, IMPL_CONSUMERS
+                    ),
+                ));
+            }
+
+            // ARCH-INTERNAL-CONSUMER: `crates/internal/` is shared build tooling.
+            // Only a composition root (xtask, ums-server, ums-system-tests) may use
+            // it; a platform, interface or module crate may not.
+            if to_kind == CrateKind::Internal && from_kind != CrateKind::Root {
+                violations.push(Violation::new(
+                    "ARCH-INTERNAL-CONSUMER",
+                    format!(
+                        "{} depends on internal crate {}; only a composition root may",
+                        pkg.name, dep.name
+                    ),
+                ));
+            }
+
+            // ARCH-TEST-KIT-DEV: `ums-test-kit` is a dev-dependency only (plan §7.2).
+            // A normal or build dependency would ship test containers and fixtures
+            // into production code.
+            if dep.name == TEST_KIT && dep.kind != DependencyKind::Development {
+                violations.push(Violation::new(
+                    "ARCH-TEST-KIT-DEV",
+                    format!(
+                        "{} depends on {} as {:?}; only a dev-dependency is allowed",
+                        pkg.name, dep.name, dep.kind
                     ),
                 ));
             }
@@ -190,13 +248,22 @@ pub fn evaluate(meta: &cargo_metadata::Metadata) -> Verdict {
 
 fn build_interface_graph(meta: &cargo_metadata::Metadata) -> BTreeMap<String, Vec<String>> {
     let mut graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let kinds: BTreeMap<&str, CrateKind> = meta
+        .packages
+        .iter()
+        .map(|pkg| (pkg.name.as_str(), kind_of(pkg)))
+        .collect();
     for pkg in &meta.packages {
-        if kind_of(&pkg.name) != CrateKind::Interface {
+        if kind_of(pkg) != CrateKind::Interface {
             continue;
         }
         let entry = graph.entry(pkg.name.clone()).or_default();
         for dep in &pkg.dependencies {
-            if kind_of(&dep.name) == CrateKind::Interface {
+            let to_kind = kinds
+                .get(dep.name.as_str())
+                .copied()
+                .unwrap_or_else(|| kind_of_name(&dep.name));
+            if to_kind == CrateKind::Interface {
                 entry.push(dep.name.clone());
             }
         }
@@ -223,14 +290,14 @@ fn allowlisted_interface_edge(meta: &cargo_metadata::Metadata, from: &str, to: &
 
 #[cfg(test)]
 mod tests {
-    use super::{is_platform, kind_of, CrateKind};
+    use super::{is_platform, kind_of_name, CrateKind};
 
     #[test]
     fn classifies_crates() {
-        assert_eq!(kind_of("ums-problem"), CrateKind::Platform);
-        assert_eq!(kind_of("ums-exam-api"), CrateKind::Interface);
-        assert_eq!(kind_of("ums-exam"), CrateKind::Implementation);
-        assert_eq!(kind_of("ums-server"), CrateKind::Root);
+        assert_eq!(kind_of_name("ums-problem"), CrateKind::Platform);
+        assert_eq!(kind_of_name("ums-exam-api"), CrateKind::Interface);
+        assert_eq!(kind_of_name("ums-exam"), CrateKind::Implementation);
+        assert_eq!(kind_of_name("ums-server"), CrateKind::Root);
         assert!(is_platform("test-kit"));
     }
 }
