@@ -184,7 +184,7 @@ Keep these responsibilities separate:
 
 Use native OpenCode project paths and the V2 Markdown formats already used in this repository. Do not introduce Claude Code-only configuration or assume that an OpenCode feature exists without checking the installed version/documentation.
 
-After changing `opencode.json`, `.opencode/`, or these agent instructions, run the agent-config gate from `legacy/ts-kernel`: `npm run check:agent-config` (runs `node tools/ci/check-agent-config.mjs`; the checker resolves the repository root automatically and accepts `UCS_REPO_ROOT` as an override). The gate validates the native OpenCode V2 configuration structure, permission rules, agent/command/Skill references, component-record presence and local paths; it does not evaluate model behavior or prove application correctness. Observed PASS on 2026-12-22 (`check:agent-config OK — OpenCode V2 permissions validated for 10 agents (31 global rules, 9 specialists).`).
+After changing `opencode.json`, `.opencode/`, or these agent instructions, run the agent-config gate from `legacy/ts-kernel`: `npm run check:agent-config` (runs `node tools/ci/check-agent-config.mjs`; the checker resolves the repository root automatically and accepts `UCS_REPO_ROOT` as an override). The gate validates the native OpenCode V2 configuration structure, permission rules, agent/command/Skill references, component-record presence and local paths; it does not evaluate model behavior or prove application correctness. Observed PASS on 2026-12-22 (`check:agent-config OK — OpenCode V2 permissions validated for 10 agents (29 global rules, 9 specialists).`).
 
 ## 8. Agent coordination and handoffs
 

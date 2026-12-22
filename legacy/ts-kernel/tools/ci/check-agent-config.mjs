@@ -71,6 +71,15 @@ const V1_TOP_LEVEL_KEYS = [
   'attachment', 'reference', 'plugin', 'mode', 'small_model', 'autoupdate',
   'autoshare', 'disabled_providers', 'enabled_providers',
 ];
+// Native V2 keys this repository config is allowed to use. Anything else
+// (notably the V2 `agents`/`commands` maps) could override agent definitions
+// or global guards outside the reviewed file-based roster and is rejected.
+const ALLOWED_TOP_LEVEL_KEYS = new Set(['$schema', 'default_agent', 'experimental', 'watcher', 'permissions']);
+const ALLOWED_EXPERIMENTAL_KEYS = new Set(['todo', 'subagent_depth']);
+const ALLOWED_WATCHER_KEYS = new Set(['ignore']);
+const ALLOWED_AGENT_FRONTMATTER_KEYS = new Set([
+  'description', 'mode', 'model', 'steps', 'permissions', 'hidden', 'color', 'disabled', 'request',
+]);
 
 // OpenCode's documented default base policy, applied before global rules.
 const DEFAULT_BASE = [
@@ -143,13 +152,14 @@ function escapeRegExp(value) {
 }
 
 function globToRegExp(pattern) {
+  // Mirrors the OpenCode v2.6.4 runtime matcher: '*' and '**' both match any
+  // characters (including '/'), '?' matches one character, everything else is
+  // literal. In particular '**/.env*' keeps the literal '/' and does not match
+  // a root-level '.env'.
   let out = '^';
   let i = 0;
   while (i < pattern.length) {
-    if (pattern.startsWith('**/', i)) {
-      out += '(?:.*/)?';
-      i += 3;
-    } else if (pattern.startsWith('**', i)) {
+    if (pattern.startsWith('**', i)) {
       out += '.*';
       i += 2;
     } else if (pattern[i] === '*') {
@@ -261,6 +271,7 @@ function parseFrontmatter(content, label) {
   }
   const lines = m[1].split(/\r?\n/);
   const fields = {};
+  const seenKeys = new Set();
   let permissions;
   let i = 0;
   while (i < lines.length) {
@@ -277,6 +288,10 @@ function parseFrontmatter(content, label) {
     }
     const key = top[1];
     const rest = top[2];
+    if (seenKeys.has(key)) {
+      fail(`${label}: duplicate frontmatter key "${key}"`);
+    }
+    seenKeys.add(key);
     if (key === 'permissions') {
       if (rest.startsWith('[')) {
         try {
@@ -364,9 +379,11 @@ if (config) {
   if (typeof config !== 'object' || Array.isArray(config)) {
     fail('opencode.json: root must be an object');
   } else {
-    for (const key of V1_TOP_LEVEL_KEYS) {
-      if (key in config) {
+    for (const key of Object.keys(config)) {
+      if (V1_TOP_LEVEL_KEYS.includes(key)) {
         fail(`opencode.json: V1/deprecated top-level field "${key}" is not the native V2 shape`);
+      } else if (!ALLOWED_TOP_LEVEL_KEYS.has(key)) {
+        fail(`opencode.json: top-level field "${key}" is not allowed by this repository's reviewed V2 configuration`);
       }
     }
     if (config.$schema !== 'https://opencode.ai/config.json') {
@@ -375,11 +392,15 @@ if (config) {
     if (config.default_agent !== 'ucs-orchestrator') {
       fail('opencode.json: default_agent must be "ucs-orchestrator"');
     }
-    if (config.model) warn('opencode.json: a default model is pinned; the environment is intended to leave model choice to the user');
     const experimental = config.experimental;
     if (!experimental || typeof experimental !== 'object' || Array.isArray(experimental)) {
       fail('opencode.json: missing experimental object (requires todo and subagent_depth)');
     } else {
+      for (const key of Object.keys(experimental)) {
+        if (!ALLOWED_EXPERIMENTAL_KEYS.has(key)) {
+          fail(`opencode.json: experimental field "${key}" is not allowed by this repository's reviewed V2 configuration`);
+        }
+      }
       if (experimental.todo !== true) {
         fail('opencode.json: experimental.todo must be true so agents can use todowrite');
       }
@@ -389,20 +410,28 @@ if (config) {
     }
     if (!config.watcher || typeof config.watcher !== 'object' || Array.isArray(config.watcher)) {
       fail('opencode.json: missing watcher object');
-    } else if (!Array.isArray(config.watcher.ignore) || config.watcher.ignore.length === 0) {
-      fail('opencode.json: watcher.ignore must be a non-empty array of patterns');
     } else {
-      for (const pattern of config.watcher.ignore) {
-        if (typeof pattern !== 'string' || pattern.trim() === '') {
-          fail('opencode.json: watcher.ignore entries must be non-empty strings');
+      for (const key of Object.keys(config.watcher)) {
+        if (!ALLOWED_WATCHER_KEYS.has(key)) fail(`opencode.json: watcher field "${key}" is not allowed`);
+      }
+      if (!Array.isArray(config.watcher.ignore) || config.watcher.ignore.length === 0) {
+        fail('opencode.json: watcher.ignore must be a non-empty array of patterns');
+      } else {
+        for (const pattern of config.watcher.ignore) {
+          if (typeof pattern !== 'string' || pattern.trim() === '') {
+            fail('opencode.json: watcher.ignore entries must be non-empty strings');
+          }
         }
       }
     }
     configRules = validateRuleset('opencode.json.permissions', config.permissions);
     if (configRules) {
+      for (const [index, rule] of configRules.entries()) {
+        if (rule.action === 'edit' || rule.action === 'subagent') {
+          fail(`opencode.json.permissions[${index}]: ${rule.action} rules must be declared per agent, not globally (global rules are appended after built-in agent rules)`);
+        }
+      }
       const global = [...DEFAULT_BASE, ...configRules];
-      expectEffect('opencode.json.permissions', global, 'edit', '*', 'allow');
-      expectEffect('opencode.json.permissions', global, 'subagent', '*', 'allow');
       expectEffect('opencode.json.permissions', global, 'skill', '*', 'allow');
       expectEffect('opencode.json.permissions', global, 'webfetch', '*', 'allow');
       expectEffect('opencode.json.permissions', global, 'websearch', '*', 'allow');
@@ -410,9 +439,12 @@ if (config) {
 
       expectEffect('opencode.json.permissions', global, 'read', 'src/app.ts', 'allow');
       expectEffect('opencode.json.permissions', global, 'read', '.env', 'ask');
+      expectEffect('opencode.json.permissions', global, 'read', '.env.local', 'ask');
       expectEffect('opencode.json.permissions', global, 'read', 'src/.env.local', 'ask');
       expectEffect('opencode.json.permissions', global, 'read', '.env.example', 'allow');
+      expectEffect('opencode.json.permissions', global, 'read', 'server.pem', 'ask');
       expectEffect('opencode.json.permissions', global, 'read', 'secrets/server.pem', 'ask');
+      expectEffect('opencode.json.permissions', global, 'read', 'id.key', 'ask');
       expectEffect('opencode.json.permissions', global, 'read', 'secrets/key.key', 'ask');
 
       expectEffect('opencode.json.permissions', global, 'external_directory', '/tmp/other/file', 'ask');
@@ -445,10 +477,37 @@ if (config) {
 // ---------------------------------------------------------------------------
 // agents
 // ---------------------------------------------------------------------------
+function markdownFilesRecursive(dir) {
+  const found = [];
+  const abs = path.resolve(root, dir);
+  if (!fs.existsSync(abs)) return found;
+  for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
+      found.push(...markdownFilesRecursive(rel));
+    } else if (entry.name.endsWith('.md')) {
+      found.push(rel);
+    }
+  }
+  return found.sort();
+}
+
+// OpenCode v2.6.4 also discovers agent files under agent/, mode/ and modes/.
+// Any such file could shadow or append permissions to a roster agent.
+for (const alternate of ['.opencode/agent', '.opencode/mode', '.opencode/modes']) {
+  for (const found of markdownFilesRecursive(alternate)) {
+    fail(`${found}: alternate agent directory is not allowed; keep agent files flat under .opencode/agents/`);
+  }
+}
+
 const agentsDir = '.opencode/agents';
-const agentFiles = exists(agentsDir)
-  ? fs.readdirSync(path.resolve(root, agentsDir)).filter((f) => f.endsWith('.md')).map((f) => `${agentsDir}/${f}`).sort()
-  : [];
+const agentFiles = markdownFilesRecursive(agentsDir);
+for (const file of agentFiles) {
+  if (path.posix.dirname(file) !== agentsDir) {
+    fail(`${file}: nested agent files are not allowed; keep agent files flat under .opencode/agents/`);
+  }
+}
 for (const name of EXPECTED) {
   if (!agentFiles.includes(`${agentsDir}/${name}.md`)) fail(`${agentsDir}: missing required agent ${name}.md`);
 }
@@ -467,6 +526,15 @@ for (const file of agentFiles) {
   if (!fm) continue;
   for (const key of ['permission', 'tools', 'temperature', 'top_p', 'prompt', 'maxSteps', 'disable']) {
     if (key in fm.fields) fail(`${file}: V1/deprecated frontmatter field "${key}" is not native V2`);
+  }
+  if ('name' in fm.fields) {
+    fail(`${file}: frontmatter name is not allowed; the agent ID is derived from the flat file name`);
+  }
+  for (const key of Object.keys(fm.fields)) {
+    if (!ALLOWED_AGENT_FRONTMATTER_KEYS.has(key)
+      && !['permission', 'tools', 'temperature', 'top_p', 'prompt', 'maxSteps', 'disable', 'name'].includes(key)) {
+      fail(`${file}: frontmatter field "${key}" is not allowed by this repository's reviewed agent schema`);
+    }
   }
   for (const key of ['description', 'mode', 'steps']) {
     if (fm.fields[key] === undefined || fm.fields[key] === '') fail(`${file}: missing frontmatter \`${key}\``);
@@ -494,10 +562,32 @@ for (const file of agentFiles) {
 
   const effective = [...DEFAULT_BASE, ...(configRules ?? []), ...agentRules];
 
+  // Sensitive reads and external-directory boundaries apply to every agent.
+  for (const [resource, expected] of [
+    ['.env', 'ask'],
+    ['.env.local', 'ask'],
+    ['src/.env.local', 'ask'],
+    ['.env.example', 'allow'],
+    ['server.pem', 'ask'],
+    ['secrets/server.pem', 'ask'],
+    ['id.key', 'ask'],
+    ['secrets/key.key', 'ask'],
+  ]) {
+    expectEffect(file, effective, 'read', resource, expected);
+  }
+  expectEffect(file, effective, 'external_directory', '/tmp/other/file', 'ask');
+  expectEffect(file, effective, 'external_directory', '/data/data/com.termux/files/home/UCS-Project/file', 'allow');
+  expectEffect(file, effective, 'external_directory', '/data/data/com.termux/files/usr/tmp/opencode/file', 'allow');
+
   if (READ_ONLY.has(name)) {
     expectEffect(file, effective, 'edit', '*', 'deny');
     expectEffect(file, effective, 'subagent', '*', 'deny');
     expectEffect(file, effective, 'shell', '*', 'ask');
+    for (const rule of agentRules) {
+      if (rule.action === 'shell' && rule.effect === 'allow') {
+        fail(`${file}: read-only agent must not contain an agent-level shell allow rule (${rule.resource})`);
+      }
+    }
     for (const command of [
       'git add file', 'git commit -m x', 'git checkout -- file', 'git restore file',
       'git reset --hard', 'git clean -fd', 'git push origin main', 'git switch main',

@@ -71,7 +71,7 @@ Critical path (plan §9.4): `T00 → T23 (SP-01) → T02 → T03 → T06 → T07
 | `git rev-parse origin/main main` | both `6ab7b14f` — in sync |
 | `cargo metadata --no-deps --format-version 1` | **PASS** — 50 workspace members |
 | `cargo --version` | **PASS** — 1.100.1 |
-| `cd legacy/ts-kernel && npm run check:agent-config` (or `node tools/ci/check-agent-config.mjs` from `legacy/ts-kernel`) | **PASS** - `check:agent-config OK — OpenCode V2 permissions validated for 10 agents (31 global rules, 9 specialists).` (observed 2026-12-22) |
+| `cd legacy/ts-kernel && npm run check:agent-config` (or `node tools/ci/check-agent-config.mjs` from `legacy/ts-kernel`) | **PASS** - `check:agent-config OK — OpenCode V2 permissions validated for 10 agents (29 global rules, 9 specialists).` (observed 2026-12-22) |
 | `cargo test -p ums-problem` | **BLOCKED** — this Windows host has no MSVC linker (`linker link.exe not found`); `DEC-17` verification environment is Linux GitHub Actions `ubuntu-latest` |
 | `just --version` | **BLOCKED** — `just` is not installed on this host; run the equivalent `cargo xtask ...` commands directly |
 | Full `just check` / CI / Nightly on this head | **NOT RUN** here; the last recorded green runs are CI `50929490606`@`7d6cea7b`, `50930429455`@`8648b825`, `51054387756`@`b9c550c1`, `51060418936`@`8e350d7b`, `51061931286`@`2d95b495` (recorded in `.opencode/context/repository-map.md`) |
