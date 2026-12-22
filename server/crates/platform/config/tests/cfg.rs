@@ -17,7 +17,7 @@ use ums_problem::{CorrelationId, DomainError, ErrorCode, Problem};
 use ums_test_kit::openbao::SealedOpenBao;
 use zeroize::Zeroize;
 
-static CONTAINER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static CONTAINER_LOCK: Mutex<()> = Mutex::new(());
 
 const PASSWORD_PATH: &str = "kv/ucs/database#password";
 
@@ -243,43 +243,54 @@ async fn cfg_02_secret_never_appears_in_tracing_output() {
 }
 
 // trace: PF-T03, CFG-03, SAD-15.4, SAD-12.2
-#[tokio::test]
-async fn cfg_03_real_secret_from_sealed_then_unsealed_openbao() {
-    let _guard = CONTAINER_LOCK.lock().await;
+#[test]
+fn cfg_03_real_secret_from_sealed_then_unsealed_openbao() {
+    let _guard = CONTAINER_LOCK.lock().unwrap();
     let canary = "CANARY-CFG-03-5e2b7a91";
     let bao = SealedOpenBao::start().unwrap();
     let token = prepare_openbao(&bao, canary);
 
     let source = OpenBaoSource::new(bao.addr(), Secret::new(token.into_bytes()), "secret");
-    let secret = source
-        .read(PASSWORD_PATH)
-        .await
-        .expect("KV read must succeed")
-        .expect("secret must exist");
-    assert_eq!(secret.expose(), canary.as_bytes());
-    assert!(
-        source
-            .read("kv/ucs/missing#password")
+    // testcontainers' sync runner owns a Tokio runtime; start the container
+    // before creating this test's runtime for the async OpenBao calls.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let secret = source
+            .read(PASSWORD_PATH)
             .await
-            .expect("missing read must not fail")
-            .is_none(),
-        "missing secret must return None"
-    );
+            .expect("KV read must succeed")
+            .expect("secret must exist");
+        assert_eq!(secret.expose(), canary.as_bytes());
+        assert!(
+            source
+                .read("kv/ucs/missing#password")
+                .await
+                .expect("missing read must not fail")
+                .is_none(),
+            "missing secret must return None"
+        );
 
-    let plaintext = Secret::new(b"cfg-03-transit-plaintext".to_vec());
-    let ciphertext = source
-        .transit_encrypt("ucs-test", &plaintext)
-        .await
-        .expect("transit encrypt must succeed");
-    assert!(
-        !ciphertext.contains("cfg-03-transit-plaintext"),
-        "ciphertext must not contain the plaintext"
-    );
-    let opened = source
-        .transit_decrypt("ucs-test", &ciphertext)
-        .await
-        .expect("transit decrypt must succeed");
-    assert_eq!(opened.expose(), plaintext.expose());
+        let plaintext = Secret::new(b"cfg-03-transit-plaintext".to_vec());
+        let ciphertext = source
+            .transit_encrypt("ucs-test", &plaintext)
+            .await
+            .expect("transit encrypt must succeed");
+        assert!(
+            !ciphertext.contains("cfg-03-transit-plaintext"),
+            "ciphertext must not contain the plaintext"
+        );
+        let opened = source
+            .transit_decrypt("ucs-test", &ciphertext)
+            .await
+            .expect("transit decrypt must succeed");
+        assert_eq!(opened.expose(), plaintext.expose());
+    });
+    drop(runtime);
+    drop(source);
+    drop(bao);
 }
 
 // trace: PF-T03, CFG-04, SAD-15.9
@@ -312,9 +323,9 @@ async fn cfg_04_openbao_unavailable_at_startup_fails_fast() {
 }
 
 // trace: PF-T03, CFG-05, SAD-15.9, SAD-5.16
-#[tokio::test]
-async fn cfg_05_openbao_stops_after_startup_loaded_secrets_keep_working() {
-    let _guard = CONTAINER_LOCK.lock().await;
+#[test]
+fn cfg_05_openbao_stops_after_startup_loaded_secrets_keep_working() {
+    let _guard = CONTAINER_LOCK.lock().unwrap();
     let canary = "CANARY-CFG-05-2c7d4b10";
     let bao = SealedOpenBao::start().unwrap();
     let token = prepare_openbao(&bao, canary);
@@ -324,9 +335,14 @@ async fn cfg_05_openbao_stops_after_startup_loaded_secrets_keep_working() {
         reads: Arc::clone(&reads),
     };
     let env = base_env(PASSWORD_PATH);
-    let settings = load_with(Role::Api, &source, |key| env.get(key).cloned())
-        .await
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let settings = runtime
+        .block_on(load_with(Role::Api, &source, |key| env.get(key).cloned()))
         .expect("config must load");
+    drop(runtime);
     assert_eq!(reads.load(Ordering::SeqCst), 1, "one startup read");
 
     let db = settings.db.as_ref().expect("api role has db settings");
