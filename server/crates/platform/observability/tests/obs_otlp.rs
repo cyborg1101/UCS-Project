@@ -59,14 +59,26 @@ fn obs_04_trace_is_exported_to_otlp_collector_and_received() {
     );
 
     let endpoint = format!("http://127.0.0.1:{port}");
-    let guard = ums_observability::init_otlp_tracing(&endpoint, "ucs-observability-test")
-        .expect("OTLP tracing initialises");
-    {
-        let span = tracing::info_span!("obs_04_probe_span", marker = "obs-04");
-        let _entered = span.enter();
-        tracing::info!(target: "obs_otlp_test", "obs-04 export probe");
-    }
-    guard.shutdown().expect("provider flushes");
+    // The tonic/hyper OTLP exporter needs a Tokio runtime context; the
+    // container was started outside it because testcontainers' sync runner
+    // owns its own runtime.
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("test runtime builds");
+    let shutdown = {
+        let _entered = runtime.enter();
+        let guard = ums_observability::init_otlp_tracing(&endpoint, "ucs-observability-test")
+            .expect("OTLP tracing initialises");
+        {
+            let span = tracing::info_span!("obs_04_probe_span", marker = "obs-04");
+            let _span_entered = span.enter();
+            tracing::info!(target: "obs_otlp_test", "obs-04 export probe");
+        }
+        guard.shutdown()
+    };
+    drop(runtime);
+    shutdown.expect("provider flushes");
 
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut received = false;
