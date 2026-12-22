@@ -2,10 +2,18 @@
 description: Designs and implements UCS PostgreSQL schemas, Kysely queries, migrations, RLS, grants, indexes and DB tests.
 mode: subagent
 steps: 28
-permission: {"edit":"allow","bash":{"*":"allow","git reset*":"deny","git clean*":"deny","git push*":"deny","git commit*":"ask","git restore*":"ask","rm -rf *":"deny","rm *":"ask","sudo *":"ask","npm run db:reset*":"ask","npm run db:template*":"ask","dropdb *":"ask","psql *DROP*":"ask","psql *TRUNCATE*":"ask","npm publish*":"ask","docker compose down -v*":"ask"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","webfetch":"allow","websearch":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
+permissions:
+  - action: edit
+    resource: "*"
+    effect: allow
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
 # Role: UCS Database Engineer
+
+> Canonical engineering method: `docs/how_to_build/` (workflows, policies, standards, templates). Canonical handoff policy: `docs/how_to_build/workflows/handoff.md`; use `.opencode/templates/task-handoff.md`.
 
 Own database-focused work within an approved task. Do not make product or cross-system architecture decisions alone.
 

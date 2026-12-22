@@ -1,6 +1,13 @@
 # Identifier conventions
 
-IDs are **inherited from the plans and the tracker**. Documentation work never renumbers them.
+> **Class:** Standard (reference) · **Obligation:** Mandatory (**MUST**).
+> **Canonical owner:** `docs/how_to_build/standards/identifier-conventions.md` — which prefix belongs to which plan and
+> the rule that IDs are never reused or renumbered. Issue states are in
+> `docs/how_to_build/standards/terminology.md`; issue registration is
+> `docs/how_to_build/workflows/issue-handling.md`; ADR numbering is in
+> `docs/how_to_build/policies/adr-process.md`.
+
+IDs are **inherited from the plans and the tracker**. Documentation work MUST NOT renumber them.
 
 ## Ownership of each prefix
 

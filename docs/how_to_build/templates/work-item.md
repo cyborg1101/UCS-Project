@@ -1,5 +1,8 @@
 # <TaskID> — <task title>
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/standards/evidence-standard.md`, `docs/how_to_build/standards/terminology.md` and `docs/how_to_build/standards/naming-conventions.md`.
+
 > **Template.** Copy to `where_we_are/others/engineering_records/<class>/<task-id>.md`. Delete guidance.
 >
 > A **work record** states what was executed, the exact commands and the observed result. It is not a

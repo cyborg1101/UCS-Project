@@ -53,6 +53,10 @@ else
         mobile=true ;;
       legacy/*)
         legacy=true ;;
+      # Agent-environment configuration and its canonical documentation:
+      # check:agent-config validates these files and runs in the legacy job.
+      .opencode/*|opencode.json|AGENTS.md|docs/how_to_build/*)
+        legacy=true ;;
     esac
   done <<< "${files}"
 fi

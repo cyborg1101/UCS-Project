@@ -1,5 +1,17 @@
 # تقرير شامل: مكونات وثيقة BRD وكيفية صياغتها استناداً إلى تفاصيل مشروع نظام الإدارة الجامعية
 
+> **Class:** Policy (explanation) · **Obligation:** Mixed — **MUST** = mandatory, **SHOULD** = recommended.
+> **Canonical owner:** `docs/how_to_build/policies/brd-authoring.md` — guidance on how a BRD is structured and how this
+> project's BRD was built. The authoritative BRD itself is `docs/what_to_build/BRD/BRD.md`; this file does not define
+> product scope.
+> **Scope:** Explanatory guidance in Arabic (preserved intact below) with this English metadata block.
+> **Inputs:** product-owner requirements; source documents under `docs/what_to_build/BRD/resources/`; source-precedence
+> rules in `AGENTS.md`.
+> **Outputs:** BRD structure and section guidance; the BRD content is authored in `docs/what_to_build/BRD/BRD.md`.
+> **Done when:** the BRD section is recorded in `docs/what_to_build/BRD/BRD.md` with traceable FR/BR/AC identifiers,
+> owner approval recorded in the document, and the guidance here links to it instead of restating it.
+> **Authoritative BRD:** `docs/what_to_build/BRD/BRD.md`.
+
 يُعتبر مستند متطلبات الأعمال، أو ما يُعرف اختصاراً بـ BRD (Business Requirements Document)، حجر الزاوية الذي تنطلق منه أي عملية تطوير برمجي منظمة، لأنه يمثل الجسر الذي يربط بين رؤية أصحاب المصلحة (الجامعة، الإدارة، المستخدمين) وبين الفهم التقني الذي سيبنى عليه فريق التطوير لاحقاً. الوثائق الثلاث التي زودتني بها سابقاً (وثيقة الإداري، وثيقة المحاضر، وثيقة الطالب) تمثل في جوهرها ما يمكن تسميته بمواصفات وظيفية تفصيلية أو FRD (Functional Requirements Document)، وهي طبقة أعمق وأكثر تفصيلاً تقنياً من BRD، لكنها في الوقت ذاته تحتوي ضمنياً على معظم المادة الخام التي يمكن استخلاص BRD كامل منها. سأستعرض في هذا التقرير كل مكون قياسي من مكونات BRD، مع توضيح وظيفته ولماذا يحتاجه المشروع، ثم أكتب نموذجاً فعلياً لكل مكون مستنداً إلى المعلومات المتوفرة في الوثائق الثلاث، لكي يكون هذا التقرير مرجعاً عملياً قابلاً للاستخدام المباشر لا شرحاً نظرياً فقط.
 
 ## أولاً: لماذا يحتاج هذا المشروع بالتحديد إلى BRD رسمي منفصل عن الوثائق الوظيفية الموجودة

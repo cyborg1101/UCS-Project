@@ -1,31 +1,30 @@
-# UCS Agent Handoff Protocol
+# UCS Agent Handoff Protocol (agent-operational view)
 
-A subagent response is a work product, not an authority source. The receiving agent must inspect the referenced source and relevant code independently.
+> **Canonical handoff policy:** `docs/how_to_build/workflows/handoff.md` defines the required fields,
+> handoff sequence, quality rules and parallel-work rules. This file is the agent-operational view: it
+> says which repository sources an agent must read before a handoff and which operational artifacts
+> to use. If this file and the canonical policy differ, the canonical policy governs.
+>
+> **Canonical issue policy:** registration in `docs/how_to_build/workflows/issue-handling.md`; closure
+> gate in `docs/how_to_build/policies/issue-closure.md`.
+> **Canonical evidence and terminology:** `docs/how_to_build/standards/evidence-standard.md` and
+> `docs/how_to_build/standards/terminology.md`.
+> **Canonical component records:** `docs/how_to_build/policies/component-records.md` (the four records
+> `properties.md`, `execution_log.md`, `Issues.md`, `edit_log.md`).
 
-## Required handoff fields
+A subagent response is a **work product, not an authority source**. The receiving agent MUST inspect
+the referenced source and relevant code independently. A handoff is an index, not proof.
 
-Every non-trivial specialist handoff must include:
+## Handoff artifact and checklist
 
-1. **Task and outcome:** what was asked and what this agent completed.
-2. **Source references:** exact repository paths and BR/FR/AC or SAD sections consulted.
-3. **Scope state:** in accepted MVP / deferred / open / not applicable, with evidence.
-4. **Decisions:** accepted decisions, proposals, assumptions, and unresolved owner questions separated.
-5. **Files:** inspected, changed, generated, and deliberately not changed.
-6. **Contracts/data:** module ownership, public facade, API/event contracts, migrations, indexes, RLS, grants and compatibility impact.
-7. **Security/reliability:** tenant context, authorization, PII, audit, idempotency, retries, replay and failure windows as relevant.
-8. **Tests:** test-first evidence, exact commands, pass/fail counts, skips, blockers, and coverage gaps.
-9. **Risks:** severity, concrete failure scenario, and mitigation.
-10. **Next action:** one concrete task for the next role, or explicit “ready for independent review”.
-
-## Handoff sequence
-
-`Requirements brief → Architecture decision/impact → Test matrix → Database/API/event design → Implementation → Security review → Code review → Implementation verification → Traceability/documentation`
-
-Not every small task needs every specialist. The Orchestrator may omit a stage only with a short reason. Security review is mandatory for changes affecting identity, permissions, tenant context, RLS, database roles/grants, public IDs, files, money, attendance tokens, event trust, or audit integrity.
+Every non-trivial specialist handoff MUST use `.opencode/templates/task-handoff.md` (or provide its
+equivalent sections) and satisfy the ten required fields in the canonical policy. The template is an
+operational artifact: it does not create or replace a component record. Record durable evidence in the
+owning component's four records per `docs/how_to_build/policies/component-records.md`.
 
 ## Reference files to read before handoff
 
-Every non-trivial handoff must name the sources actually used:
+Every non-trivial handoff MUST name the sources actually used:
 
 - Requirements: exact sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`.
 - Scope/sequencing: accepted decisions in `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`.
@@ -36,41 +35,35 @@ Every non-trivial handoff must name the sources actually used:
 - Phase 0 issue detail (when relevant): `docs/where_we_are/remediation/phase0/issues.md`.
 - Historical findings: the relevant dated file in `docs/where_we_are/others/audits/`.
 - Execution evidence/environment: the relevant file in `docs/where_we_are/others/engineering_records/`; ADRs at `docs/where_we_are/others/decisions/adr/` and decision records at `docs/where_we_are/others/decisions/`.
-- Navigation only: `docs/README.md` and `.opencode/context/`.
+- Navigation only: `docs/README.md`, `.opencode/context/source-map.md` and `.opencode/context/repository-map.md`.
 
-## Recording new issues
+## Issue and tracker operations
 
-- Give every new issue a unique ID that has never been used before. Never reuse an ID.
-- Add the issue to `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md`; do not create a per-phase tracker.
-- If the phase needs a detailed technical specification, put it under `docs/where_we_are/remediation/<phase>/` and link it from the tracker row.
-- Record severity, current status (`OPEN` until evidence exists), actual cause, affected files and the verification required.
-- If the issue is discovered during an audit, preserve the audit under `docs/where_we_are/others/audits/` and update the tracker separately. Do not rewrite the audit into the tracker.
-
-## Updating the Master Tracker
-
-A tracker row may move to a closed state only when the handoff supplies:
-
-- the actual fix and affected files;
-- the test/check name and exact command executed;
-- the observed result, including failures or skips;
-- the commit hash;
-- the date and verifier.
-
-If any item is missing, the row stays `OPEN` and the handoff states what remains. `DEFERRED` requires explicit owner approval, accepted risk and a reopening condition.
+- Follow `docs/how_to_build/workflows/issue-handling.md` for registration (unique never-reused ID,
+  Master Tracker row, component `Issues.md`, `Issues_tree.md` index when unresolved, no per-phase
+  tracker).
+- Preserve a finding discovered during an audit as a dated record under
+  `docs/where_we_are/others/audits/`; add tracker rows separately rather than rewriting the audit.
+- Close a tracker row only when `docs/how_to_build/policies/issue-closure.md` holds on recorded
+  evidence. `DEFERRED` requires the approving owner, date, accepted risk and reopen condition.
+- Record durable evidence in the component records; see
+  `docs/how_to_build/policies/component-records.md` and
+  `docs/how_to_build/workflows/component-lifecycle.md`.
 
 ## Evidence and owner decisions
 
-- Label every statement `PASS`, `FAIL`, `BLOCKED` or `NOT RUN`. Never infer `PASS` from a document or from code inspection alone.
-- Distinguish specified, implemented, tested and verified.
-- Record owner decisions with the source, date and exact scope. An open decision must appear as an open question; do not implement it.
-- If authoritative sources conflict on behavior, scope, security, data ownership or architecture, stop and escalate to the owner with exact paths/sections.
-- Preserve historical audit content. If a later reconciliation changes status, add a dated reconciliation record or update the tracker, not the original audit body.
+- Follow `docs/how_to_build/standards/terminology.md` and
+  `docs/how_to_build/standards/evidence-standard.md`; never infer `PASS`.
+- Record owner decisions with the source, date and exact scope. An open decision must appear as an
+  open question; do not implement it.
+- If authoritative sources conflict on behaviour, scope, security, data ownership or architecture,
+  stop and escalate to the owner with exact paths/sections.
 
-## Parallel work rules
+## Parallel work
 
-- Parallel read-only analysis is encouraged when scopes are independent.
-- Never assign concurrent write tasks that overlap files, migrations, contracts, generated artifacts, or shared configuration.
-- Give each write task an explicit file/ownership boundary.
-- Require the agent to report its starting Git status and final diff summary.
-- Integrate one write task at a time; run checks after integration.
-- If a task fails or delegation is unavailable, disclose it. Do not fabricate a handoff.
+The canonical rules are in `docs/how_to_build/workflows/handoff.md` ("Parallel work rules").
+Operationally: parallel read-only analysis is encouraged; concurrent writes MUST NOT overlap files,
+migrations, contracts, generated artifacts or shared configuration; each write task gets an explicit
+ownership boundary and reports its starting Git status and final diff summary; integrate one write
+task at a time and run checks after integration. If a task fails or delegation is unavailable, disclose
+it; do not fabricate a handoff.

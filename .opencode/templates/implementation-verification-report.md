@@ -1,5 +1,15 @@
 # UCS Implementation Verification Report: <task>
 
+> **Operational artifact.** This template supports implementation verification. It does not create a
+> component record and does not replace the four mandatory component records defined in
+> `docs/how_to_build/policies/component-records.md` (`properties.md`, `execution_log.md`, `Issues.md`,
+> `edit_log.md`).
+>
+> Canonical rules: `docs/how_to_build/workflows/review-and-acceptance.md`,
+> `docs/how_to_build/policies/component-acceptance.md`,
+> `docs/how_to_build/standards/evidence-standard.md` and
+> `docs/how_to_build/standards/terminology.md`.
+
 ## Decision
 ACCEPT | REJECT | ACCEPT WITH OWNER-ACCEPTED RISKS | BLOCKED
 
@@ -18,7 +28,7 @@ ACCEPT | REJECT | ACCEPT WITH OWNER-ACCEPTED RISKS | BLOCKED
 |---|---|---|---|---|
 
 ## Verification commands
-| Command | Result | Observed output / limitation |
+| Command | Result (PASS/FAIL/BLOCKED/NOT RUN) | Observed output / limitation |
 |---|---|---|
 
 ## Cross-cutting review

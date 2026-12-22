@@ -1,5 +1,8 @@
 # <Phase> plan — <title>
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/standards/naming-conventions.md` and `docs/how_to_build/standards/evidence-standard.md`.
+
 > **Template.** Copy to `what_to_build/Mini_plans/<phase>/plan.md`. Delete guidance.
 >
 > A mini plan defines *what will be built and how it is proven*, not what is built. Status lives in

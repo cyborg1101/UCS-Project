@@ -1,5 +1,8 @@
 # Issues tree — unresolved issues across Phase 0
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/workflows/issue-handling.md` and `docs/how_to_build/standards/terminology.md`.
+
 > **Template.** Copy to `where_we_are/remediation/Issues_tree.md`. Delete guidance in *italics*.
 >
 > **This is an index, not a tracker.** It lists unresolved issues with a link to the record that owns

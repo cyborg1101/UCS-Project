@@ -1,5 +1,8 @@
 # <ComponentID> — Edit log
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/policies/component-records.md`, `docs/how_to_build/standards/evidence-standard.md` and `docs/how_to_build/standards/terminology.md`.
+
 > **Template.** Copy to `<component-id>/edit_log.md`. Delete guidance in *italics*.
 >
 > Records **meaningful changes made after the component was accepted** (or after its recorded

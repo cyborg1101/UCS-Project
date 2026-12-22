@@ -1,12 +1,14 @@
 # Operating guides (runbooks) — index
 
-**Owner task:** DOC-02 (M7). **Authority:** SAD v3.2 §10.2 (repository layout), §24.2 (operations).
+> **Class:** Policy (explanation + gate) · **Obligation:** Mixed — **MUST** = mandatory, **SHOULD** = recommended.
+> **Canonical owner:** `docs/how_to_build/policies/runbook-index.md` — the index of the seven SAD-named operating
+> guides and their true status. **Authority:** SAD v3.2 §10.2 (repository layout), §24.2 (operations). **Owner task:**
+> DOC-02 (M7).
 
-> **Relocated 2026-12-10 (documentation restructuring).** This index used to live at
-> `docs/how_to_build/policies/runbook-index.md`. The folder `docs/how_to_build/policies/runbook-index.md/` no longer exists: the SAD's `docs/how_to_build/policies/runbook-index.md/`
-> path is the SAD's *own* prescribed layout, and this project's three-domain tree records the same
-> seven named guides here instead. No guide file was created, renamed or invented by the move. When a
-> guide is eventually written it is created in this project's tree and this index records its real path.
+> **Relocated 2026-12-10 (documentation restructuring).** In the SAD's own prescribed layout (`runbooks/`) these
+> guides are listed under the SAD's repository layout; this project's three-domain tree records the same seven named
+> guides here instead. No guide file was created, renamed or invented by the move. When a guide is eventually written
+> it is created in this project's tree and this index records its real path.
 
 SAD v3.2 §10.2 names exactly **seven** operating guides. This file is the index required by DOC-02.
 It records each guide and its true status.
@@ -63,6 +65,11 @@ Recording these here keeps §24.2 traceable without implying any of them is in p
 ## Rule for adding a guide
 
 Write a guide only when the subsystem it documents exists and its steps can be executed. A guide
-must state the preconditions, the exact commands, the expected observable result, and the rollback —
-the same "observed, not assumed" standard the gates use. When a guide is written, change its row
-above from **Not written** to **Written** and link the file in the same commit.
+**MUST** state the preconditions, the exact commands, the expected observable result, and the rollback —
+the same "observed, not assumed" standard the gates use (`docs/how_to_build/standards/terminology.md`). When a guide is
+written, change its row above from **Not written** to **Written** and link the file in the same commit.
+
+## Related
+
+- `docs/what_to_build/SAD/SAD_v3.2.md` §10.2 and §24.2 — the authority for the guide set.
+- `docs/how_to_build/standards/terminology.md` — capability states used in the status column.

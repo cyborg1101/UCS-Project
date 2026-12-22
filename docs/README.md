@@ -65,15 +65,24 @@ definition or plan", never "this is approved". Approval is read from the documen
 
 ### `how_to_build/` — reusable method
 
-- `workflows/` — repeatable sequences (start work, review, acceptance, handoff, close).
-- `templates/` — the four component records, issue tree, plan/audit/work-item/ADR templates.
-- `standards/` — enforceable project conventions.
-- `policies/` — recommended practice, explanation and the acceptance/review gates (component acceptance is evidence-based; no owner signature per component, owner decision 2026-12-20)
-  (BRD authoring, ADR process, runbook index, agent environment, agent evaluation, component
-  acceptance, issue closure, documentation review).
+- `workflows/` - repeatable sequences (start work, component lifecycle, review/acceptance, issue
+  handling, handoff, documentation change).
+- `templates/` - the four component records, issue tree, plan/audit/work-item/ADR templates.
+- `standards/` - enforceable project conventions (including canonical `terminology.md` and
+  `evidence-standard.md`).
+- `policies/` - recommended practice, explanation and the acceptance/review gates (component
+  acceptance is evidence-based; no owner signature per component, owner decision 2026-12-20)
+  (component records, component acceptance, issue closure, documentation handling/review, ADR process,
+  BRD authoring, runbook index, OpenCode V2 agent environment, agent evaluation).
+
+The four component records (`properties.md`, `execution_log.md`, `Issues.md`, `edit_log.md`) are
+defined once in `docs/how_to_build/policies/component-records.md`; the lifecycle is
+`docs/how_to_build/workflows/component-lifecycle.md`.
 
 There is **no documentation-validation CI check** by design. The gates in `policies/` are operated by a
-human. The former `guidelines/` and `checklists/` folders were merged into `policies/`.
+human; the OpenCode agent-config checker validates the runtime environment and required file presence
+only, not document prose or links. The former `guidelines/` and `checklists/` folders were merged into
+`policies/`.
 
 ### `where_we_are/` — current state and evidence
 

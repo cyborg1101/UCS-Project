@@ -1,5 +1,8 @@
 # ADR-<NN> — <Decision title>
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/policies/adr-process.md` and `docs/how_to_build/standards/naming-conventions.md`.
+
 > **Template.** Copy this file to `ADR-<NN>-<topic>.md`. Fill every section; delete the guidance
 > text in *italics*. The decision text and its status come from SAD v3.2 §26.1 — an ADR file
 > restates a decision the SAD already carries. It does **not** create a new decision and does not

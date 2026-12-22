@@ -1,5 +1,8 @@
 # <Migration> report — YYYY-MM-DD
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/workflows/documentation-change.md`, `docs/how_to_build/policies/documentation-handling.md` and `docs/how_to_build/standards/naming-conventions.md`.
+
 > **Template.** Copy to `where_we_are/others/engineering_records/reorganizations/<name>.md`.
 >
 > Records every move, rename, merge, deletion and unresolved decision of a documentation or data

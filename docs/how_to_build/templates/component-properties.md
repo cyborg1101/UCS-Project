@@ -1,5 +1,8 @@
 # <ComponentID> — <Component name>
 
+> **Class:** Template (reference) · **Obligation:** Required fields are mandatory; guidance in *italics* is
+> non-normative and deleted when copied. **Canonical rules:** `docs/how_to_build/policies/component-records.md`, `docs/how_to_build/policies/component-acceptance.md` and `docs/how_to_build/standards/terminology.md`.
+
 > **Template.** Copy to `<component-id>/properties.md`. Delete guidance in *italics*. One component,
 > one canonical folder, one status lane (`what_is_built/` or `in_building/`). Never both.
 

@@ -1,5 +1,13 @@
 # Acceptance Test Matrix: <feature/task>
 
+> **Operational artifact.** This template supports test design and verification. It does not create a
+> component record and does not replace the four mandatory component records defined in
+> `docs/how_to_build/policies/component-records.md` (`properties.md`, `execution_log.md`, `Issues.md`,
+> `edit_log.md`).
+>
+> Canonical rules: `docs/how_to_build/standards/evidence-standard.md` and
+> `docs/how_to_build/standards/terminology.md`.
+
 | AC / requirement ID | Scenario | Preconditions | Input/action | Expected observable result | Test layer | Test ID/file | Status |
 |---|---|---|---|---|---|---|---|
 

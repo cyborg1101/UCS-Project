@@ -1,11 +1,16 @@
 # Architecture Decision Records — process and index
 
-**Owner task:** DOC-01 (M7). **Authority:** SAD v3.2 §26 (Architecture Decision Record), §10.2 (repository layout).
+> **Class:** Policy (explanation + gate) · **Obligation:** Mixed — **MUST** = mandatory, **SHOULD** = recommended.
+> **Canonical owner:** `docs/how_to_build/policies/adr-process.md` — the ADR process, numbering rules and index.
+> **Authority:** SAD v3.2 §26 (Architecture Decision Record), §10.2 (repository layout). **Owner task:** DOC-01 (M7).
 
-> **Relocated 2026-12-10 (documentation restructuring).** This index used to live at `docs/how_to_build/policies/adr-process.md`;
-> it is now the ADR process guideline. The ADR files themselves live in `docs/where_we_are/others/decisions/adr/`
-> and the blank structure is `docs/how_to_build/templates/adr-template.md`. The statements below about
-> the record set (none written) were accurate when recorded and are unchanged.
+> **Relocated 2026-12-10 (documentation restructuring).** The ADR files themselves live in
+> `docs/where_we_are/others/decisions/adr/`, the index of SAD decisions and ADR numbers is this file, and the blank
+> structure is `docs/how_to_build/templates/adr-template.md`. The statements below about the record set were accurate
+> when recorded and are unchanged.
+
+Related: `docs/how_to_build/standards/naming-conventions.md` (ADR filename rule),
+`docs/how_to_build/standards/terminology.md` (decision states), `docs/how_to_build/templates/adr-template.md`.
 
 An ADR folder holds one Architecture Decision Record (ADR) per decision. The **content of each
 decision is owned by the SAD**; this index records only what the SAD states and whether the ADR
@@ -110,16 +115,20 @@ owner decision of 2026-12-18 (`CF-PF-12`), below.
 
 ## How to add an ADR (once authorised)
 
-1. Copy `TEMPLATE.md` to `ADR-<NN>-<topic>.md`, using the next free number from the table above.
+1. Copy `docs/how_to_build/templates/adr-template.md` to `ADR-<NN>-<topic>.md` in
+   `docs/where_we_are/others/decisions/adr/`, using the next free number from the table above and the filename
+   rule in `docs/how_to_build/standards/naming-conventions.md`.
 2. The SAD (§26.1) is the authority for the decision text and status; an ADR file restates it and
-   adds the context, alternatives and consequences §26.2 requires. An ADR file must not introduce a
-   decision the SAD does not carry, and must not change a status.
+   adds the context, alternatives and consequences §26.2 requires. An ADR file MUST NOT introduce a
+   decision the SAD does not carry, and MUST NOT change a status.
 3. Update this index in the same change: fill "File present" and add the number to the consumed
    table only if the SAD records it as consumed.
 
 ## Related
 
 - `docs/what_to_build/SAD/SAD_v3.2.md` §26 — the decisions (authoritative).
+- `docs/how_to_build/standards/naming-conventions.md` — ADR filename convention and the grandfathered exception.
+- `docs/how_to_build/standards/terminology.md` — decision states.
 - `docs/where_we_are/others/decisions/phase0-decisions-log.md` — Phase 0 **governance** decisions
   (DEC-01..DEC-17). This is a different record from the architecture ADRs above; do not conflate the
   two numbering schemes.

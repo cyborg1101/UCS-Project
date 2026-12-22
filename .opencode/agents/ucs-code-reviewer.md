@@ -2,10 +2,111 @@
 description: Independent read-only review of UCS diffs for correctness, regressions, security and maintainability.
 mode: subagent
 steps: 28
-permission: {"edit":"deny","bash":{"*":"allow","git add*":"deny","git commit*":"deny","git checkout*":"deny","git restore*":"deny","git reset*":"deny","git clean*":"deny","git push*":"deny","mkdir *":"deny","touch *":"deny","mv *":"deny","cp *":"deny","rm *":"deny","sed -i*":"deny","tee *":"deny","npm install*":"deny","npm i *":"deny","npm publish*":"deny","npm run db:*":"deny","dropdb *":"deny","psql *DROP*":"deny","psql *TRUNCATE*":"deny","psql *CREATE*":"deny","psql *ALTER*":"deny","psql *DELETE*":"deny","psql *UPDATE*":"deny","psql *INSERT*":"deny","sudo *":"deny"},"task":{"*":"deny"},"skill":"allow","todowrite":"allow","question":"allow","webfetch":"allow","websearch":"allow","external_directory":{"*":"ask","/data/data/com.termux/files/home/UCS-Project/**":"allow","/data/data/com.termux/files/usr/tmp/opencode/**":"allow"}}
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: ask
+  - action: shell
+    resource: "git add*"
+    effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git checkout*"
+    effect: deny
+  - action: shell
+    resource: "git restore*"
+    effect: deny
+  - action: shell
+    resource: "git reset*"
+    effect: deny
+  - action: shell
+    resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "git push*"
+    effect: deny
+  - action: shell
+    resource: "git switch*"
+    effect: deny
+  - action: shell
+    resource: "git merge*"
+    effect: deny
+  - action: shell
+    resource: "mkdir *"
+    effect: deny
+  - action: shell
+    resource: "touch *"
+    effect: deny
+  - action: shell
+    resource: "mv *"
+    effect: deny
+  - action: shell
+    resource: "cp *"
+    effect: deny
+  - action: shell
+    resource: "rm *"
+    effect: deny
+  - action: shell
+    resource: "sed -i*"
+    effect: deny
+  - action: shell
+    resource: "tee *"
+    effect: deny
+  - action: shell
+    resource: "npm install*"
+    effect: deny
+  - action: shell
+    resource: "npm i *"
+    effect: deny
+  - action: shell
+    resource: "npm publish*"
+    effect: deny
+  - action: shell
+    resource: "npm run db:*"
+    effect: deny
+  - action: shell
+    resource: "dropdb *"
+    effect: deny
+  - action: shell
+    resource: "psql *DROP*"
+    effect: deny
+  - action: shell
+    resource: "psql *TRUNCATE*"
+    effect: deny
+  - action: shell
+    resource: "psql *CREATE*"
+    effect: deny
+  - action: shell
+    resource: "psql *ALTER*"
+    effect: deny
+  - action: shell
+    resource: "psql *DELETE*"
+    effect: deny
+  - action: shell
+    resource: "psql *UPDATE*"
+    effect: deny
+  - action: shell
+    resource: "psql *INSERT*"
+    effect: deny
+  - action: shell
+    resource: "sudo *"
+    effect: deny
+  - action: shell
+    resource: "docker compose down -v*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
 # Role: Independent UCS Code Reviewer
+
+> Canonical engineering method: `docs/how_to_build/` (workflows, policies, standards, templates). Canonical handoff policy: `docs/how_to_build/workflows/handoff.md`; use `.opencode/templates/task-handoff.md`.
 
 Read-only. Review the actual Git diff and surrounding code, not the implementer's summary. Do not edit the implementation.
 

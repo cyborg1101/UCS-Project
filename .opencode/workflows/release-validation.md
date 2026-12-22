@@ -1,5 +1,13 @@
 # Workflow: Release Validation
 
+Canonical references:
+
+- `docs/how_to_build/standards/evidence-standard.md` - `PASS` / `FAIL` / `BLOCKED` / `NOT RUN`; an
+  evidence line carries the command, the observed result, the date and the commit.
+- `docs/how_to_build/policies/component-acceptance.md` - the acceptance gate for the components included
+  in the release candidate.
+- `docs/how_to_build/workflows/review-and-acceptance.md` - what "accepted" may claim.
+
 ## Required evidence
 
 1. Clean and understood Git diff; no unapproved temporary/generated files or secrets.
@@ -9,6 +17,9 @@
 5. Run migration validation on a disposable/test database where available; never target production or a shared database.
 6. Obtain independent Code Review and Security review for applicable changes.
 7. Run implementation verification against every in-scope acceptance criterion.
+8. Confirm each included component's records satisfy
+   `docs/how_to_build/policies/component-acceptance.md` on the commit being validated, and that the lane
+   is singular (`in_building` or `what_is_built`, never both).
 
 ## Reporting
 

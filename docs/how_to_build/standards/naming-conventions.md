@@ -1,5 +1,12 @@
 # Naming conventions
 
+> **Class:** Standard (reference) · **Obligation:** Mandatory (**MUST**).
+> **Canonical owner:** `docs/how_to_build/standards/naming-conventions.md` — file naming for records, audits, ADRs,
+> phase specs and component records. The four component record file names are defined in
+> `docs/how_to_build/policies/component-records.md`; identifiers are in
+> `docs/how_to_build/standards/identifier-conventions.md`; ADR numbering and status are in
+> `docs/how_to_build/policies/adr-process.md`.
+
 ## Files
 
 | Kind | Pattern | Example |
@@ -8,7 +15,7 @@
 | Dated review / audit | `review-YYYY-MM-DD.md` or `<scope>-audit-YYYY-MM-DD.md` | `review-2026-11-18.md` |
 | Work record | `<task-id>.md` (lowercase) | `db-parity-report.md`, `ci-01.md` |
 | ADR (SAD §10.2) | `ADR-<NN>-<topic>.md` | `ADR-05-single-event-writer.md` |
-| Component record | exactly `properties.md`, `execution_log.md`, `Issues.md`, `edit_log.md` | — |
+| Component record | exactly `properties.md`, `execution_log.md`, `Issues.md`, `edit_log.md` (`docs/how_to_build/policies/component-records.md`) | — |
 | Plan | `plan.md` inside its phase folder | `Mini_plans/phase-0-kernel/plan.md` |
 
 ## Established exceptions (keep, do not rename)
