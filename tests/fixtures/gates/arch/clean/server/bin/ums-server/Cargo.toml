@@ -5,3 +5,7 @@ edition = "2021"
 
 [dependencies]
 ums-exam = { path = "../../crates/modules/exam" }
+ums-tooling = { path = "../../crates/internal/tooling" }
+
+[dev-dependencies]
+ums-test-kit = { path = "../../crates/platform/test-kit" }

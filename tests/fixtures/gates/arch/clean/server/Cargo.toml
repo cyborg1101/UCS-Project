@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
     "crates/platform/problem",
+    "crates/platform/test-kit",
+    "crates/internal/tooling",
     "crates/modules/exam-api",
     "crates/modules/exam",
     "bin/ums-server",

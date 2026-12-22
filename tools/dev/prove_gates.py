@@ -9,6 +9,7 @@ Usage:
     python3 tools/dev/prove_gates.py [--json]
 """
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -25,6 +26,9 @@ CASES = [
     ("check-arch", "arch/dr-a4-sqlx", "DR-A4", 41),
     ("check-arch", "arch/dr-a4-interface", "DR-A4", 41),
     ("check-arch", "arch/dr-a5", "DR-A5", 41),
+    # PF internal crate + test-kit rules (PF-T02 plan §7.2).
+    ("check-arch", "arch/internal-consumer", "ARCH-INTERNAL-CONSUMER", 41),
+    ("check-arch", "arch/test-kit-normal-dep", "ARCH-TEST-KIT-DEV", 41),
     ("check-pools", "pools/clients-drift", "POOLS-CLIENTS-DRIFT", 42),
     ("check-pools", "pools/ceiling", "POOLS-CEILING", 42),
     ("check-pools", "pools/shape", "POOLS-SHAPE", 42),
@@ -70,7 +74,7 @@ def run(gate: str, fixture: pathlib.Path, applied_json: pathlib.Path | None = No
     ]
     if gate == "migrate":
         cmd += ["--dry-run"]
-    env = {"CARGO_NET_OFFLINE": "true", "PATH": _path()}
+    env = _env()
     if applied_json is not None:
         env["MIGRATE_APPLIED_JSON"] = str(applied_json)
     proc = subprocess.run(  # noqa: S603
@@ -79,8 +83,18 @@ def run(gate: str, fixture: pathlib.Path, applied_json: pathlib.Path | None = No
     return proc.returncode, proc.stdout + proc.stderr
 
 
+def _env() -> dict[str, str]:
+    env = {"CARGO_NET_OFFLINE": "true", "PATH": _path()}
+    # Linkers need a writable temp directory; on Windows its absence falls back to
+    # a protected system path. Keep these minimal and hermetic.
+    for key in ("TEMP", "TMP", "TMPDIR"):
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+    return env
+
+
 def _path() -> str:
-    import os
     return os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
 
 
