@@ -1,23 +1,25 @@
 //! `ums-test-kit` — Testcontainers and test data (dev-dependency only).
 //!
-//! Phase 0 scope (SAD v3.2 §10.3, plan NI-05): types, traits, and dependency
-//! edges only. No behaviour, no I/O, no domain rules.
-//!
-//! PF-T02 scope: the injected clock (`TK-05`) is built first because it needs no
-//! container; container-backed parts (`TestDb`, `TestIssuer`, the OpenBao counting
-//! decorator) follow in the same task on a Docker-enabled runner (`DEC-17`).
+//! PF-T02 scope (plan §7.2): the injected clock (`TK-05`), the shared migrate
+//! chain applied to a fresh database per test (`TK-01`), PgBouncer with `[users]`
+//! pool sizes per SP-01 (`TK-02`), sealed OpenBao (`TK-03`), `TestIssuer` for
+//! ES256 tokens and DPoP proofs (`TK-04`), the OpenBao counting decorator
+//! (`TK-06`), the two development tenants, and the digest-pinned containers.
+//! `ums-test-kit` stays a dev-dependency only (`check-arch`).
 #![forbid(unsafe_code)]
-// Phase 0 crates encode SAD §10.3/§10.5 dependency edges with no logic (plan
-// RST-02/RST-03, NI-05); the edges are real and are enforced by `xtask
-// check-arch`, so declared-but-unreferenced dependencies are intentional.
+// Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
+// dependencies remain intentional for the platform edges.
 #![allow(unused_crate_dependencies)]
 
-/// Structural marker for a capability owned by `ums-test-kit` (no logic in Phase 0).
+/// Structural marker for a capability owned by `ums-test-kit`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TestKitCapability;
 
 /// Capability marker used by `xtask check-arch` to prove the crate is a real unit.
 pub const CAPABILITY: &str = "test-kit";
+
+/// The error type shared by the test kit.
+pub type TestKitResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync + 'static>>;
 
 /// An injected clock so time-based tests never sleep (plan §7.2, `TK-05`).
 pub mod clock {
@@ -71,6 +73,13 @@ pub mod clock {
         }
     }
 }
+
+pub mod containers;
+pub mod db;
+pub mod environment;
+pub mod issuer;
+pub mod openbao;
+pub mod tenants;
 
 #[cfg(test)]
 mod tests {

@@ -4,3 +4,6 @@ version = "0.0.0"
 edition = "2021"
 
 [dependencies]
+# The dev-only test kit may consume shared internal tooling (PF-T02 plan 7.2):
+# TestDb applies the chain through the shared migrate library.
+ums-tooling = { path = "../../internal/tooling" }
