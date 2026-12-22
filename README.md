@@ -21,7 +21,7 @@ For scope and design use the authoritative documents listed under
 
 ---
 
-## Current state (snapshot: 2026-12-22, head `6ab7b14f`, `origin/main` in sync)
+## Current state (snapshot: 2026-12-22, PF-T02 code head `8d38a2bb`, CI `51117278097` green)
 
 **Phase 0 is closed.** `GAT-01` was signed and `G0-EXIT` opened on 2026-12-16; `EC-01..EC-26` each
 have evidence in `docs/where_we_are/others/engineering_records/phase-0/g0-exit-report.md` (recorded
@@ -31,21 +31,21 @@ CI run `49907983032` and Nightly run `49907982584` SUCCESS at `059a02b3`).
 entry conditions `EN-01..EN-07` met). It re-implements the kernel/platform behaviour in Rust with
 parity against the legacy oracle, turns the fourteen platform crates from skeletons into tested
 libraries, builds the composition root, and deletes the legacy code only after parity is signed
-(`PF-T26`). **`PF-T02` is only partially delivered, and `PF-T03`/`PF-M1` are only partially
-delivered — do not claim `PF-T02`, `PF-T03`, `PF-M0` or `PF-M1` complete.**
+(`PF-T26`). **`PF-T02` is delivered** (`TK-01..TK-06` green in CI `51117278097` at `8d38a2bb`);
+**`PF-T03`/`PF-M1` remain partially delivered — do not claim `PF-T03` or `PF-M1` complete.**
 
 | Area | State (2026-12-22) | Evidence |
 |---|---|---|
 | Phase 0 / legacy oracle | **Closed 2026-12-16**; oracle kept read-only (`MP-08`, `PFP-04`) | `g0-exit-report.md`; `legacy/ts-kernel/` ≈16,400 TS lines / 31 test files; `cargo xtask check-legacy` |
 | Rust workspace | **50 crate members** (including the internal `ums-migrate` binary) | `cargo metadata --no-deps --format-version 1` (observed 2026-12-22) |
-| PF-M0 (`PF-T00`, `PF-T23`, `PF-T01`, `PF-T02`) | `PF-T00`/`PF-T23`/`PF-T01` **delivered with records**; `PF-T02` **partially delivered** — only `TK-05`, shared `ums-migrate`, nextest `default`/`ci`/`nightly` profiles, five test-group READMEs and the arch rules exist (`TK-01..04`, `TK-06` not implemented) | `phase-pf/pf-entry-report.md`, `spikes/SP-01.md`, `spikes/SP-08.md`, `parity-matrix.md`, `legacy-test-count.txt`, `phase-pf/pf-t02-progress-2026-12-22.md` |
+| PF-M0 (`PF-T00`, `PF-T23`, `PF-T01`, `PF-T02`) | All four **delivered with records**: `PF-T02` has `TK-01..TK-06` green in CI `51117278097` at `8d38a2bb`, six digest-pinned containers, boot-time reference `TK_BOOT_TIME_MS=18723`, shared `ums-migrate`, nextest profiles, test-group READMEs, arch rules and the app-role CONNECT fix migration | `phase-pf/pf-entry-report.md`, `spikes/SP-01.md`, `spikes/SP-08.md`, `parity-matrix.md`, `legacy-test-count.txt`, `phase-pf/pf-t02-completion-2026-12-22.md` |
 | `ums-problem` (part of PF-T03) | **Implemented** — `PRB-01..PRB-05` recorded passing | `server/crates/platform/problem/src/lib.rs` (437 lines); `docs/where_we_are/others/engineering_records/phase-pf/pf-t03-progress-2026-12-20.md` |
-| `ums-test-kit` | **Partial** — `TK-05` injected clock only | `server/crates/platform/test-kit/`; `phase-pf/pf-t02-progress-2026-12-22.md` |
+| `ums-test-kit` | **PF-T02 delivered** — `Clock`/`TestClock`, `TestDb`, PgBouncer, sealed OpenBao, `TestIssuer`, OpenBao counting decorator, `Tenants::aa_bb()`, digest-pinned containers and boot-time reference | `server/crates/platform/test-kit/`; `phase-pf/pf-t02-completion-2026-12-22.md` |
 | `ums-config`, `ums-observability` (rest of PF-T03 / PF-M1) | **Not implemented** | same progress record; both crates are 14-line skeletons |
 | Other 12 platform crates | **Skeleton** (14 lines each) | `server/crates/platform/` |
 | 16 module + 16 `-api` crates | **Skeleton** (15–16 lines, dependency edges and marker traits only) | `server/crates/modules/` |
 | `ums-server` composition root | Six roles accepted; **every role returns `NOT IMPLEMENTED` (exit 78)**; unknown role exits 64 | `server/bin/ums-server/src/main.rs` |
-| DB | 7 migrations (`_platform` 6, `tenancy` 1); roles, seeds and invariant tests present | `db/migrations/`, `db/bootstrap/`, `db/seeds/`, `db/tests/` |
+| DB | 8 migrations (`_platform` 7, `tenancy` 1; `V202612061200` grants CONNECT to the sixteen `app_{schema}` roles); roles, seeds and invariant tests present | `db/migrations/`, `db/bootstrap/`, `db/seeds/`, `db/tests/` |
 | Contracts | error codes, event envelope, kernel `job_due`, OpenAPI ×3, realtime, sync CDDL; 4 vector families implemented, 5 declared not implemented | `contracts/`, `contracts/test-vectors/README.md` |
 | Web (`web/`) | **Scaffolding** (20 TS/TSX files, ≈486 lines) | `web/apps/{admin,proctor}`, `web/packages/*` |
 | Mobile (`mobile/`) | **Scaffolding** (≈124 Dart lines) | `mobile/app/lib` |
@@ -56,8 +56,8 @@ delivered — do not claim `PF-T02`, `PF-T03`, `PF-M0` or `PF-M1` complete.**
 
 | Milestone | Tasks | State 2026-12-22 |
 |---|---|---|
-| `PF-M0` Entry and preparation | T00, T23 (`SP-01` first), T01, T02 | T00/T23/T01 **delivered with records**; T02 **partially delivered** (`TK-05` only) |
-| `PF-M1` Layer 1 | T03 | **Partially delivered** — `ums-problem` only; `ums-test-kit` partial |
+| `PF-M0` Entry and preparation | T00, T23 (`SP-01` first), T01, T02 | T00/T23/T01/T02 **delivered with records** (PF-T02: CI `51117278097` at `8d38a2bb`) |
+| `PF-M1` Layer 1 | T03 | **Partially delivered** — `ums-problem` only |
 | `PF-M2..PF-M9` | remaining tasks | Not started |
 
 Critical path (plan §9.4): `T00 → T23 (SP-01) → T02 → T03 → T06 → T07 → T08 → T12 → T13 → T16 → T19 → T20 → T25 → T26 → T27`.
@@ -68,13 +68,13 @@ Critical path (plan §9.4): `T00 → T23 (SP-01) → T02 → T03 → T06 → T07
 
 | Command | Result |
 |---|---|
-| `git rev-parse origin/main main` | both `6ab7b14f` — in sync |
+| `git rev-parse origin/main main` | in sync at the recorded PF-T02 code head `8d38a2bb` (CI run `51117278097` green); re-check the live head after the docs record commit |
 | `cargo metadata --no-deps --format-version 1` | **PASS** — 50 workspace members |
 | `cargo --version` | **PASS** — 1.100.1 |
 | `cd legacy/ts-kernel && npm run check:agent-config` (or `node tools/ci/check-agent-config.mjs` from `legacy/ts-kernel`) | **PASS** - `check:agent-config OK — OpenCode V2 permissions validated for 10 agents (29 global rules, 9 specialists).` (observed 2026-12-22) |
 | `cargo test -p ums-problem` | **BLOCKED** — this Windows host has no MSVC linker (`linker link.exe not found`); `DEC-17` verification environment is Linux GitHub Actions `ubuntu-latest` |
 | `just --version` | **BLOCKED** — `just` is not installed on this host; run the equivalent `cargo xtask ...` commands directly |
-| Full `just check` / CI / Nightly on this head | **NOT RUN** here; the last recorded green runs are CI `50929490606`@`7d6cea7b`, `50930429455`@`8648b825`, `51054387756`@`b9c550c1`, `51060418936`@`8e350d7b`, `51061931286`@`2d95b495` (recorded in `.opencode/context/repository-map.md`) |
+| Full `just check` / CI / Nightly on this head | **NOT RUN** locally (no `just`); recorded green CI runs include `50929490606`@`7d6cea7b`, `51054387756`@`b9c550c1`, `51060418936`@`8e350d7b`, `51061931286`@`2d95b495`, `51063284255`@`6ab7b14f` and `51117278097`@`8d38a2bb` (Stage 1/2/3/5/8 all green; recorded in `.opencode/context/repository-map.md`) |
 
 Re-run the gates before relying on any earlier result. **A green CI run of an older commit is not
 evidence about the current head.**
@@ -85,11 +85,11 @@ evidence about the current head.**
 
 ```
 server/                         Rust workspace (50 crates, SAD v3.2)
-  crates/platform/              problem (implemented), test-kit (partial), config, observability,
+  crates/platform/              problem (implemented), test-kit (PF-T02 delivered), config, observability,
                                 crypto, public-id, db, cache, object-store, idempotency, audit,
                                 messaging, authn, realtime
   crates/modules/               16 module crates + 16 `<module>-api` interface crates (skeletons)
-  crates/internal/migrate/      shared `ums-migrate` binary (PF-T02)
+  crates/internal/migrate/      shared `ums-migrate` crate (PF-T02)
   bin/ums-server/               composition root (six roles, all NOT IMPLEMENTED)
   xtask/                        executable gates: check-arch, check-pools, check-sql, check-runtime,
                                 check-legacy, check-doc, check-trace, check-contracts, migrate,

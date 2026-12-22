@@ -143,6 +143,20 @@ jobs:
       - name: just rust-lint
         run: just rust-lint
 
+      - name: Failpoint release exclusion (DEC-PF-13)
+        # ADR-50: failpoints are compiled behind a `failpoints` feature enabled
+        # in test builds only. The release dependency tree of ums-server must
+        # never enable that feature.
+        working-directory: server
+        run: |
+          set -euo pipefail
+          tree="$(cargo tree -p ums-server --locked -e normal,build,features)"
+          if printf '%s\n' "$tree" | grep -q 'feature "failpoints"'; then
+            echo "failpoint release exclusion: FAIL - the release tree enables a failpoints feature" >&2
+            exit 1
+          fi
+          echo "failpoint release exclusion: PASS - no failpoints feature in the release tree"
+
   # ---------------------------------------------------------------------------
   # §23.1 stage 2 — boundaries: check-arch, check-pools, and the web/mobile lint.
   # ---------------------------------------------------------------------------
