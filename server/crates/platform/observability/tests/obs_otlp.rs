@@ -78,7 +78,14 @@ fn obs_04_trace_is_exported_to_otlp_collector_and_received() {
         guard.shutdown()
     };
     drop(runtime);
-    shutdown.expect("provider flushes");
+    let shutdown_ok = match shutdown {
+        Ok(()) => true,
+        Err(err) => {
+            eprintln!("Error: OTLP provider shutdown failed: {err}");
+            false
+        }
+    };
+    assert!(shutdown_ok, "provider shutdown failed");
 
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut received = false;
