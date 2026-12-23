@@ -1,7 +1,8 @@
-# Secret handling inventory (`PF-T03` `ums-config`)
+# Secret handling inventory (`PF-T03` `ums-config`, `PF-T04` `ums-crypto`)
 
-**Scope:** `ums-config` (`PF-T03`, plan §5.2; SAD §12.2, §15.9). This file is the
-`secret-handling.md` inventory required by plan §5.2 rule 4 and the `CFG-10` allowlist.
+**Scope:** `ums-config` (`PF-T03`, plan §5.2; SAD §12.2, §15.9) and `ums-crypto` (`PF-T04`,
+plan §5.4; SAD §6.5, §15.4). This file is the `secret-handling.md` inventory required by
+plan §5.2 rule 4 and the `CFG-10` allowlist.
 
 ## Secret types
 
@@ -10,6 +11,7 @@
 | `Secret<T: zeroize::Zeroize>` | `server/crates/platform/config/src/secret.rs` | `Zeroize` + `ZeroizeOnDrop` + `Drop` calls `zeroize()` once | `new`, `expose` only; no `Debug`, `Display`, `Serialize` or `Clone` (`CFG-07`) |
 | `OpenBaoSource.token` | `server/crates/platform/config/src/openbao.rs` | `Secret<Vec<u8>>` | exposed only to build the `X-Vault-Token` header |
 | `DbSettings.password` | `server/crates/platform/config/src/settings.rs` | `Secret<Vec<u8>>` | no production `expose` call yet; database connect options arrive with `PF-T06`/`PF-T07` |
+| `Dek` (256-bit data encryption key) | `server/crates/platform/crypto/src/aead.rs` | wraps `Secret<[u8; 32]>`; `Zeroize` + `ZeroizeOnDrop`; no `Debug`, `Display`, `Serialize` or `Clone` | `Dek::from_bytes`, `Dek::generate`; passed to `aead_seal`/`aead_open` only (`CRY-07` compile-time assertions: `tests/ui/pass/zeroize_bound.rs`, `tests/compile_fail.rs`) |
 
 Design rules (plan §5.2): secrets are shared by `Arc<Secret<T>>` and never cloned; no conversion to
 `String`, `format!`, or error messages; error `Display`/`Debug` output names keys or paths only;
@@ -22,6 +24,8 @@ Only the call sites below may call `Secret::expose`. `cargo xtask check-secrets`
 
 ```text
 server/crates/platform/config/src/openbao.rs   # X-Vault-Token header and Transit plaintext base64 body
+server/crates/platform/crypto/src/kdf.rs       # HMAC/HKDF key input passed to hmac/hkdf crates
+server/crates/platform/crypto/src/aead.rs      # AES-256-GCM cipher key from Dek (Secret<[u8; 32]>)
 ```
 
 ## Third-party copies (accepted residual risks)
@@ -30,21 +34,27 @@ server/crates/platform/config/src/openbao.rs   # X-Vault-Token header and Transi
 |---|---|---|---|
 | `OpenBaoSource` request header (`openbao.rs`) | `reqwest` 0.12 (`hyper`/`native-tls`) | `X-Vault-Token` header value is copied into the HTTP request; the client cannot zeroize it | `R-PF-15`: the HTTP client API requires a header copy. The token is an OpenBao client token loaded at startup, not a user password; rotation is an operational control. Recorded as accepted residual risk. |
 | `OpenBaoSource::transit_encrypt` (`openbao.rs`) | `reqwest` 0.12 (`serde_json` body) | base64-encoded plaintext is placed in the JSON request body; the body buffer cannot be zeroized by the HTTP client | `R-PF-15`: Transit API requires the plaintext to leave the process. Callers are limited to startup/object operations; the copy is transient. Recorded as accepted residual risk. |
+| `hmac_sha256` / `hkdf_sha256_*` (`crypto/src/kdf.rs`) | `hmac` 0.12, `hkdf` 0.12 | `Secret::expose` bytes are copied into the HMAC block pad and keyed HMAC/HKDF state; those crates do not zeroize the internal copies | `R-PF-15`: the HMAC/HKDF APIs take `&[u8]` and keep keyed state internally. The PRK output is moved into `Secret<[u8; 32]>` and the temporary PRK array is zeroized; remaining library-internal copies are transient and depend on library zeroization support. Recorded as accepted residual risk (security review required, `PF-T04`). |
+| `aead_seal` / `aead_open` (`crypto/src/aead.rs`) | `aes-gcm` 0.10 (`aes` 0.8) | the DEK is copied into the AES-256-GCM key schedule; `aes-gcm` does not expose zeroization of the expanded schedule | `R-PF-15`: the AEAD API takes a key slice and expands a cipher key schedule. The `Dek` itself is `ZeroizeOnDrop`; the library-internal schedule copy is a residual risk pending library zeroize support. Recorded as accepted residual risk (security review required, `PF-T04`). |
 
-Future key types in `ums-crypto` (`PF-T04`), `ums-authn` (`PF-T14`) and `ums-realtime` (`PF-T18`)
-must implement `ZeroizeOnDrop`, call `ums_config::assert_zeroize_on_drop`, and add their expose call
-sites to the allowlist above before they are accepted (`CFG-06`).
+Future key types in `ums-authn` (`PF-T14`) and `ums-realtime` (`PF-T18`) must implement
+`ZeroizeOnDrop`, call `ums_config::assert_zeroize_on_drop`, and add their expose call sites to the
+allowlist above before they are accepted (`CFG-06`). `ums-crypto` `Dek` implements both and is
+covered by the `CRY-07` compile-time assertions; `ums-public-id` `PublicIdCodec` wraps
+`Secret<Vec<u8>>` and is added when its green implementation lands (`PF-T05`).
 
 ## Zeroization review checklist (Appendix B item 9)
 
-- [x] Secret types implement `ZeroizeOnDrop`: `Secret<T>` (`CFG-06`); future key types are owned by
-      `PF-T04`/`PF-T14`/`PF-T18` and use the same compile-time assertion.
-- [x] No `Clone` on `Secret<T>` (`CFG-07`).
+- [x] Secret types implement `ZeroizeOnDrop`: `Secret<T>` (`CFG-06`), `Dek` (`PF-T04`, `CRY-07`);
+      future key types are owned by `PF-T14`/`PF-T18` and use the same compile-time assertion.
+- [x] No `Clone` on `Secret<T>` or `Dek` (`CFG-07`); no `Debug`, `Display` or `Serialize` on `Dek`
+      (`CRY-07` `trybuild` compile-fail tests).
 - [x] No `String`/`format!` conversion of secret values (`CFG-07`, `CFG-09`); the only conversions
       are the allowlisted third-party copies above.
 - [x] Every `Secret::expose` call site is on the `CFG-10` allowlist (`cargo xtask check-secrets`,
       `ENF-01` negative proof).
-- [x] Third-party copies are listed with their library and reason above (`R-PF-15`).
+- [x] Third-party copies are listed with their library and reason above (`R-PF-15`, including the
+      `hmac`/`hkdf`/`aes-gcm` library-internal copies added by `PF-T04`).
 - [x] Deterministic zeroization is tested (`CFG-08`): `Vec<u8>` wiped and cleared, fixed buffers all
       zero, instrumented type zeroized exactly once on drop.
 

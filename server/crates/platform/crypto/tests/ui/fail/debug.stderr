@@ -1,0 +1,7 @@
+error[E0277]: `Dek` doesn't implement `Debug`
+ --> tests/ui/fail/debug.rs:5:22
+  |
+5 |     let _ = format!("{dek:?}");
+  |                      ^^^^^^^ `Dek` cannot be formatted using `{:?}` because it doesn't implement `Debug`
+  |
+  = help: the trait `Debug` is not implemented for `Dek`

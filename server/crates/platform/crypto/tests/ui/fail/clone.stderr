@@ -1,0 +1,5 @@
+error[E0599]: no method named `clone` found for struct `Dek` in the current scope
+ --> tests/ui/fail/clone.rs:5:17
+  |
+5 |     let _ = dek.clone();
+  |                 ^^^^^ method not found in `Dek`
