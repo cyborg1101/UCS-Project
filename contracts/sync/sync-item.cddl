@@ -3,10 +3,12 @@
 ; The signed sync item of SAD v3.2 §6.5 and §16.1.
 ;
 ; Declared structural schema (CON-02): this file states the wire structure that
-; Rust and Dart must both encode identically. It is NOT a binding, not a
-; generated artefact, and not evidence that CBOR/COSE works — SP-03 (deterministic
-; CBOR and COSE in Dart) decides that, and contracts/test-vectors/cose-sign1/ is
-; declared NOT IMPLEMENTED until SP-03 lands.
+; Rust and Dart must both encode identically. It is NOT a binding and not a
+; generated artefact. The Rust deterministic CBOR/COSE implementation and the
+; `contracts/test-vectors/cbor-deterministic/` and `contracts/test-vectors/cose-sign1/`
+; vectors are implemented under `PF-T04` with an independent Python reference
+; (`DEC-PF-01` / ADR-39). Dart CBOR/COSE matching and `SP-03` (`CRY-06`) remain
+; open; this schema is not proof of Dart parity.
 ;
 ; Source: §6.5 "the payload is deterministic CBOR containing op_id, op_type,
 ; op_version, tenant_id, paper_id or session_id, client_monotonic_ms, boot_count,

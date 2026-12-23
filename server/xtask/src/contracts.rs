@@ -58,16 +58,21 @@ pub const MODULE_SCHEMAS: [&str; 16] = [
     "kernel",
 ];
 
-/// Vector families CON-03 requires, and whether the sources let Phase 0
-/// implement them. The five `false` entries depend on SP-03/SP-04/DEC-08 and are
-/// declared, never invented.
+/// Vector families CON-03 requires, and whether they are implemented. The six
+/// `true` entries are implemented and run by `cargo xtask vectors`; the settled
+/// `public-id` wire format (`DEC-08` hmac8, owner decision 2026-12-23) and the
+/// independent Python reference (`DEC-PF-01`/ADR-39) for `cbor-deterministic`
+/// and `cose-sign1` are reflected in each family's `cases.json`. The three
+/// remaining `false` entries are declared, never invented: `ble-rotating-token`
+/// and `kek-off` are blocked by `SP-04` device provisioning, and `close-code`
+/// has no payload structure in SAD (declare-not-invent).
 pub const VECTOR_FAMILIES: [(&str, bool); 9] = [
     ("money", true),
     ("time", true),
     ("bigint", true),
     ("public-id", true),
-    ("cbor-deterministic", false),
-    ("cose-sign1", false),
+    ("cbor-deterministic", true),
+    ("cose-sign1", true),
     ("ble-rotating-token", false),
     ("kek-off", false),
     ("close-code", false),
@@ -589,7 +594,8 @@ fn validate_vectors_declared(contracts: &Path) -> Vec<Violation> {
                 format!(
                     "{family}/cases.json declares implemented=false yet carries {cases} \
                      case(s); CON-03 forbids inventing values for a family whose \
-                     dependencies (SP-03/SP-04/DEC-08) are unresolved"
+                     remaining blockers (SP-04 device provisioning; close-code has no \
+                     payload structure in SAD) are unresolved"
                 ),
             ));
         }
@@ -1341,10 +1347,10 @@ mod tests {
     }
 
     #[test]
-    fn four_implemented_vector_families_and_five_declared() {
+    fn six_implemented_vector_families_and_three_declared() {
         let implemented = VECTOR_FAMILIES.iter().filter(|(_, ok)| *ok).count();
-        assert_eq!(implemented, 4);
-        assert_eq!(VECTOR_FAMILIES.len() - implemented, 5);
+        assert_eq!(implemented, 6);
+        assert_eq!(VECTOR_FAMILIES.len() - implemented, 3);
     }
 
     #[test]

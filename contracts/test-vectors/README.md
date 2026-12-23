@@ -46,8 +46,8 @@ cd server
 cargo xtask vectors --root /home/user/webapp    # exit 0 = exact match
 ```
 
-The runner prints one line per case and a summary that separates the four
-implemented families from the five declared-not-implemented ones. Exit code 50
+The runner prints one line per case and a summary that separates the six
+implemented families from the three declared-not-implemented ones. Exit code 50
 means a case failed or a file was malformed; it never means "not implemented".
 
 ## Implemented families (M5)
@@ -58,6 +58,8 @@ means a case failed or a file was malformed; it never means "not implemented".
 | `time/` | §6.5 timestamps, §12.4 | UTC, `Z` mandatory, at most microsecond precision, epoch-micros value. |
 | `bigint/` | §6.5 bigint | Decimal string in `i64`, and `js_safe` for the 2^53 boundary that forces the string transport. |
 | `public-id/` | §12.3 rule 3 (AC-039) | RFC 4648 base32 of the 16 UUID bytes: 26 chars, no padding, canonical tail bits. **The MAC is deliberately not asserted** — see `public-id/NOTES.md`. |
+| `cbor-deterministic/` | §6.5 sync payload; RFC 8949 §4.2.1 core deterministic encoding; `DEC-PF-01` / ADR-39 | Shortest-form heads, definite lengths only, map keys sorted bytewise by encoded key, shortest exact float width, canonical NaN, `-0.0` preserved. 11 cases from the independent Python reference `server/crates/platform/test-kit/tests/reference/cbor_cose_public_id.py` (Python stdlib; optional `cbor2 6.3.0` cross-check for non-map values). |
+| `cose-sign1/` | §6.5 signed sync item; RFC 9052 COSE_Sign1 (tag 18) ES256 (-7), RFC 7638 `kid = jkt`; `DEC-PF-01` / ADR-39 | Tagged COSE_Sign1 over deterministic CBOR payload: `alg` ES256, `kid` check, `Sig_structure` verification, and error mapping (`bad_signature`, `wrong_kid`, `unsupported_alg`, `malformed`). 11 cases from the independent Python reference (`cryptography 51.0.1`). |
 
 ## Declared NOT IMPLEMENTED (M5)
 
@@ -66,8 +68,6 @@ plan forbids inventing their values.
 
 | Family | Blocked by | Why no vector can be written |
 |---|---|---|
-| `cbor-deterministic/` | SP-03 | The artefact that must match is a **Dart** encoder. A vector derived from RFC 8949 alone would compare Rust against itself. |
-| `cose-sign1/` | SP-03, SP-04 | Needs both the CBOR encoding and the device key material that provisioning defines. |
 | `ble-rotating-token/` | SP-04 | `K_ble` provisioning is SP-04 and the slot epoch is not stated in the sources. |
 | `kek-off/` | SP-04 | `K_dev` comes from keystore provisioning and the digest truncation is not stated. |
 | `close-code/` | — | §16.2 names a closing code in QR format but not its payload; §15.3 names only the WebSocket codes 4001/4003. There is no structure to encode. |
@@ -86,7 +86,8 @@ of the other two languages to be recorded. At M5:
   NOT RUN rather than claimed.
 * **Dart** — not run. `dart` is not installed in the verification environment
   (DEC-17 records the environment as Linux; the Dart/Flutter toolchain is part of
-  MOB-01 in M6). Recorded as NOT RUN, not as passing.
+  MOB-01 in M6), and `SP-03` (`CRY-06`: deterministic CBOR/COSE in Dart matching
+  the Rust vectors) is not implemented. Recorded as NOT RUN, not as passing.
 
 ## Adding a vector
 

@@ -66,6 +66,19 @@ http = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 getrandom = "0.4"
+# Added by PF-M2 (PF-T04/PF-T05, plan §5.4/§5.5, DEC-PF-01/ADR-39).
+ciborium = "0.2"
+coset = "0.4"
+aes-gcm = "0.10"
+hkdf = "0.12"
+hmac = "0.12"
+sha2 = "0.10"
+subtle = "2"
+zeroize = "1"
+uuid = "1"
+rust_decimal = "1"
+proptest = "1"
+p256 = { version = "0.13", features = ["ecdsa"] }
 
 
 [workspace.lints.rust]

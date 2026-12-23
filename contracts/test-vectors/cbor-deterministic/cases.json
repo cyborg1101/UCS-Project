@@ -1,10 +1,104 @@
 {
   "family": "cbor-deterministic",
-  "implemented": false,
+  "implemented": true,
   "decisions_pending": [],
-  "blocked_by": "SP-03",
-  "subject": "Deterministic CBOR encoding (RFC 8949 §4.2) in Dart and Rust",
-  "reason": "The encoding is fixed by RFC 8949, but the artefact that must match is a Dart encoder, and SP-03 has not been run. A vector written only from the RFC would prove the Rust side against itself, which is not what the family exists for.",
-  "cases": [],
-  "note": "Declared NOT IMPLEMENTED by CON-03. An empty `cases` array is deliberate: the plan forbids inventing the values of this family. The Rust runner reports it as declared-not-implemented and never as passing."
+  "source": "SAD v3.2 §6.5 (sync item uses deterministic CBOR, RFC 8949 §4.2); RFC 8949 §4.2.1 core deterministic encoding; DEC-PF-01 / ADR-39 independent reference stack; PF plan CRY-01/CRY-02.",
+  "rule": "RFC 8949 §4.2.1 core deterministic encoding: shortest-form arguments, definite lengths only, map keys sorted in bytewise lexicographic order of their deterministically encoded keys, and the shortest exact floating-point width (binary16, else binary32, else binary64; canonical NaN f97e00; -0.0 remains f98000). Inputs may be non-canonical; the expected value is the encoding of the decoded value.",
+  "reference": {
+    "implementation": "server/crates/platform/test-kit/tests/reference/cbor_cose_public_id.py",
+    "tools": [
+      "Python 3.15.3",
+      "cbor2 6.3.0 (optional cross-check, non-map values only)"
+    ]
+  },
+  "cases": [
+    {
+      "id": "cbor-rfc8949-map-key-order",
+      "input_cbor_hex": "a8f46566616c736581206f6d696e75732d6f6e652d617272617962616162616118646768756e64726564617a617a0a6374656e8118646d68756e647265642d617272617920696d696e75732d6f6e65",
+      "expect": {
+        "cbor_hex": "a80a6374656e18646768756e6472656420696d696e75732d6f6e65617a617a6261616261618118646d68756e647265642d617272617981206f6d696e75732d6f6e652d6172726179f46566616c7365"
+      },
+      "why": "RFC 8949 §4.2.1 example keys must sort bytewise by encoded key (10, 100, -1, 'z', 'aa', [100], [-1], false); catches length-first ordering (RFC 8949 §4.2.3) and insertion order."
+    },
+    {
+      "id": "cbor-int-shortest",
+      "input_cbor_hex": "940017181818ff19010019ffff1a000100001affffffff1b00000001000000001bffffffffffffffff2037381838ff39010039ffff3a000100003affffffff3b00000001000000003b7fffffffffffffff",
+      "expect": {
+        "cbor_hex": "940017181818ff19010019ffff1a000100001affffffff1b00000001000000001bffffffffffffffff2037381838ff39010039ffff3a000100003affffffff3b00000001000000003b7fffffffffffffff"
+      },
+      "why": "Every integer boundary must use the shortest head (inline 0..23, uint8, uint16, uint32, uint64) for both major type 0 and 1."
+    },
+    {
+      "id": "cbor-nonminimal-int-input",
+      "input_cbor_hex": "1817",
+      "expect": {
+        "cbor_hex": "17"
+      },
+      "why": "Non-minimal 23 encoded with uint8 (18 17) re-encodes as 17."
+    },
+    {
+      "id": "cbor-nonminimal-int-input-uint16",
+      "input_cbor_hex": "190018",
+      "expect": {
+        "cbor_hex": "1818"
+      },
+      "why": "Non-minimal 24 encoded with uint16 (19 00 18) re-encodes as 18 18."
+    },
+    {
+      "id": "cbor-indefinite-array-input",
+      "input_cbor_hex": "9f0102ff",
+      "expect": {
+        "cbor_hex": "820102"
+      },
+      "why": "Indefinite-length array input must re-encode with a definite length (82 01 02)."
+    },
+    {
+      "id": "cbor-strings-utf8",
+      "input_cbor_hex": "8e606161617a62616162c3bc63e6b0b46ad985d8b1d8add8a8d8a778186162636465666768696a6b6c6d6e6f70717273747576777879010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161404100430102035818000102030405060708090a0b0c0d0e0f1011121314151617590100000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "expect": {
+        "cbor_hex": "8e606161617a62616162c3bc63e6b0b46ad985d8b1d8add8a8d8a778186162636465666768696a6b6c6d6e6f70717273747576777879010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161404100430102035818000102030405060708090a0b0c0d0e0f1011121314151617590100000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+      },
+      "why": "UTF-8 text and byte strings at the 0/23/24/255/256 length boundaries must use shortest definite heads and preserve bytes."
+    },
+    {
+      "id": "cbor-map-nested-unsorted",
+      "input_cbor_hex": "a4617aa4026374776f01636f6e656162f46161f50a82a2617901617802a203f62082010220636e6567436b6579a165696e6e657201",
+      "expect": {
+        "cbor_hex": "a40a82a2617802617901a203f62082010220636e6567436b6579a165696e6e657201617aa401636f6e65026374776f6161f56162f4"
+      },
+      "why": "Nested maps with unsorted mixed-type keys (text, uint, negative int, bytes) must sort recursively."
+    },
+    {
+      "id": "cbor-empty-containers",
+      "input_cbor_hex": "8480a04060",
+      "expect": {
+        "cbor_hex": "8480a04060"
+      },
+      "why": "Empty array, map, byte string and text string encode as 80 a0 40 60."
+    },
+    {
+      "id": "cbor-bool-null",
+      "input_cbor_hex": "83f4f5f6",
+      "expect": {
+        "cbor_hex": "83f4f5f6"
+      },
+      "why": "Simple values encode as f4 (false), f5 (true), f6 (null)."
+    },
+    {
+      "id": "cbor-float-shortest",
+      "input_cbor_hex": "89fb0000000000000000fb8000000000000000fb3ff8000000000000fb412e848100000000fb3ff199999999999afb40effc0000000000fb7ff0000000000000fbfff0000000000000fbfff8000000000001",
+      "expect": {
+        "cbor_hex": "89f90000f98000f93e00fa49742408fb3ff199999999999af97bfff97c00f9fc00f97e00"
+      },
+      "why": "Floats enter as binary64 (fb) and must shrink to the shortest exact form: 0.0->f90000, -0.0->f98000, 1.5->f93e00, 1000000.5->fa49742408, 1.1->fb3ff199999999999a, 65504.0->f97bff, +Inf->f97c00, -Inf->f9fc00, NaN->f97e00."
+    },
+    {
+      "id": "cbor-tag-canonical",
+      "input_cbor_hex": "d2820102",
+      "expect": {
+        "cbor_hex": "d2820102"
+      },
+      "why": "A tagged value keeps its tag and canonicalises its content (tag 18 + [1, 2] = d2 82 01 02)."
+    }
+  ]
 }

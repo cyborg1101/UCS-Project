@@ -18,7 +18,7 @@ The legacy JSON event schemas under `legacy/ts-kernel/db/schemas-contract/` rema
 | `sync/sync-item.cddl` | Sync | CDDL | COSE_Sign1 per §6.5 |
 | `sync/receipt.cddl` | Sync | CDDL | ACCEPTED / DUPLICATE |
 | `realtime/ws-messages.schema.json` | WS | JSON Schema 2020-12 | server frame root |
-| `test-vectors/` | Vectors | JSON | 4 implemented, 5 declared |
+| `test-vectors/` | Vectors | JSON | 6 implemented, 3 declared |
 | `generated/rust/` | — | Rust | **generated**, do not edit |
 | `openapi/` | HTTP | OpenAPI 3.1 | **generated**, do not edit |
 
