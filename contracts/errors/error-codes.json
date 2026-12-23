@@ -65,7 +65,7 @@
       "condition": "A public identifier fails to decode or its HMAC does not verify (including a valid identifier minted for another tenant).",
       "http_status": 403,
       "must_record": "A SECURITY.CROSS_TENANT_ACCESS entry in the audit chain.",
-      "blocked_by": "The wire format is settled: DEC-08 approved hmac8 on 2026-12-16 and the product-owner wire-format decision of 2026-12-23 fixed the remaining details (13-char base32 hmac8, raw 16+16-byte HMAC input, 41-char id). The owning module and its code number remain unassigned until the ums-public-id (PF-T05) green implementation lands and the module/HTTP mapping is accepted.",
+      "blocked_by": "The wire format is settled: DEC-08 approved hmac8 on 2026-12-16 and the product-owner wire-format decision of 2026-12-23 fixed the remaining details (13-char base32 hmac8, raw 16+16-byte HMAC input, 41-char id). The crate ums-public-id implements the wire format (PF-T05, 2026-12-24); the owning module and its code number remain unassigned until a module/HTTP mapping is assigned in a later task.",
       "status": "UNASSIGNED"
     },
     {

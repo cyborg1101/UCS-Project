@@ -60,5 +60,8 @@ covered by the `CRY-07` compile-time assertions; `ums-public-id` `PublicIdCodec`
 - [x] Deterministic zeroization is tested (`CFG-08`): `Vec<u8>` wiped and cleared, fixed buffers all
       zero, instrumented type zeroized exactly once on drop.
 
-**Reviewed by:** `ucs-agent` (single-agent implementation) on 2026-12-22; independent security review
-is recorded as not performed in the completion record.
+**Reviewed by:** `ucs-agent` (Orchestrator) on 2026-12-22 for `PF-T03`; `PF-T04` had a read-only
+security review before hardening (no BLOCKER/HIGH; LOW-1/LOW-3/LOW-4 fixed in `458de62a`, LOW-2
+recorded as a follow-up), and independent code-review/final-security subagent calls on 2026-12-24
+failed with a provider error (`The last message must have role=user`). That limitation is disclosed
+in `pf-m2-completion-2026-12-24.md` and the component `Issues.md` files.

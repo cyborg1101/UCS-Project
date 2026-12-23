@@ -32,7 +32,8 @@ sync-item = {
 
 protected-header = {
   1 => -7,        ; alg: ES256 (COSE algorithm label 1, value -7)
-  4 => tstr,      ; kid: the JWK thumbprint (jkt) of the device key
+  4 => bstr,      ; kid: the ASCII bytes of the JWK thumbprint (jkt) of the device key
+                  ; (RFC 9052 Table 3 defines COSE kid label 4 as bstr; RFC 7638 jkt is the string value)
 }
 
 sync-payload = {
@@ -48,7 +49,8 @@ sync-payload = {
 }
 
 ; Constraint recorded from §6.5 ("paper_id or session_id"): every payload carries
-; at least one of the two. CDDL cannot express "at least one of", so the rule is
-; asserted by the Rust runner in contracts/test-vectors/ and, from Phase 1, by the
-; Sync Gateway. A payload with neither is rejected with SYN-... once that code is
-; assigned (see contracts/errors/error-codes.json, required_future_assignments).
+; at least one of the two. CDDL cannot express "at least one of"; the Rust
+; CBOR/COSE verifier (PF-T04) verifies the COSE signature and does not reject a
+; payload lacking both fields yet. The Sync Gateway will enforce the constraint
+; and reject such a payload with SYN-... once that code is assigned (see
+; contracts/errors/error-codes.json, required_future_assignments).
