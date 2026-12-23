@@ -1,66 +1,64 @@
-# public-id: what is asserted, and what DEC-08 still holds
+# public-id: settled wire format and what the vectors assert
 
-## The conflict, stated plainly
+## Settled shape
 
-SAD v3.2 §12.3 rule 3 (AC-039) says the public identifier is
+SAD v3.2 §12.3 rule 3 (AC-039) defines the public identifier as
 
 ```
 {tenantCode}{base32(UUIDv7)}{hmac8}
 ```
 
-where `hmac8` is the **first 8 bytes** of `HMAC-SHA256(platform key, tenant_id ‖ id)`.
+`hmac8` is the first 8 bytes of
+`HMAC-SHA256(platform_key, tenant_id || entity_id)`. The remaining wire-format
+details were fixed by `DEC-08` (approved 2026-12-16: `hmac8`) and the
+product-owner decision of 2026-12-23
+(`docs/where_we_are/others/decisions/public-id-wire-format-2026-12-23.md`):
 
-The legacy implementation in `legacy/ts-kernel/libs/shared/src/public-id.ts`
-implements a different shape:
-
-```
-{tenantCode:2}{base32(uuidv7):26}{base64url(hmac-sha256[:16]):22}
-```
-
-— a **16-byte** MAC rendered as base64url, over the input
-`v2:{tenantCode}:{uuid}`, not over `tenant_id ‖ id`. Its header comment explains
-that version 1 used a 48-bit MAC and a 36-character id, and that version 2
-replaced the id with base32 and widened the MAC to 128 bits.
-
-So the two sources disagree on **three** things: MAC width (8 vs 16 bytes),
-MAC encoding (base32/hex vs base64url), and the MAC input (`tenant_id ‖ id` vs
-`v2:tenantCode:uuid`). `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md`
-records this as IG-09 and routes it to DEC-08. DEC-08 was `APPROVED` on
-2026-12-16 (`docs/where_we_are/others/decisions/phase0-decisions-log.md`):
-`hmac8` per SAD AC-039.
-
-## What this family therefore asserts
-
-Only the segment both readings share: the **base32 encoding of the 16 UUID
-bytes**. SAD names `base32(UUIDv7)` and the legacy code agrees (RFC 4648
-alphabet, uppercase, no padding, 26 characters for 16 bytes = 130 bits with 2
-pad bits that must be zero).
-
-Four positive cases fix the encoding, and four negative cases fix its
-canonicality — which is the part that actually breaks interoperability:
-
-| Case | Catches |
+| Part | Encoding |
 |---|---|
-| `public-id-b32-max` | An encoder that emits `77…75` instead of `77…74`; the last character carries 2 pad bits. |
-| `public-id-reject-noncanonical-tail` | A decoder that accepts a second spelling of the same bytes (ISSUE-014). Without this, two public ids can name one row. |
-| `public-id-reject-lowercase` | A decoder that folds case, which makes the id case-insensitive and collides in a case-insensitive index. |
-| `public-id-reject-short` | A decoder that pads or truncates instead of rejecting. |
+| `tenantCode` | 2 uppercase ASCII letters (`A`–`Z`). |
+| UUID segment | RFC 4648 base32, uppercase `A`–`Z2`–`7`, no padding: 26 characters for the raw 16 entity UUID bytes; the 2 unused tail bits must be zero. |
+| `hmac8` segment | RFC 4648 base32, uppercase `A`–`Z2`–`7`, no padding: 13 characters for the first 8 bytes of HMAC-SHA256; the 1 unused tail bit must be zero. |
+| HMAC input | Raw bytes: the 16 tenant UUID bytes followed by the 16 entity UUID bytes, no separators and no version prefix. |
+| Full id | `2 + 26 + 13 = 41` characters. |
 
-## What it does not assert, and why that is correct
+Decode validates length, tenant code, base32 characters and canonical tail
+bits, then recomputes `hmac8` with the caller's tenant id and the decoded UUID
+and compares in constant time. A tenant code or MAC mismatch is `cross_tenant`,
+mapped by the upper layer to HTTP 403 and `SECURITY.CROSS_TENANT_ACCESS`. The
+key is not rotatable (SAD §15.10, TD-07).
 
-No case contains a MAC, a full public id, or a verification result. DEC-08 was
-approved on 2026-12-16 (`hmac8` per SAD AC-039), but this family has not been
-extended with MAC cases yet; a vector added before the codec exists would only
-fix the formula twice by hand and could not be cross-checked against an
-implementation.
+## History
 
-## What unblocks the MAC vectors
+The legacy `legacy/ts-kernel/libs/shared/src/public-id.ts` implements a
+different shape — a 16-byte MAC rendered as base64url over
+`v2:{tenantCode}:{uuid}` — and disagreed with SAD on MAC width, MAC encoding
+and MAC input (IG-09). `DEC-08` (2026-12-16) chose `hmac8` per SAD AC-039 and
+the 2026-12-23 owner decision settled the remaining details above; the legacy
+shape remains the recorded intentional difference `D-02` (`IG-09`) and is not
+a parity target for this family.
 
-1. `ums-public-id` (currently a Phase 0 marker crate, plan NI-05) gains the codec
-   implementing the approved DEC-08 formula.
-2. A `public-id-mac-*` family is added here with cases generated from that codec
-   and cross-checked by hand against the SAD formula.
+## What this family asserts
 
-Until then, `cargo xtask vectors` reports this family as passing **for the part it
-covers**, and the M5 report states that the MAC is unpinned and why. It is not
-counted as AC-039 verification.
+All 13 cases in `cases.json` are generated by the independent Python reference
+`server/crates/platform/test-kit/tests/reference/cbor_cose_public_id.py`
+(never by `ums-public-id`), with `--check` proving no drift:
+
+* **Encode cases** (5) assert the full 41-character `public_id` and its 26-char
+  UUID base32 segment, including the mostly-zero UUID (segment boundaries),
+  the all-ones UUID (canonical tail ends in `4`), the small ending-`0xaa` UUID,
+  and high-byte tenant/entity UUIDs that catch text-rendered HMAC inputs.
+* **Decode cases** (8) assert the round-trip UUID, the four rejection classes
+  (`bad_length`, `bad_tenant_code`, `bad_base32_char`, `non_canonical_padding`,
+  closing ISSUE-014), and `cross_tenant` for both a different tenant id with
+  the same code and a different tenant code.
+
+The keys and ids in the cases are TEST-ONLY fixtures; production keys live in
+OpenBao (SAD §15.10).
+
+## Not asserted here
+
+Timing behaviour of MAC comparison (`PID-05` is review + unit evidence that the
+codec uses constant-time verification, not a timing measurement). The cross-
+language Dart/Flutter parity for public identifiers is coordinated under
+`SP-03`.

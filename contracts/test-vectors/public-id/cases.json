@@ -1,70 +1,189 @@
 {
   "family": "public-id",
   "implemented": true,
-  "decisions_pending": [
-    "DEC-08"
-  ],
-  "source": "SAD v3.2 §12.3 rule 3 (AC-039): the public identifier is {tenantCode}{base32(UUIDv7)}{hmac8}. §10.6: the tenant code is a two-letter registry code (tenancy.tenant.code, char(2)).",
-  "rule": "DEC-08 (MAC width and the exact MAC input) is PENDING-CONFIRM, so this family asserts ONLY the part both readings share: RFC 4648 base32 of the 16 UUID bytes, 26 characters, no padding, canonical (no non-zero unused tail bits). The MAC is NOT asserted here; see NOTES.md.",
-  "blocked_partially_by": "DEC-08",
+  "decisions_pending": [],
+  "source": "SAD v3.2 §12.3 rule 3 (AC-039) and §15.10 (TD-07); DEC-08 (approved 2026-12-16: hmac8); product-owner wire-format decision of 2026-12-23 (docs/where_we_are/others/decisions/public-id-wire-format-2026-12-23.md); PF plan §5.5 PID-01..PID-05.",
+  "rule": "public id = {tenantCode}{base32(UUID bytes)}{base32(hmac8)}: 2 uppercase ASCII letters + 26 RFC 4648 base32 chars (no padding, 2 unused tail bits zero) for the 16 raw entity UUID bytes + 13 RFC 4648 base32 chars (no padding, 1 unused tail bit zero) for hmac8 = first 8 bytes of HMAC-SHA256(platform_key, tenant_id_raw_16_bytes || entity_id_raw_16_bytes). Alphabet is uppercase A-Z2-7; full length is 41. Decode validates length, tenant code, base32 characters and canonical tail bits, then recomputes hmac8 using the caller's tenant id and the decoded UUID and compares in constant time; tenant code or MAC mismatch is cross_tenant (403 + SECURITY.CROSS_TENANT_ACCESS). The platform key and ids in these fixtures are TEST-ONLY.",
+  "reference": {
+    "implementation": "server/crates/platform/test-kit/tests/reference/cbor_cose_public_id.py",
+    "tools": [
+      "Python 3.15.3 (stdlib hashlib/hmac/base64)"
+    ]
+  },
   "cases": [
     {
       "id": "public-id-b32-uuidv7",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
       "uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104",
       "expect": {
-        "base32": "AGNG6C34GF6S5G2BH4WIUXLBAQ"
-      }
+        "base32": "AGNG6C34GF6S5G2BH4WIUXLBAQ",
+        "public_id": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVWO"
+      },
+      "why": "UUIDv7 bytes encode as 26 uppercase base32 chars; full id is tenant code + UUID segment + 13-char hmac8 segment (41 chars)."
     },
     {
       "id": "public-id-b32-zero",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
       "uuid": "00000000-0000-7000-8000-000000000000",
       "expect": {
-        "base32": "AAAAAAAAABYABAAAAAAAAAAAAA"
-      }
+        "base32": "AAAAAAAAABYABAAAAAAAAAAAAA",
+        "public_id": "SDAAAAAAAAABYABAAAAAAAAAAAAAKG6RWVCLBP4KC"
+      },
+      "why": "Mostly-zero UUID pins segment boundaries; tenant id differs from the entity UUID, so an id||tenant HMAC input fails this case."
     },
     {
       "id": "public-id-b32-max",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
       "uuid": "ffffffff-ffff-ffff-ffff-ffffffffffff",
       "expect": {
-        "base32": "77777777777777777777777774"
+        "base32": "77777777777777777777777774",
+        "public_id": "SD77777777777777777777777774DXUBTDX6P3IRO"
       },
-      "why": "The last character carries 2 pad bits set to zero, which is what makes the encoding canonical."
+      "why": "All-ones UUID: the last base32 char carries 2 unused tail bits that must be zero (canonical spelling ends in 4, not 5-7)."
     },
     {
       "id": "public-id-b32-tenant-a",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
       "uuid": "00000000-0000-7000-8000-0000000000aa",
       "expect": {
-        "base32": "AAAAAAAAABYABAAAAAAAAAAAVI"
-      }
+        "base32": "AAAAAAAAABYABAAAAAAAAAAAVI",
+        "public_id": "SDAAAAAAAAABYABAAAAAAAAAAAVITUT2SAZI53QP6"
+      },
+      "why": "Small UUID ending in 0xaa pins the final base32 character."
     },
     {
       "id": "public-id-decode-canonical",
-      "decode": "AGNG6C34GF6S5G2BH4WIUXLBAQ",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVWO",
       "expect": {
         "uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
-      }
+      },
+      "why": "A canonical 41-char public id decodes to its entity UUID when the tenant code and recomputed hmac8 match."
     },
     {
       "id": "public-id-reject-short",
-      "decode": "AGNG6C34GF6S5G2BH4WIUXLBA",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVW",
       "expect": {
         "error": "bad_length"
-      }
+      },
+      "why": "A 40-char id is the wrong length; the codec must not pad or truncate (full id length is exactly 41)."
     },
     {
       "id": "public-id-reject-noncanonical-tail",
-      "decode": "AAAAAAAAABYABAAAAAAAAAAAAB",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "SDAAAAAAAAABYABAAAAAAAAAAAABKG6RWVCLBP4KC",
       "expect": {
         "error": "non_canonical_padding"
       },
-      "why": "A non-zero unused tail bit means a second textual spelling for the same bytes (ISSUE-014)."
+      "why": "Non-zero unused tail bits in the UUID base32 segment give a second spelling for the same bytes (ISSUE-014); MAC kept intact."
     },
     {
       "id": "public-id-reject-lowercase",
-      "decode": "agng6c34gf6s5g2bh4wiuxlbaq",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "SDagng6c34gf6s5g2bh4wiuxlbaq2MYH5KWB3VVWO",
       "expect": {
         "error": "bad_base32_char"
-      }
+      },
+      "why": "Base32 alphabet is uppercase A-Z2-7; folding case would make the id case-insensitive and collide."
+    },
+    {
+      "id": "public-id-reject-bad-tenant-code",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "sdAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVWO",
+      "expect": {
+        "error": "bad_tenant_code"
+      },
+      "why": "Tenant code must be two uppercase ASCII letters; lowercase 'sd' is rejected as bad_tenant_code."
+    },
+    {
+      "id": "public-id-decode-foreign-tenant-same-code",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ3GJOAF6VLRM2W",
+      "expect": {
+        "error": "cross_tenant"
+      },
+      "why": "Valid id encoded for tenant B (code SD, different tenant id) decoded as tenant A (same code): recomputed hmac8 over tenant A disagrees, so cross_tenant."
+    },
+    {
+      "id": "public-id-decode-foreign-tenant-other-code",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+      },
+      "decode": "KHAGNG6C34GF6S5G2BH4WIUXLBAQ7OCDVGQLQJKE2",
+      "expect": {
+        "error": "cross_tenant"
+      },
+      "why": "Valid id encoded for tenant KH decoded as tenant SD: tenant code mismatch is cross_tenant."
+    },
+    {
+      "id": "public-id-mac-multi-block-slash",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "f0e1d2c3-b4a5-9687-897a-6b5c4d3e2f10"
+      },
+      "uuid": "ffeeddcc-bbaa-9988-7766-554433221100",
+      "expect": {
+        "base32": "77XN3TF3VKMYQ53GKVCDGIQRAA",
+        "public_id": "SD77XN3TF3VKMYQ53GKVCDGIQRAA7LXUGGBGBKDI6"
+      },
+      "why": "Tenant and entity UUIDs with high bytes set (0xf0.. and 0xff..) pin HMAC-SHA256 input as raw 16+16 bytes with no hex/string rendering and slash separators; catches text-based MAC inputs."
+    },
+    {
+      "id": "public-id-mac-multi-block-slash-decode",
+      "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "tenant": {
+        "code": "SD",
+        "id": "f0e1d2c3-b4a5-9687-897a-6b5c4d3e2f10"
+      },
+      "decode": "SD77XN3TF3VKMYQ53GKVCDGIQRAA7LXUGGBGBKDI6",
+      "expect": {
+        "uuid": "ffeeddcc-bbaa-9988-7766-554433221100"
+      },
+      "why": "Round-trip decode of the high-byte multi-block MAC case."
     }
   ]
 }

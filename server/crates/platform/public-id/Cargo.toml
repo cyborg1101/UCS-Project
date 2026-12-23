@@ -9,4 +9,10 @@ workspace = true
 
 [dependencies]
 ums-crypto = { version = "0.0.0", path = "../crypto"  }
+ums-config = { version = "0.0.0", path = "../config" }
 ums-problem = { version = "0.0.0", path = "../problem"  }
+uuid = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+proptest = { workspace = true }
