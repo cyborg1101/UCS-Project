@@ -1,21 +1,24 @@
 //! `cargo xtask vectors` — run every cross-language vector family (CON-03).
 //!
-//! The runner is the executable half of `contracts/test-vectors/`. It asserts the
-//! four families whose rules the sources fully determine, and it *declares* the
-//! five whose rules they do not. A declared family is reported as
-//! `NOT IMPLEMENTED` and is never counted as a pass — the plan forbids inventing
-//! the values (CON-03).
-//!
-//! Implementations here are deliberately minimal and dependency-free: money uses
-//! exact integer arithmetic on a scaled `i128`, because `rust_decimal` is not in
-//! the offline crate set, and a float would make the vectors vacuous (that is the
-//! whole point of `0.1+0.2` and `2.675`). When `ums-money` lands in Phase 1 this
-//! module is replaced by a call into it; the vectors do not change.
+//! The runner is the executable half of `contracts/test-vectors/`. It evaluates
+//! every implemented family through the real Rust crates and types that own the
+//! rule (PF-T05, `K-06`, SAD v3.2 §6.5): `rust_decimal` for money, `time` for
+//! UTC microsecond timestamps, `i64` for bigint, `ums-public-id` /
+//! `ums-crypto` for the public identifier, `ums-crypto` for deterministic CBOR
+//! and `COSE_Sign1`. A declared family is reported as `NOT IMPLEMENTED` and is
+//! never counted as a pass — the plan forbids inventing the values (CON-03).
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde_json::{json, Value};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
+use ums_config::Secret;
+use ums_crypto::{cbor_deterministic_reencode, cose_sign1_verify, P256PublicKey};
+use ums_public_id::{PublicIdCodec, TenantRef};
+use uuid::Uuid;
 
 use crate::gate::Violation;
 
@@ -254,178 +257,105 @@ fn evaluate(family: &str, case: &Value) -> Result<CaseOutcome, String> {
         "money" => Ok(money_case(case)),
         "time" => Ok(time_case(case)),
         "bigint" => Ok(bigint_case(case)),
-        "public-id" => Ok(public_id_case(case)),
+        "public-id" => public_id_case(case),
+        "cbor-deterministic" => cbor_case(case),
+        "cose-sign1" => cose_case(case),
         other => Err(format!("no evaluator for family `{other}`")),
     }
 }
 
 // ---------------------------------------------------------------------------
-// money
+// hex helpers (tests vectors carry lowercase hex)
 // ---------------------------------------------------------------------------
 
-/// A decimal amount held as `value * 10^-scale`, exactly. Parsing refuses a
-/// JSON number, exponent notation, and anything that is not a plain decimal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Amount {
-    value: i128,
-    scale: u32,
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
 }
 
-impl Amount {
-    fn parse(raw: &Value) -> Result<Self, &'static str> {
-        let Value::String(text) = raw else {
-            return Err("not_a_string");
-        };
-        let text = text.trim();
-        // Plain decimal only: no exponent, no NaN/Infinity, no leading '+'.
-        if text.is_empty() {
-            return Err("not_a_decimal_string");
-        }
-        if text.contains(['e', 'E'])
-            || text.eq_ignore_ascii_case("nan")
-            || text.eq_ignore_ascii_case("inf")
-            || text.eq_ignore_ascii_case("-inf")
-        {
-            return Err("not_a_decimal_string");
-        }
-        let (negative, body) = match text.strip_prefix('-') {
-            Some(rest) => (true, rest),
-            None => (false, text),
-        };
-        let (integer, fraction) = match body.split_once('.') {
-            Some((i, f)) => (i, f),
-            None => (body, ""),
-        };
-        if integer.is_empty() && fraction.is_empty() {
-            return Err("not_a_decimal_string");
-        }
-        if !integer.chars().all(|c| c.is_ascii_digit())
-            || !fraction.chars().all(|c| c.is_ascii_digit())
-        {
-            return Err("not_a_decimal_string");
-        }
-        let digits = format!("{integer}{fraction}");
-        let trimmed = digits.trim_start_matches('0');
-        let unscaled: i128 = if trimmed.is_empty() {
-            0
-        } else {
-            trimmed.parse().map_err(|_| "out_of_range")?
-        };
-        Ok(Self {
-            value: if negative { -unscaled } else { unscaled },
-            scale: fraction.len() as u32,
-        })
+fn hex_decode(text: &str) -> Result<Vec<u8>, &'static str> {
+    let bytes = text.as_bytes();
+    if !bytes.len().is_multiple_of(2) {
+        return Err("odd hex length");
     }
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for &[high_byte, low_byte] in bytes.as_chunks::<2>().0 {
+        let high = hex_nibble(high_byte).ok_or("invalid hex digit")?;
+        let low = hex_nibble(low_byte).ok_or("invalid hex digit")?;
+        out.push((high << 4) | low);
+    }
+    Ok(out)
+}
 
-    fn rescale(self, scale: u32) -> Option<i128> {
-        if scale >= self.scale {
-            let factor = 10i128.checked_pow(scale - self.scale)?;
-            self.value.checked_mul(factor)
-        } else {
-            // Exact only when the dropped digits are zero; the vectors never
-            // require a lossy rescale, so refuse rather than round implicitly.
-            let factor = 10i128.checked_pow(self.scale - scale)?;
-            (self.value % factor == 0).then(|| self.value / factor)
-        }
+fn hex_encode(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
     }
+    out
+}
 
-    fn add(self, other: Self) -> Option<Self> {
-        let scale = self.scale.max(other.scale);
-        Some(Self {
-            value: self.rescale(scale)?.checked_add(other.rescale(scale)?)?,
-            scale,
-        })
-    }
+fn required_str<'a>(value: &'a Value, pointer: &str) -> Result<&'a str, String> {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("missing string field `{pointer}`"))
+}
 
-    fn sub(self, other: Self) -> Option<Self> {
-        let scale = self.scale.max(other.scale);
-        Some(Self {
-            value: self.rescale(scale)?.checked_sub(other.rescale(scale)?)?,
-            scale,
-        })
-    }
+fn parse_uuid(text: &str) -> Result<Uuid, String> {
+    Uuid::parse_str(text).map_err(|_| format!("invalid UUID `{text}`"))
+}
 
-    fn mul(self, other: Self) -> Option<Self> {
-        Some(Self {
-            value: self.value.checked_mul(other.value)?,
-            scale: self.scale.checked_add(other.scale)?,
-        })
-    }
+// ---------------------------------------------------------------------------
+// money (rust_decimal; SAD v3.2 §6.5)
+// ---------------------------------------------------------------------------
 
-    fn div(self, other: Self) -> Option<Self> {
-        if other.value == 0 {
-            return None;
-        }
-        // Exact division only: multiply the numerator by the scale difference so
-        // the quotient is an integer, then require it to divide evenly.
-        let target_scale = self.scale.max(other.scale);
-        let numerator = self.rescale(target_scale)?;
-        let denominator = other.rescale(other.scale)?;
-        let shifted = numerator.checked_mul(10i128.checked_pow(other.scale)?)?;
-        if shifted % denominator != 0 {
-            return None;
-        }
-        Some(Self {
-            value: shifted / denominator,
-            scale: target_scale,
-        })
+/// Parse a money value from the JSON contract: a plain decimal string only.
+fn parse_money_value(raw: &Value) -> Result<Decimal, &'static str> {
+    let Value::String(text) = raw else {
+        return Err("not_a_string");
+    };
+    if text.is_empty()
+        || text.contains(['e', 'E'])
+        || text.eq_ignore_ascii_case("nan")
+        || text.eq_ignore_ascii_case("inf")
+        || text.eq_ignore_ascii_case("-inf")
+        || text.eq_ignore_ascii_case("+inf")
+    {
+        return Err("not_a_decimal_string");
     }
+    Decimal::from_str_exact(text).map_err(|_| "not_a_decimal_string")
+}
 
-    /// Exact value with trailing zeros removed (`1.50` -> `1.5`, `20.00` -> `20`).
-    fn raw_string(self) -> String {
-        let negative = self.value < 0;
-        let mut digits = self.value.unsigned_abs().to_string();
-        let scale = self.scale as usize;
-        while digits.len() <= scale {
-            digits.insert(0, '0');
-        }
-        let split = digits.len() - scale;
-        let (integer, fraction) = digits.split_at(split);
-        let fraction = fraction.trim_end_matches('0');
-        let sign = if negative && (self.value != 0) {
-            "-"
-        } else {
-            ""
-        };
-        if fraction.is_empty() {
-            format!("{sign}{integer}")
-        } else {
-            format!("{sign}{integer}.{fraction}")
-        }
+/// Whether `a / divisor` has a finite decimal expansion.
+///
+/// Reduce the ratio of the two integer mantissas: the quotient terminates iff
+/// the reduced denominator has no prime factor other than 2 and 5. This avoids
+/// `rust_decimal` rounding (for example `10.00 / 3` rounded to 28 places then
+/// multiplied by 3 can compare equal to `10.00`).
+fn is_exact_division(a: Decimal, divisor: Decimal) -> bool {
+    let divisor_mantissa = divisor.mantissa().unsigned_abs();
+    let mut remainder = a.mantissa().unsigned_abs();
+    let mut gcd = divisor_mantissa;
+    while remainder != 0 {
+        let next = gcd % remainder;
+        gcd = remainder;
+        remainder = next;
     }
-
-    /// Half-up (away from zero) to exactly `scale` decimals.
-    fn display_string(self, scale: u32) -> Option<String> {
-        let value = if scale >= self.scale {
-            let factor = 10i128.checked_pow(scale - self.scale)?;
-            self.value.checked_mul(factor)?
-        } else {
-            let factor = 10i128.checked_pow(self.scale - scale)?;
-            // Truncate toward zero, then round the magnitude half-up. Using the
-            // magnitude keeps the rule symmetric about zero (`-1.005` -> `-1.01`);
-            // a floored quotient would have to bump in the opposite direction
-            // for negatives, which is easy to get wrong (it was).
-            let quotient = self.value / factor;
-            let remainder = (self.value % factor).abs();
-            let bump = i128::from(remainder * 2 >= factor);
-            quotient.checked_add(if self.value < 0 { -bump } else { bump })?
-        };
-        let negative = value < 0;
-        let digits = value.unsigned_abs().to_string();
-        let mut digits = digits;
-        let scale_usize = scale as usize;
-        while digits.len() <= scale_usize {
-            digits.insert(0, '0');
-        }
-        let split = digits.len() - scale_usize;
-        let (integer, fraction) = digits.split_at(split);
-        let sign = if negative { "-" } else { "" };
-        if scale == 0 {
-            Some(format!("{sign}{integer}"))
-        } else {
-            Some(format!("{sign}{integer}.{fraction}"))
-        }
+    let mut reduced = divisor_mantissa / gcd;
+    while reduced.is_multiple_of(2) {
+        reduced /= 2;
     }
+    while reduced.is_multiple_of(5) {
+        reduced /= 5;
+    }
+    reduced == 1
 }
 
 fn money_case(case: &Value) -> CaseOutcome {
@@ -461,21 +391,30 @@ fn money_case(case: &Value) -> CaseOutcome {
 
 fn money_compute(case: &Value) -> Result<(String, String), &'static str> {
     let op = case.get("op").and_then(Value::as_str).ok_or("missing op")?;
-    let a = Amount::parse(case.get("a").unwrap_or(&Value::Null))?;
+    let a = parse_money_value(case.get("a").unwrap_or(&Value::Null))?;
     let b_raw = case.get("b").cloned().unwrap_or(Value::Null);
 
     let result = match op {
-        "add" => a.add(Amount::parse(&b_raw)?),
-        "sub" => a.sub(Amount::parse(&b_raw)?),
-        "mul" => a.mul(Amount::parse(&b_raw)?),
+        "add" => a
+            .checked_add(parse_money_value(&b_raw)?)
+            .ok_or("out_of_range")?,
+        "sub" => a
+            .checked_sub(parse_money_value(&b_raw)?)
+            .ok_or("out_of_range")?,
+        "mul" => a
+            .checked_mul(parse_money_value(&b_raw)?)
+            .ok_or("out_of_range")?,
         "div" => {
-            let divisor = Amount::parse(&b_raw)?;
-            if divisor.value == 0 {
+            let divisor = parse_money_value(&b_raw)?;
+            if divisor.is_zero() {
                 return Err("division_by_zero");
             }
-            Some(a.div(divisor).ok_or("inexact_division")?)
+            if !is_exact_division(a, divisor) {
+                return Err("inexact_division");
+            }
+            a.checked_div(divisor).ok_or("out_of_range")?
         }
-        "round" => Some(a),
+        "round" => a,
         other => {
             return Err(if other.is_empty() {
                 "missing op"
@@ -485,16 +424,19 @@ fn money_compute(case: &Value) -> Result<(String, String), &'static str> {
         }
     };
 
-    let Some(result) = result else {
+    // `raw`: exact value with trailing zeros removed.
+    let raw = result.normalize().to_string();
+    // `display`: quantised to 2 decimals with half-up (away from zero) rounding.
+    let mut display = result.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
+    display.rescale(2);
+    if display.scale() != 2 {
         return Err("out_of_range");
-    };
-    let raw = result.raw_string();
-    let display = result.display_string(2).ok_or("out_of_range")?;
-    Ok((raw, display))
+    }
+    Ok((raw, display.to_string()))
 }
 
 // ---------------------------------------------------------------------------
-// time
+// time (time crate; UTC, at most microsecond precision; SAD v3.2 §6.5)
 // ---------------------------------------------------------------------------
 
 /// Parse a canonical UTC instant to epoch microseconds, or name the refusal.
@@ -533,68 +475,23 @@ fn parse_instant(text: &str) -> Result<i64, &'static str> {
     if bytes.len() < 20 {
         return Err("not_iso8601");
     }
-    let digits = |start: usize, len: usize| -> Option<i64> {
-        let slice = bytes.get(start..start + len)?;
-        let mut value = 0i64;
-        for byte in slice {
-            if !byte.is_ascii_digit() {
-                return None;
-            }
-            value = value * 10 + i64::from(byte - b'0');
-        }
-        Some(value)
-    };
-    let year = digits(0, 4).ok_or("not_iso8601")?;
-    if bytes.get(4) != Some(&b'-') || bytes.get(7) != Some(&b'-') {
-        return Err("not_iso8601");
-    }
-    let month = digits(5, 2).ok_or("not_iso8601")?;
-    let day = digits(8, 2).ok_or("not_iso8601")?;
-    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':') || bytes.get(16) != Some(&b':')
-    {
-        return Err("not_iso8601");
-    }
-    let hour = digits(11, 2).ok_or("not_iso8601")?;
-    let minute = digits(14, 2).ok_or("not_iso8601")?;
-    let second = digits(17, 2).ok_or("not_iso8601")?;
-    if month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 60 {
-        return Err("not_iso8601");
-    }
-
-    let mut micros_fraction = 0i64;
-    let rest = &text[19..text.len() - 1];
-    if !rest.is_empty() {
-        let Some(fraction) = rest.strip_prefix('.') else {
-            return Err("not_iso8601");
-        };
-        if fraction.is_empty() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("not_iso8601");
-        }
-        if fraction.len() > 6 {
+    // `timestamptz` carries microseconds; reject finer fractional precision
+    // before the `time` parser silently accepts nanoseconds.
+    let body = &text[..text.len() - 1];
+    if let Some((_, fraction)) = body.split_once('.') {
+        if fraction.len() > 6 && fraction.bytes().all(|b| b.is_ascii_digit()) {
             return Err("too_many_fractional_digits");
         }
-        let padded = format!("{fraction:0<6}");
-        micros_fraction = padded.parse().map_err(|_| "not_iso8601")?;
     }
 
-    let days = days_from_civil(year, month, day);
-    let seconds = days * 86_400 + hour * 3_600 + minute * 60 + second;
-    seconds
-        .checked_mul(1_000_000)
-        .and_then(|micros| micros.checked_add(micros_fraction))
-        .ok_or("out_of_range")
-}
-
-/// Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's
-/// `days_from_civil`).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let year_of_era = year - era * 400;
-    let month_index = (month + 9) % 12;
-    let day_of_year = (153 * month_index + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
+    let parsed = OffsetDateTime::parse(text, &Rfc3339).map_err(|_| "not_iso8601")?;
+    // The wire form is UTC (`Z`); normalise defensively and keep microseconds.
+    let utc = parsed.to_offset(time::UtcOffset::UTC);
+    let nanos = utc.unix_timestamp_nanos();
+    if nanos % 1_000 != 0 {
+        return Err("too_many_fractional_digits");
+    }
+    i64::try_from(nanos / 1_000).map_err(|_| "out_of_range")
 }
 
 fn time_case(case: &Value) -> CaseOutcome {
@@ -631,7 +528,7 @@ fn time_case(case: &Value) -> CaseOutcome {
 }
 
 // ---------------------------------------------------------------------------
-// bigint
+// bigint (i64; JSON string transport; SAD v3.2 §6.5)
 // ---------------------------------------------------------------------------
 
 fn bigint_case(case: &Value) -> CaseOutcome {
@@ -709,127 +606,160 @@ fn parse_bigint(raw: &Value) -> Result<i64, &'static str> {
 }
 
 // ---------------------------------------------------------------------------
-// public-id (base32 segment only; the MAC is DEC-08, see NOTES.md)
+// public-id (ums-public-id; SAD v3.2 §12.3 rule 3 / AC-039, §15.10 / TD-07)
 // ---------------------------------------------------------------------------
 
-const BASE32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+fn public_id_case(case: &Value) -> Result<CaseOutcome, String> {
+    let key_bytes =
+        hex_decode(required_str(case, "/key_hex")?).map_err(|err| format!("key_hex: {err}"))?;
+    let codec = PublicIdCodec::new(Secret::new(key_bytes));
+    let code = required_str(case, "/tenant/code")?;
+    let tenant_id = parse_uuid(required_str(case, "/tenant/id")?)?;
+    let tenant = TenantRef::new(code, tenant_id)
+        .map_err(|err| format!("tenant rejected: {}", err.code()))?;
 
-fn encode_base32(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity((bytes.len() * 8).div_ceil(5));
-    let mut buffer: u32 = 0;
-    let mut bits: u32 = 0;
-    for byte in bytes {
-        buffer = (buffer << 8) | u32::from(*byte);
-        bits += 8;
-        while bits >= 5 {
-            let index = ((buffer >> (bits - 5)) & 0x1f) as usize;
-            out.push(char::from(BASE32[index]));
-            bits -= 5;
-        }
-    }
-    if bits > 0 {
-        let index = ((buffer << (5 - bits)) & 0x1f) as usize;
-        out.push(char::from(BASE32[index]));
-    }
-    out
-}
-
-fn decode_base32(text: &str) -> Result<Vec<u8>, &'static str> {
-    let bytes = text.as_bytes();
-    if bytes.is_empty() {
-        return Err("bad_length");
-    }
-    if (bytes.len() * 5) % 8 >= 5 {
-        return Err("bad_length");
-    }
-    let mut out = Vec::with_capacity(bytes.len() * 5 / 8);
-    let mut buffer: u32 = 0;
-    let mut bits: u32 = 0;
-    for byte in bytes {
-        let index = BASE32
-            .iter()
-            .position(|c| c == byte)
-            .ok_or("bad_base32_char")?;
-        buffer = (buffer << 5) | index as u32;
-        bits += 5;
-        if bits >= 8 {
-            out.push(((buffer >> (bits - 8)) & 0xff) as u8);
-            bits -= 8;
-        }
-    }
-    // Unused tail bits must be zero, or the same bytes have a second spelling.
-    if bits > 0 && (buffer & ((1 << bits) - 1)) != 0 {
-        return Err("non_canonical_padding");
-    }
-    Ok(out)
-}
-
-fn uuid_to_bytes(text: &str) -> Result<[u8; 16], &'static str> {
-    let compact: String = text.chars().filter(|c| *c != '-').collect();
-    if compact.len() != 32 || !compact.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("bad_uuid");
-    }
-    let mut out = [0u8; 16];
-    for (index, slot) in out.iter_mut().enumerate() {
-        let slice = &compact[index * 2..index * 2 + 2];
-        *slot = u8::from_str_radix(slice, 16).map_err(|_| "bad_uuid")?;
-    }
-    Ok(out)
-}
-
-fn bytes_to_uuid(bytes: &[u8]) -> Result<String, &'static str> {
-    if bytes.len() != 16 {
-        return Err("bad_length");
-    }
-    let mut text = String::with_capacity(36);
-    for (index, byte) in bytes.iter().enumerate() {
-        if matches!(index, 4 | 6 | 8 | 10) {
-            text.push('-');
-        }
-        text.push_str(&format!("{byte:02x}"));
-    }
-    Ok(text)
-}
-
-fn public_id_case(case: &Value) -> CaseOutcome {
-    let expect = case.get("expect").cloned().unwrap_or(Value::Null);
-
-    if let Some(uuid) = case.get("uuid").and_then(Value::as_str) {
-        let computed = uuid_to_bytes(uuid).map(|bytes| encode_base32(&bytes));
-        let want = expect.get("base32").and_then(Value::as_str).unwrap_or("");
-        return match computed {
-            Ok(actual) if actual == want => CaseOutcome::Match,
-            Ok(actual) => {
-                CaseOutcome::Mismatch(format!("base32 expected {want:?}, got {actual:?}"))
-            }
-            Err(actual) => CaseOutcome::Mismatch(format!("uuid rejected: {actual}")),
-        };
+    if let Some(entity_text) = case.get("uuid").and_then(Value::as_str) {
+        let entity = parse_uuid(entity_text)?;
+        let want_id = required_str(case, "/expect/public_id")?;
+        let want_b32 = required_str(case, "/expect/base32")?;
+        let actual = codec.encode(&tenant, entity);
+        let actual_str = actual.as_str();
+        let segment = actual_str.get(2..28).unwrap_or("");
+        return Ok(if actual_str == want_id && segment == want_b32 {
+            CaseOutcome::Match
+        } else {
+            CaseOutcome::Mismatch(format!(
+                "public_id expected {want_id:?} (base32 {want_b32:?}), got {actual_str:?} \
+                 (base32 {segment:?})"
+            ))
+        });
     }
 
     if let Some(text) = case.get("decode").and_then(Value::as_str) {
-        let computed = decode_base32(text).and_then(|bytes| bytes_to_uuid(&bytes));
-        if let Some(expected_error) = expect.get("error").and_then(Value::as_str) {
-            return match computed {
-                Err(actual) if actual == expected_error => CaseOutcome::Match,
-                Err(actual) => CaseOutcome::Mismatch(format!(
-                    "expected refusal `{expected_error}`, got `{actual}`"
+        let expected_error = case.pointer("/expect/error").and_then(Value::as_str);
+        let expected_uuid = case.pointer("/expect/uuid").and_then(Value::as_str);
+        let outcome = match codec.decode(&tenant, text) {
+            Ok(actual) => match (expected_uuid, expected_error) {
+                (Some(want), _) => {
+                    let want_uuid = parse_uuid(want)?;
+                    if actual == want_uuid {
+                        CaseOutcome::Match
+                    } else {
+                        CaseOutcome::Mismatch(format!("uuid expected {want_uuid}, got {actual}"))
+                    }
+                }
+                (None, Some(want_error)) => CaseOutcome::Mismatch(format!(
+                    "expected error `{want_error}`, decoded to {actual}"
                 )),
-                Ok(value) => CaseOutcome::Mismatch(format!(
-                    "expected refusal `{expected_error}`, decoded to {value}"
+                (None, None) => {
+                    CaseOutcome::Mismatch("case lacks uuid/error expectation".to_string())
+                }
+            },
+            Err(err) => match (expected_uuid, expected_error) {
+                (_, Some(want_error)) => {
+                    if err.code() == want_error {
+                        CaseOutcome::Match
+                    } else {
+                        CaseOutcome::Mismatch(format!(
+                            "expected error `{want_error}`, got `{}`",
+                            err.code()
+                        ))
+                    }
+                }
+                (Some(want), None) => CaseOutcome::Mismatch(format!(
+                    "expected uuid {want}, got error `{}`",
+                    err.code()
                 )),
-            };
-        }
-        let want = expect.get("uuid").and_then(Value::as_str).unwrap_or("");
-        return match computed {
-            Ok(actual) if actual == want => CaseOutcome::Match,
-            Ok(actual) => CaseOutcome::Mismatch(format!("expected {want:?}, decoded {actual:?}")),
-            Err(actual) => {
-                CaseOutcome::Mismatch(format!("expected {want:?}, got refusal {actual}"))
-            }
+                (None, None) => {
+                    CaseOutcome::Mismatch("case lacks uuid/error expectation".to_string())
+                }
+            },
         };
+        return Ok(outcome);
     }
 
-    CaseOutcome::Mismatch("case has neither uuid nor decode".to_string())
+    Err("case has neither uuid nor decode".to_string())
+}
+
+// ---------------------------------------------------------------------------
+// cbor-deterministic (ums-crypto; RFC 8949 §4.2.1; CRY-01/CRY-02)
+// ---------------------------------------------------------------------------
+
+fn cbor_case(case: &Value) -> Result<CaseOutcome, String> {
+    let input = hex_decode(required_str(case, "/input_cbor_hex")?)
+        .map_err(|err| format!("input_cbor_hex: {err}"))?;
+    let want = required_str(case, "/expect/cbor_hex")?;
+    match cbor_deterministic_reencode(&input) {
+        Ok(actual) => {
+            let got = hex_encode(&actual);
+            Ok(if got == want {
+                CaseOutcome::Match
+            } else {
+                CaseOutcome::Mismatch(format!("cbor_hex expected {want}, got {got}"))
+            })
+        }
+        Err(err) => Ok(CaseOutcome::Mismatch(format!(
+            "expected {want}, got error `{}`",
+            err.code()
+        ))),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// cose-sign1 (ums-crypto; RFC 9052 ES256 `COSE_Sign1`; CRY-03)
+// ---------------------------------------------------------------------------
+
+fn cose_case(case: &Value) -> Result<CaseOutcome, String> {
+    let message = hex_decode(required_str(case, "/message_hex")?)
+        .map_err(|err| format!("message_hex: {err}"))?;
+    let x = hex_decode(required_str(case, "/public_key/x_hex")?)
+        .map_err(|err| format!("public_key.x_hex: {err}"))?;
+    let y = hex_decode(required_str(case, "/public_key/y_hex")?)
+        .map_err(|err| format!("public_key.y_hex: {err}"))?;
+    let expected_kid = required_str(case, "/expected_kid")?;
+    let key = P256PublicKey::from_xy(&x, &y)
+        .map_err(|err| format!("public key rejected: {}", err.code()))?;
+    let result = cose_sign1_verify(&message, &key, expected_kid.as_bytes());
+    let expected_error = case.pointer("/expect/error").and_then(Value::as_str);
+    let expected_payload = case.pointer("/expect/payload_hex").and_then(Value::as_str);
+
+    match result {
+        Ok(payload) => {
+            let got = hex_encode(payload.as_bytes());
+            if let Some(want_error) = expected_error {
+                Ok(CaseOutcome::Mismatch(format!(
+                    "expected error `{want_error}`, verified payload {got}"
+                )))
+            } else if let Some(want) = expected_payload {
+                Ok(if got == want {
+                    CaseOutcome::Match
+                } else {
+                    CaseOutcome::Mismatch(format!("payload expected {want}, got {got}"))
+                })
+            } else {
+                Err("case has neither payload_hex nor error".to_string())
+            }
+        }
+        Err(err) => {
+            if let Some(want_error) = expected_error {
+                Ok(if err.code() == want_error {
+                    CaseOutcome::Match
+                } else {
+                    CaseOutcome::Mismatch(format!(
+                        "expected error `{want_error}`, got `{}`",
+                        err.code()
+                    ))
+                })
+            } else if let Some(want) = expected_payload {
+                Ok(CaseOutcome::Mismatch(format!(
+                    "expected payload {want}, got error `{}`",
+                    err.code()
+                )))
+            } else {
+                Err("case has neither payload_hex nor error".to_string())
+            }
+        }
+    }
 }
 
 /// Render the run as the report the CLI prints.
@@ -898,47 +828,54 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
     use super::{
-        decode_base32, encode_base32, parse_bigint, parse_instant, Amount, CaseOutcome,
+        money_compute, parse_bigint, parse_instant, parse_money_value, public_id_case, CaseOutcome,
         FamilyReport, VectorReport,
     };
     use serde_json::json;
 
     #[test]
     fn money_010_plus_020_is_exact() {
-        let a = Amount::parse(&json!("0.1")).expect("a");
-        let b = Amount::parse(&json!("0.2")).expect("b");
-        let sum = a.add(b).expect("sum");
-        assert_eq!(sum.raw_string(), "0.3");
-        assert_eq!(sum.display_string(2).expect("display"), "0.30");
+        let case = json!({"op": "add", "a": "0.1", "b": "0.2"});
+        assert_eq!(
+            money_compute(&case),
+            Ok(("0.3".to_string(), "0.30".to_string()))
+        );
     }
 
     #[test]
     fn money_half_up_away_from_zero() {
-        let one = Amount::parse(&json!("1.005")).expect("a");
-        assert_eq!(one.display_string(2).expect("d"), "1.01");
-        let two = Amount::parse(&json!("2.675")).expect("b");
-        assert_eq!(two.display_string(2).expect("d"), "2.68");
-        let neg = Amount::parse(&json!("-1.005")).expect("c");
-        assert_eq!(neg.display_string(2).expect("d"), "-1.01");
+        for (input, expected) in [("1.005", "1.01"), ("2.675", "2.68"), ("-1.005", "-1.01")] {
+            let case = json!({"op": "round", "a": input, "b": null});
+            let (raw, display) = money_compute(&case).expect("round result");
+            assert_eq!(raw, input);
+            assert_eq!(display, expected);
+        }
     }
 
     #[test]
     fn money_refuses_a_json_number_and_an_exponent() {
-        assert!(Amount::parse(&json!(0.1)).is_err());
-        assert!(Amount::parse(&json!("1e5")).is_err());
-        assert!(Amount::parse(&json!("NaN")).is_err());
+        assert_eq!(parse_money_value(&json!(0.1)), Err("not_a_string"));
+        assert_eq!(
+            parse_money_value(&json!("1e5")),
+            Err("not_a_decimal_string")
+        );
+        assert_eq!(
+            parse_money_value(&json!("NaN")),
+            Err("not_a_decimal_string")
+        );
     }
 
     #[test]
     fn money_division_is_exact_or_refused() {
-        let ten = Amount::parse(&json!("10.00")).expect("a");
-        let four = Amount::parse(&json!("4")).expect("b");
+        let exact = json!({"op": "div", "a": "10.00", "b": "4"});
         assert_eq!(
-            ten.div(four).expect("exact").display_string(2).expect("d"),
-            "2.50"
+            money_compute(&exact),
+            Ok(("2.5".to_string(), "2.50".to_string()))
         );
-        let three = Amount::parse(&json!("3")).expect("b");
-        assert!(ten.div(three).is_none(), "1/3 has no finite decimal form");
+        let inexact = json!({"op": "div", "a": "10.00", "b": "3"});
+        assert_eq!(money_compute(&inexact), Err("inexact_division"));
+        let zero = json!({"op": "div", "a": "10.00", "b": "0"});
+        assert_eq!(money_compute(&zero), Err("division_by_zero"));
     }
 
     #[test]
@@ -957,6 +894,7 @@ mod tests {
             parse_instant("2026-12-06T09:15:42.123456789Z"),
             Err("too_many_fractional_digits")
         );
+        assert_eq!(parse_instant("yesterday"), Err("not_iso8601"));
     }
 
     #[test]
@@ -975,23 +913,35 @@ mod tests {
     }
 
     #[test]
-    fn base32_round_trip_and_canonicality() {
-        let bytes = [
-            0x01, 0x9a, 0x6f, 0x0b, 0x7c, 0x31, 0x7d, 0x2e, 0x9b, 0x41, 0x3f, 0x2c, 0x8a, 0x5d,
-            0x61, 0x04,
-        ];
-        assert_eq!(encode_base32(&bytes), "AGNG6C34GF6S5G2BH4WIUXLBAQ");
+    fn public_id_is_evaluated_by_ums_public_id() {
+        let case = json!({
+            "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+            "tenant": {
+                "code": "SD",
+                "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+            },
+            "uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104",
+            "expect": {
+                "base32": "AGNG6C34GF6S5G2BH4WIUXLBAQ",
+                "public_id": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVWO"
+            }
+        });
         assert_eq!(
-            decode_base32("AGNG6C34GF6S5G2BH4WIUXLBAQ"),
-            Ok(bytes.to_vec())
+            public_id_case(&case).expect("well-formed case"),
+            CaseOutcome::Match
         );
+        let decode = json!({
+            "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+            "tenant": {
+                "code": "SD",
+                "id": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"
+            },
+            "decode": "SDAGNG6C34GF6S5G2BH4WIUXLBAQ2MYH5KWB3VVWO",
+            "expect": {"uuid": "019a6f0b-7c31-7d2e-9b41-3f2c8a5d6104"}
+        });
         assert_eq!(
-            decode_base32("AAAAAAAAABYABAAAAAAAAAAAAB"),
-            Err("non_canonical_padding")
-        );
-        assert_eq!(
-            decode_base32("agng6c34gf6s5g2bh4wiuxlbaq"),
-            Err("bad_base32_char")
+            public_id_case(&decode).expect("well-formed case"),
+            CaseOutcome::Match
         );
     }
 

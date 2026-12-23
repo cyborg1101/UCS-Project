@@ -1,8 +1,8 @@
-# Secret handling inventory (`PF-T03` `ums-config`, `PF-T04` `ums-crypto`)
+# Secret handling inventory (`PF-T03` `ums-config`, `PF-T04` `ums-crypto`, `PF-T05` `ums-public-id`)
 
-**Scope:** `ums-config` (`PF-T03`, plan §5.2; SAD §12.2, §15.9) and `ums-crypto` (`PF-T04`,
-plan §5.4; SAD §6.5, §15.4). This file is the `secret-handling.md` inventory required by
-plan §5.2 rule 4 and the `CFG-10` allowlist.
+**Scope:** `ums-config` (`PF-T03`, plan §5.2; SAD §12.2, §15.9), `ums-crypto` (`PF-T04`, plan §5.4;
+SAD §6.5, §15.4) and `ums-public-id` (`PF-T05`, plan §5.5; SAD §12.3 rule 3, §15.10). This file is
+the `secret-handling.md` inventory required by plan §5.2 rule 4 and the `CFG-10` allowlist.
 
 ## Secret types
 
@@ -12,6 +12,7 @@ plan §5.2 rule 4 and the `CFG-10` allowlist.
 | `OpenBaoSource.token` | `server/crates/platform/config/src/openbao.rs` | `Secret<Vec<u8>>` | exposed only to build the `X-Vault-Token` header |
 | `DbSettings.password` | `server/crates/platform/config/src/settings.rs` | `Secret<Vec<u8>>` | no production `expose` call yet; database connect options arrive with `PF-T06`/`PF-T07` |
 | `Dek` (256-bit data encryption key) | `server/crates/platform/crypto/src/aead.rs` | wraps `Secret<[u8; 32]>`; `Zeroize` + `ZeroizeOnDrop`; no `Debug`, `Display`, `Serialize` or `Clone` | `Dek::from_bytes`, `Dek::generate`; passed to `aead_seal`/`aead_open` only (`CRY-07` compile-time assertions: `tests/ui/pass/zeroize_bound.rs`, `tests/compile_fail.rs`) |
+| `PublicIdCodec.key` (non-rotatable platform HMAC key) | `server/crates/platform/public-id/src/lib.rs` | `Secret<Vec<u8>>` (`Zeroize` + `ZeroizeOnDrop` inherited from `Secret<T>`) | no `Debug`, `Clone`, `Display` or `Serialize`; never exposes the key itself — passed to `ums_crypto::hmac_sha256` / `hmac_sha256_verify`, whose call sites are on the allowlist below |
 
 Design rules (plan §5.2): secrets are shared by `Arc<Secret<T>>` and never cloned; no conversion to
 `String`, `format!`, or error messages; error `Display`/`Debug` output names keys or paths only;
@@ -41,14 +42,15 @@ Future key types in `ums-authn` (`PF-T14`) and `ums-realtime` (`PF-T18`) must im
 `ZeroizeOnDrop`, call `ums_config::assert_zeroize_on_drop`, and add their expose call sites to the
 allowlist above before they are accepted (`CFG-06`). `ums-crypto` `Dek` implements both and is
 covered by the `CRY-07` compile-time assertions; `ums-public-id` `PublicIdCodec` wraps
-`Secret<Vec<u8>>` and is added when its green implementation lands (`PF-T05`).
+`Secret<Vec<u8>>` and exposes the key only through the allowlisted `ums_crypto` HMAC functions
+(`PF-T05`).
 
 ## Zeroization review checklist (Appendix B item 9)
 
 - [x] Secret types implement `ZeroizeOnDrop`: `Secret<T>` (`CFG-06`), `Dek` (`PF-T04`, `CRY-07`);
       future key types are owned by `PF-T14`/`PF-T18` and use the same compile-time assertion.
-- [x] No `Clone` on `Secret<T>` or `Dek` (`CFG-07`); no `Debug`, `Display` or `Serialize` on `Dek`
-      (`CRY-07` `trybuild` compile-fail tests).
+- [x] No `Clone` on `Secret<T>`, `Dek` or `PublicIdCodec` (`CFG-07`); no `Debug`, `Display` or
+      `Serialize` on `Dek` (`CRY-07` `trybuild` compile-fail tests) or `PublicIdCodec`.
 - [x] No `String`/`format!` conversion of secret values (`CFG-07`, `CFG-09`); the only conversions
       are the allowlisted third-party copies above.
 - [x] Every `Secret::expose` call site is on the `CFG-10` allowlist (`cargo xtask check-secrets`,

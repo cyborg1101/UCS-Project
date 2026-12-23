@@ -4739,7 +4739,6 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "cargo_metadata",
- "ciborium",
  "postgres",
  "rust_decimal",
  "serde",
@@ -4751,6 +4750,7 @@ dependencies = [
  "ums-crypto",
  "ums-migrate",
  "ums-public-id",
+ "uuid",
  "walkdir",
 ]
 
