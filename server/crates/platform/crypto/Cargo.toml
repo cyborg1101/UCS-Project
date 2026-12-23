@@ -14,6 +14,10 @@ serde = { workspace = true }
 ciborium = { workspace = true }
 coset = { workspace = true }
 aes-gcm = { workspace = true }
+# Direct dependency only to enable the `zeroize` feature on the `aes` crate that
+# `aes-gcm` uses internally (feature unification; `aes-gcm` 0.10 does not
+# forward `aes/zeroize`). `cargo xtask check-arch`/workspace lints permit it.
+aes = { workspace = true }
 hkdf = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }

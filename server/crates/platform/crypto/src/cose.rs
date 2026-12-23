@@ -52,12 +52,39 @@ impl VerifiedPayload {
     }
 }
 
+/// The protected header must contain exactly `alg` and `kid` (SAD §6.5,
+/// `contracts/sync/sync-item.cddl`); no `crit`, content type, IV,
+/// countersignature or private/unknown parameter is accepted.
+fn protected_header_is_exact(header: &coset::Header) -> bool {
+    header.crit.is_empty()
+        && header.content_type.is_none()
+        && header.iv.is_empty()
+        && header.partial_iv.is_empty()
+        && header.counter_signatures.is_empty()
+        && header.rest.is_empty()
+}
+
+/// `contracts/sync/sync-item.cddl` declares the unprotected header empty.
+/// Rejecting a non-empty unprotected header prevents unsigned `alg`/`kid`
+/// duplicates that are not covered by `Sig_structure`.
+fn unprotected_header_is_empty(header: &coset::Header) -> bool {
+    header.alg.is_none()
+        && header.crit.is_empty()
+        && header.content_type.is_none()
+        && header.key_id.is_empty()
+        && header.iv.is_empty()
+        && header.partial_iv.is_empty()
+        && header.counter_signatures.is_empty()
+        && header.rest.is_empty()
+}
+
 /// Verify a tagged `COSE_Sign1` (tag 18) with ES256.
 ///
 /// Check order: structural CBOR/tag (`malformed`), protected `alg` must be
 /// ES256 -7 (`unsupported_alg`), protected `kid` must equal `expected_kid`
-/// (`wrong_kid`), then the 64-byte `r || s` ECDSA P-256 SHA-256 signature over
-/// the COSE `Sig_structure` (`bad_signature`).
+/// (`wrong_kid`), header placement/shape (`malformed`: protected contains only
+/// `alg` and `kid`, unprotected is empty), then the 64-byte `r || s` ECDSA
+/// P-256 SHA-256 signature over the COSE `Sig_structure` (`bad_signature`).
 pub fn cose_sign1_verify(
     msg: &[u8],
     public_key: &P256PublicKey,
@@ -75,6 +102,12 @@ pub fn cose_sign1_verify(
     let kid = &sign1.protected.header.key_id;
     if kid.is_empty() || kid.as_slice() != expected_kid {
         return Err(CryptoError::WrongKid);
+    }
+
+    if !protected_header_is_exact(&sign1.protected.header)
+        || !unprotected_header_is_empty(&sign1.unprotected)
+    {
+        return Err(CryptoError::Malformed);
     }
 
     if sign1.payload.is_none() {

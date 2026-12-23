@@ -11,6 +11,11 @@ use ciborium::Value;
 
 use crate::CryptoError;
 
+/// Maximum nesting depth accepted for untrusted CBOR input. Matches
+/// `ciborium`'s own recursion limit (`256`), so the pre-scan and the decoder
+/// bound recursion identically.
+const MAX_CBOR_DEPTH: usize = 256;
+
 /// Encode a serializable value as RFC 8949 §4.2.1 deterministic CBOR.
 pub fn cbor_deterministic_encode<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, CryptoError> {
     let mut raw = Vec::new();
@@ -20,9 +25,18 @@ pub fn cbor_deterministic_encode<T: serde::Serialize>(value: &T) -> Result<Vec<u
 
 /// Decode CBOR and re-encode it as RFC 8949 §4.2.1 deterministic CBOR.
 ///
-/// Trailing bytes after the first item and duplicate map keys (by canonical
-/// encoding) are rejected as [`CryptoError::Malformed`].
+/// Trailing bytes after the first item, the `undefined` simple value (which
+/// `ciborium::Value` cannot represent without conflating it with `null`) and
+/// duplicate map keys (by canonical encoding) are rejected as
+/// [`CryptoError::Malformed`]. Inputs may otherwise be non-canonical
+/// (non-minimal integers, indefinite lengths, unsorted maps).
 pub fn cbor_deterministic_reencode(cbor: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    // `ciborium` decodes both `null` (0xf6) and `undefined` (0xf7) into
+    // `Option::None` -> `Value::Null`. Without this structural pre-scan,
+    // `f7` would silently re-encode as `f6`, changing the decoded value.
+    let mut scan_pos = 0;
+    scan_item(cbor, &mut scan_pos, 0)?;
+
     let mut slice: &[u8] = cbor;
     let value: Value = ciborium::de::from_reader(&mut slice).map_err(|_| CryptoError::Malformed)?;
     if !slice.is_empty() {
@@ -31,6 +45,155 @@ pub fn cbor_deterministic_reencode(cbor: &[u8]) -> Result<Vec<u8>, CryptoError> 
     let mut out = Vec::with_capacity(cbor.len());
     encode_value(&value, &mut out)?;
     Ok(out)
+}
+
+/// Consume and return `n` bytes from `bytes` starting at `pos`.
+fn take<'a>(bytes: &'a [u8], pos: &mut usize, n: usize) -> Result<&'a [u8], CryptoError> {
+    let end = pos.checked_add(n).ok_or(CryptoError::Malformed)?;
+    let slice = bytes.get(*pos..end).ok_or(CryptoError::Malformed)?;
+    *pos = end;
+    Ok(slice)
+}
+
+/// Read a CBOR argument. Returns `None` only for the indefinite marker (31).
+fn read_argument(
+    bytes: &[u8],
+    pos: &mut usize,
+    additional: u8,
+) -> Result<Option<u64>, CryptoError> {
+    match additional {
+        0..=23 => Ok(Some(u64::from(additional))),
+        24 => Ok(Some(u64::from(take(bytes, pos, 1)?[0]))),
+        25 => {
+            let data = take(bytes, pos, 2)?;
+            Ok(Some(u64::from(u16::from_be_bytes([data[0], data[1]]))))
+        }
+        26 => {
+            let data = take(bytes, pos, 4)?;
+            let mut raw = [0_u8; 4];
+            raw.copy_from_slice(data);
+            Ok(Some(u64::from(u32::from_be_bytes(raw))))
+        }
+        27 => {
+            let data = take(bytes, pos, 8)?;
+            let mut raw = [0_u8; 8];
+            raw.copy_from_slice(data);
+            Ok(Some(u64::from_be_bytes(raw)))
+        }
+        31 => Ok(None),
+        _ => Err(CryptoError::Malformed),
+    }
+}
+
+fn read_definite_argument(
+    bytes: &[u8],
+    pos: &mut usize,
+    additional: u8,
+) -> Result<u64, CryptoError> {
+    read_argument(bytes, pos, additional)?.ok_or(CryptoError::Malformed)
+}
+
+/// Structurally walk one CBOR item to reject `undefined` and bound depth
+/// before handing the bytes to `ciborium`.
+fn scan_item(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<(), CryptoError> {
+    if depth > MAX_CBOR_DEPTH {
+        return Err(CryptoError::Malformed);
+    }
+    let initial = *bytes.get(*pos).ok_or(CryptoError::Malformed)?;
+    *pos += 1;
+    let major = initial >> 5;
+    let additional = initial & 0x1f;
+    match major {
+        0 | 1 => {
+            let _ = read_definite_argument(bytes, pos, additional)?;
+        }
+        2 | 3 => match read_argument(bytes, pos, additional)? {
+            Some(length) => {
+                let length = usize::try_from(length).map_err(|_| CryptoError::Malformed)?;
+                let _ = take(bytes, pos, length)?;
+            }
+            None => loop {
+                let next = *bytes.get(*pos).ok_or(CryptoError::Malformed)?;
+                if next == 0xff {
+                    *pos += 1;
+                    break;
+                }
+                if next >> 5 != major {
+                    return Err(CryptoError::Malformed);
+                }
+                let chunk_additional = next & 0x1f;
+                if chunk_additional == 31 {
+                    return Err(CryptoError::Malformed);
+                }
+                *pos += 1;
+                let length = read_definite_argument(bytes, pos, chunk_additional)?;
+                let length = usize::try_from(length).map_err(|_| CryptoError::Malformed)?;
+                let _ = take(bytes, pos, length)?;
+            },
+        },
+        4 => match read_argument(bytes, pos, additional)? {
+            Some(count) => {
+                for _ in 0..count {
+                    scan_item(bytes, pos, depth + 1)?;
+                }
+            }
+            None => loop {
+                let next = *bytes.get(*pos).ok_or(CryptoError::Malformed)?;
+                if next == 0xff {
+                    *pos += 1;
+                    break;
+                }
+                scan_item(bytes, pos, depth + 1)?;
+            },
+        },
+        5 => match read_argument(bytes, pos, additional)? {
+            Some(count) => {
+                for _ in 0..count {
+                    scan_item(bytes, pos, depth + 1)?;
+                    scan_item(bytes, pos, depth + 1)?;
+                }
+            }
+            None => loop {
+                let next = *bytes.get(*pos).ok_or(CryptoError::Malformed)?;
+                if next == 0xff {
+                    *pos += 1;
+                    break;
+                }
+                scan_item(bytes, pos, depth + 1)?;
+                scan_item(bytes, pos, depth + 1)?;
+            },
+        },
+        6 => {
+            let _ = read_definite_argument(bytes, pos, additional)?;
+            scan_item(bytes, pos, depth + 1)?;
+        }
+        7 => match additional {
+            // false, true and null are representable; undefined is not.
+            20..=22 => {}
+            23 => return Err(CryptoError::Malformed),
+            24 => {
+                // Non-minimal simple value encoding (0xf8 <simple>): reject
+                // undefined however it is spelled; other unknown simple
+                // values are rejected by the `ciborium` decode that follows.
+                let simple = take(bytes, pos, 1)?[0];
+                if simple == 23 {
+                    return Err(CryptoError::Malformed);
+                }
+            }
+            25 => {
+                let _ = take(bytes, pos, 2)?;
+            }
+            26 => {
+                let _ = take(bytes, pos, 4)?;
+            }
+            27 => {
+                let _ = take(bytes, pos, 8)?;
+            }
+            _ => return Err(CryptoError::Malformed),
+        },
+        _ => return Err(CryptoError::Malformed),
+    }
+    Ok(())
 }
 
 /// Write the shortest-form CBOR head for `major` and a 64-bit `arg`.
@@ -61,8 +224,12 @@ fn encode_integer(value: i128, out: &mut Vec<u8>) -> Result<(), CryptoError> {
         let arg = u64::try_from(value).map_err(|_| CryptoError::Malformed)?;
         encode_head(0, arg, out);
     } else {
-        // Major type 1 encodes -1 - value.
-        let arg = u64::try_from(-1_i128 - value).map_err(|_| CryptoError::Malformed)?;
+        // Major type 1 encodes -1 - value; `checked_neg` guards `i128::MIN`.
+        let arg = value
+            .checked_neg()
+            .and_then(|negated| negated.checked_sub(1))
+            .and_then(|arg| u64::try_from(arg).ok())
+            .ok_or(CryptoError::Malformed)?;
         encode_head(1, arg, out);
     }
     Ok(())

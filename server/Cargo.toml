@@ -69,7 +69,10 @@ getrandom = "0.4"
 # Added by PF-M2 (PF-T04/PF-T05, plan §5.4/§5.5, DEC-PF-01/ADR-39).
 ciborium = "0.2"
 coset = "0.4"
-aes-gcm = "0.10"
+# `aes-gcm/zeroize` wipes the GHASH subkey; `aes/zeroize` (enabled through the
+# direct `aes` dependency in `ums-crypto`) wipes the AES round keys on drop.
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+aes = { version = "0.8", features = ["zeroize"] }
 hkdf = "0.12"
 hmac = "0.12"
 sha2 = "0.10"

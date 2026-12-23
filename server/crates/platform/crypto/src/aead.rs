@@ -25,7 +25,11 @@ impl Dek {
     pub fn generate() -> Result<Self, CryptoError> {
         let mut bytes = [0_u8; 32];
         getrandom::fill(&mut bytes).map_err(|_| CryptoError::RandomUnavailable)?;
-        Ok(Self::from_bytes(bytes))
+        let dek = Self::from_bytes(bytes);
+        // `[u8; 32]` is `Copy`: wipe the stack copy now that the `Secret` owns
+        // its own bytes.
+        bytes.zeroize();
+        Ok(dek)
     }
 }
 
@@ -65,6 +69,10 @@ impl Sealed {
 }
 
 /// Seal plaintext with AES-256-GCM using a fresh random 96-bit nonce.
+///
+/// The library cipher is dropped when this function returns; its expanded AES
+/// round keys and GHASH subkey are zeroized on drop through the
+/// `aes/zeroize` and `aes-gcm/zeroize` crate features.
 pub fn aead_seal(dek: &Dek, aad: &[u8], plaintext: &[u8]) -> Result<Sealed, CryptoError> {
     let cipher = Aes256Gcm::new_from_slice(dek.0.expose()).map_err(|_| CryptoError::InvalidKey)?;
     let mut nonce = [0_u8; 12];
