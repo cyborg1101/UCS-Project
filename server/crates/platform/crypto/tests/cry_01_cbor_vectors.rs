@@ -4,7 +4,7 @@
 mod common;
 
 use common::{hex_decode, hex_encode, load_cases};
-use ums_crypto::cbor_deterministic_reencode;
+use ums_crypto::{cbor_deterministic_reencode, CryptoError};
 
 // trace: PF-T04, CRY-01, SAD-6.5
 #[test]
@@ -41,4 +41,32 @@ fn cry_01_cbor_deterministic_vectors_match_byte_for_byte() {
         "CRY-01 vector failures:\n{}",
         failures.join("\n")
     );
+}
+
+// trace: PF-T04, CRY-01, RFC-8949-4.2.1
+#[test]
+fn cbor_rejects_undefined_and_canonicalises_non_minimal_null() {
+    // `ciborium` conflates undefined and null; the pre-scan must keep them
+    // distinct by refusing undefined instead of silently re-encoding it as
+    // `f6`.
+    assert_eq!(cbor_deterministic_reencode(&[0xf6]), Ok(vec![0xf6]));
+    assert_eq!(
+        cbor_deterministic_reencode(&[0xf7]),
+        Err(CryptoError::Malformed)
+    );
+    assert_eq!(
+        cbor_deterministic_reencode(&[0xf8, 0x17]),
+        Err(CryptoError::Malformed)
+    );
+    assert_eq!(
+        cbor_deterministic_reencode(&[0x82, 0xf6, 0xf7]),
+        Err(CryptoError::Malformed)
+    );
+    // A byte string that happens to contain 0xf7 must pass through unchanged.
+    assert_eq!(
+        cbor_deterministic_reencode(&[0x41, 0xf7]),
+        Ok(vec![0x41, 0xf7])
+    );
+    // Non-minimal simple encoding of null canonicalises to `f6`.
+    assert_eq!(cbor_deterministic_reencode(&[0xf8, 0x16]), Ok(vec![0xf6]));
 }
