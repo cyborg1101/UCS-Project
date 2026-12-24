@@ -74,7 +74,8 @@ async fn set_local(
 /// is returned as a classified `DbError`.
 pub async fn tenant_tx<F, T>(pool: &ModulePool, ctx: &TxContext, f: F) -> Result<T, DbError>
 where
-    F: for<'t> AsyncFnOnce(&'t mut TenantTx) -> Result<T, DbError>,
+    F: for<'t> AsyncFnOnce(&'t mut TenantTx) -> Result<T, DbError> + Send,
+    T: Send,
 {
     if crate::guard::in_transaction() {
         return Err(DbError::NestedTransaction);
@@ -271,5 +272,21 @@ mod tests {
         };
         assert_eq!(ctx.user_id, None);
         assert_eq!(ctx.profile, TxProfile::Background);
+    }
+
+    // trace: PF-T08, DB-T01, DEC-12, SAD-13.2 (review M3)
+    #[test]
+    fn tenant_tx_future_is_send() {
+        use super::{tenant_tx, TenantTx};
+        use crate::{ModulePool, TxContext};
+
+        fn assert_send<F: std::future::Future + Send>(_: F) {}
+
+        fn check(pool: &ModulePool, ctx: &TxContext) {
+            assert_send(tenant_tx(pool, ctx, async |tx: &mut TenantTx| {
+                tx.query_scalar_i64("SELECT 1::bigint").await
+            }));
+        }
+        let _ = check;
     }
 }

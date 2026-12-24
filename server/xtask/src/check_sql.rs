@@ -608,33 +608,58 @@ pub fn rust_string_literals(source: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// Check one Rust string literal: statement-leading session `SET` and
-/// `LISTEN`/`UNLISTEN` are refused (SAD §13.2).
+/// Check one Rust string literal: any session-level `SET` statement and any
+/// `LISTEN`/`UNLISTEN` statement are refused (SAD §13.2).
+///
+/// Every statement segment (split on `;`) is token-scanned, not only its first
+/// line, so a session `SET` on a later line or inside a `BEGIN ... END` body is
+/// caught. `SET LOCAL` is allowed, and a `SET` that belongs to an `UPDATE`/
+/// `INSERT`/`DELETE` clause (an `update` token precedes it in the segment) is
+/// the DML clause, not a session setting.
 fn check_rust_sql_literal(rel: &str, line: usize, literal: &str) -> Vec<Violation> {
     let mut out = Vec::new();
     let sql = strip_comments(literal);
     let lower = sql.to_ascii_lowercase();
     for statement in lower.split(';') {
-        let first = statement
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .unwrap_or("");
-        let is_listen = first.starts_with("listen ") || first.starts_with("unlisten ");
-        if is_listen {
+        let tokens: Vec<&str> = statement.split_whitespace().collect();
+        let Some(first) = tokens.first() else {
+            continue;
+        };
+        if *first == "listen" || *first == "unlisten" {
             out.push(Violation::new(
                 "SQL-LISTEN",
                 format!("{rel}:{line}: Rust SQL contains LISTEN/UNLISTEN (prohibited by §13.2)"),
             ));
             continue;
         }
-        if is_session_set_statement(first) {
-            out.push(Violation::new(
-                "SQL-SET-SESSION",
-                format!(
-                    "{rel}:{line}: session-level SET in Rust SQL (only SET LOCAL is allowed, §13.2)"
-                ),
-            ));
+        let mut seen_dml = false;
+        let mut flagged = false;
+        for (index, token) in tokens.iter().enumerate() {
+            match *token {
+                "update" | "insert" | "delete" => {
+                    seen_dml = true;
+                    continue;
+                }
+                "set" => {}
+                _ => continue,
+            }
+            let rest = tokens[index + 1..].join(" ");
+            let candidate = format!("set {rest}");
+            if !is_session_set_statement(&candidate) {
+                continue;
+            }
+            if seen_dml {
+                continue;
+            }
+            if !flagged {
+                out.push(Violation::new(
+                    "SQL-SET-SESSION",
+                    format!(
+                        "{rel}:{line}: session-level SET in Rust SQL (only SET LOCAL is allowed, §13.2)"
+                    ),
+                ));
+                flagged = true;
+            }
         }
     }
     out
@@ -664,6 +689,7 @@ fn is_session_set_statement(first: &str) -> bool {
             "role",
             "constraints",
             "transaction",
+            "schema ",
         ]
         .iter()
         .any(|keyword| rest.starts_with(keyword))
@@ -766,6 +792,27 @@ mod tests {
                 "{allowed:?} must be allowed"
             );
         }
+    }
+
+    // trace: PF-T08, DB-T15, SAD-13.2 (review M2)
+    #[test]
+    fn rust_scan_flags_set_schema_and_later_lines_in_a_literal() {
+        for sql in [
+            "SET SCHEMA exam",
+            "BEGIN\nSET search_path = exam",
+            "CREATE FUNCTION f() RETURNS int AS $$ BEGIN SET search_path = x; END $$;",
+            "SELECT 1; SET TIME ZONE 'UTC'",
+        ] {
+            let violations = check_rust_sql_literal("x.rs", 1, sql);
+            assert!(
+                violations.iter().any(|v| v.rule == "SQL-SET-SESSION"),
+                "{sql:?} must be refused"
+            );
+        }
+        assert!(
+            check_rust_sql_literal("x.rs", 1, "UPDATE exam.exam_paper\nSET title = $1").is_empty(),
+            "the SET clause of an UPDATE stays allowed"
+        );
     }
 
     #[test]

@@ -285,6 +285,13 @@ def migrate_fixtures() -> None:
         {"key": "db/migrations/exam/V202602010000__expand_b.sql", "checksum": "deadbeef"},
     ]))
 
+    # MIGRATE-DUPLICATE-OBJECT (DBM-06): two migrations create the same table.
+    d = base / "duplicate-object"
+    w(d / "db/migrations/exam/V202601010000__expand_a.sql",
+      "SET LOCAL lock_timeout = '2s';\nCREATE TABLE exam.item (id uuid);\n")
+    w(d / "db/migrations/exam/V202602010000__expand_b.sql",
+      "SET LOCAL lock_timeout = '2s';\nCREATE TABLE IF NOT EXISTS exam.item (id uuid);\n")
+
     # clean control (two ordered expand migrations, no applied rows).
     d = base / "clean"
     w(d / "db/migrations/exam/V202601010000__expand_a.sql", ok.format(s="exam"))
