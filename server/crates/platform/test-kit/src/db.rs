@@ -14,6 +14,27 @@ use testcontainers::{Container, GenericImage, ImageExt};
 use crate::containers;
 use crate::TestKitResult;
 
+/// PgBouncer settings for the test front (plan §5.6/SP-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PgBouncerOptions {
+    /// `default_pool_size` for server connections.
+    pub default_pool_size: u32,
+    /// `[users] app_kernel = pool_size=...`.
+    pub app_kernel_pool_size: u32,
+    /// `max_prepared_statements` (SAD §13.2 / plan §5.6: 200).
+    pub max_prepared_statements: u32,
+}
+
+impl Default for PgBouncerOptions {
+    fn default() -> Self {
+        Self {
+            default_pool_size: 5,
+            app_kernel_pool_size: 4,
+            max_prepared_statements: 200,
+        }
+    }
+}
+
 /// A fresh test database with roles bootstrapped and the migration chain applied.
 #[derive(Debug)]
 pub struct TestDb {
@@ -29,15 +50,22 @@ pub struct TestDb {
 impl TestDb {
     /// Start PostgreSQL 17 in a container, bootstrap roles and apply the chain.
     pub fn fresh() -> TestKitResult<Self> {
-        Self::start(false)
+        Self::start(false, PgBouncerOptions::default())
     }
 
     /// `fresh()` plus a PgBouncer container configured per `SP-01`.
     pub fn fresh_with_pgbouncer() -> TestKitResult<Self> {
-        Self::start(true)
+        Self::start(true, PgBouncerOptions::default())
     }
 
-    fn start(with_pgbouncer: bool) -> TestKitResult<Self> {
+    /// `fresh()` plus a PgBouncer container with explicit pool/prepared settings
+    /// (`DB-T02` forces one backend with `default_pool_size=1` and
+    /// `app_kernel=1`; `DB-T17` needs `max_prepared_statements=200`).
+    pub fn fresh_with_pgbouncer_options(options: PgBouncerOptions) -> TestKitResult<Self> {
+        Self::start(true, options)
+    }
+
+    fn start(with_pgbouncer: bool, options: PgBouncerOptions) -> TestKitResult<Self> {
         let root = repo_root()?;
         let suffix = unique_suffix();
         let network = format!("ucs-tk-net-{suffix}");
@@ -93,7 +121,7 @@ impl TestDb {
         drop(superuser);
 
         let (pgbouncer, pgbouncer_port) = if with_pgbouncer {
-            let (pgbouncer, port) = start_pgbouncer(&network, &database)?;
+            let (pgbouncer, port) = start_pgbouncer(&network, &database, options)?;
             (Some(pgbouncer), Some(port))
         } else {
             (None, None)
@@ -167,14 +195,18 @@ impl TestDb {
     }
 }
 
-fn start_pgbouncer(network: &str, database: &str) -> TestKitResult<(Container<GenericImage>, u16)> {
+fn start_pgbouncer(
+    network: &str,
+    database: &str,
+    options: PgBouncerOptions,
+) -> TestKitResult<(Container<GenericImage>, u16)> {
     // SP-01: per-user pool_size lives in [users]; pool_mode = transaction.
     let config = format!(
         "[databases]\n\
          {database} = host=pg port=5432 dbname={database}\n\
          \n\
          [users]\n\
-         app_kernel = pool_size=4\n\
+         app_kernel = pool_size={}\n\
          \n\
          [pgbouncer]\n\
          listen_addr = 0.0.0.0\n\
@@ -183,10 +215,12 @@ fn start_pgbouncer(network: &str, database: &str) -> TestKitResult<(Container<Ge
          auth_file = /etc/pgbouncer/userlist.txt\n\
          pool_mode = transaction\n\
          max_client_conn = 100\n\
-         default_pool_size = 5\n\
+         default_pool_size = {}\n\
+         max_prepared_statements = {}\n\
          admin_users = postgres\n\
          log_connections = 1\n\
-         log_disconnections = 1\n"
+         log_disconnections = 1\n",
+        options.app_kernel_pool_size, options.default_pool_size, options.max_prepared_statements,
     );
     let userlist =
         "\"app_kernel\" \"\"\n\"postgres\" \"\"\n\"migrator\" \"\"\n\"app_tenancy\" \"\"\n";

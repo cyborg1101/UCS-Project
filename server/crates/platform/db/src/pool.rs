@@ -1,13 +1,17 @@
 //! Module pools, pool-file registry and transaction profiles (PF-T06/T08).
 //!
-//! RED stub API: types and signatures only; behaviour is implemented in the
-//! green commit after the failing acceptance tests.
+//! SAD v3.2 §13.1–13.3: one pool per module, pool budgets from the role Pools
+//! file, and transaction-local timeouts. The underlying `sqlx::PgPool` never
+//! leaves this crate (DR-A6: `check-runtime` rejects raw pools in modules).
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use serde::Deserialize;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
+use sqlx::{Postgres, Transaction};
 use ums_config::{DbSettings, Role};
 
 use crate::DbError;
@@ -215,15 +219,62 @@ pub struct PoolRegistry {
     specs: BTreeMap<ModuleName, PoolSpec>,
 }
 
+#[derive(Debug, Deserialize)]
+struct PoolsFile {
+    role: RoleSection,
+    modules: BTreeMap<String, u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RoleSection {
+    name: String,
+    instances: u32,
+}
+
 impl PoolRegistry {
     /// Load and validate `pools/{role}.toml`.
-    pub fn load(_path: &Path, _role: Role) -> Result<Self, DbError> {
-        Err(DbError::InvalidPoolsConfig("not implemented".to_string()))
+    pub fn load(path: &Path, role: Role) -> Result<Self, DbError> {
+        let text = std::fs::read_to_string(path).map_err(|err| {
+            DbError::InvalidPoolsConfig(format!("cannot read {}: {err}", path.display()))
+        })?;
+        Self::parse(role, &text)
     }
 
     /// Parse `pools/{role}.toml` text.
-    pub fn parse(_role: Role, _text: &str) -> Result<Self, DbError> {
-        Err(DbError::InvalidPoolsConfig("not implemented".to_string()))
+    pub fn parse(role: Role, text: &str) -> Result<Self, DbError> {
+        if role.pools_file_name().is_none() {
+            return Err(DbError::InvalidPoolsConfig(format!(
+                "role {} does not open module pools",
+                role.as_str()
+            )));
+        }
+        let file: PoolsFile = toml::from_str(text)
+            .map_err(|_| DbError::InvalidPoolsConfig("malformed role pools TOML".to_string()))?;
+        if file.role.name != role.as_str() {
+            return Err(DbError::InvalidPoolsConfig(format!(
+                "pools file declares role {:?}, expected {:?}",
+                file.role.name,
+                role.as_str()
+            )));
+        }
+        if file.role.instances == 0 {
+            return Err(DbError::InvalidPoolsConfig(
+                "role instances must be positive".to_string(),
+            ));
+        }
+        let profile = TxProfile::for_role(role);
+        let mut specs = BTreeMap::new();
+        for (name, size) in file.modules {
+            let module = ModuleName::parse(&name).ok_or(DbError::UnknownModule(name))?;
+            if size == 0 {
+                return Err(DbError::InvalidPoolsConfig(format!(
+                    "module {} pool size must be positive",
+                    module.as_str()
+                )));
+            }
+            specs.insert(module, PoolSpec::new(module, size, profile));
+        }
+        Ok(Self { role, specs })
     }
 
     /// Role this registry belongs to.
@@ -261,43 +312,104 @@ impl PoolRegistry {
 /// One module's connection pool; the underlying `sqlx::PgPool` is never public.
 #[derive(Clone)]
 pub struct ModulePool {
-    _role: ModuleName,
+    pub(crate) pool: sqlx::PgPool,
+    module: ModuleName,
 }
 
 impl fmt::Debug for ModulePool {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ModulePool")
-            .field("module", &self._role)
+            .field("module", &self.module)
             .finish_non_exhaustive()
+    }
+}
+
+fn map_sqlx_error(err: sqlx::Error) -> DbError {
+    match err {
+        sqlx::Error::PoolTimedOut => DbError::PoolTimeout,
+        sqlx::Error::Database(database_error) => match database_error.code().as_deref() {
+            Some("57014") => DbError::StatementTimeout,
+            Some("55P03") => DbError::LockTimeout,
+            _ => DbError::QueryFailed,
+        },
+        sqlx::Error::PoolClosed | sqlx::Error::Configuration(_) => DbError::ConnectFailed,
+        _ => DbError::QueryFailed,
     }
 }
 
 impl ModulePool {
     /// Connect a pool for `spec.module` using `settings` (PgBouncer or direct).
-    pub async fn connect(_settings: &DbSettings, _spec: &PoolSpec) -> Result<Self, DbError> {
-        Err(DbError::ConnectFailed)
+    pub async fn connect(settings: &DbSettings, spec: &PoolSpec) -> Result<Self, DbError> {
+        if spec.size == 0 {
+            return Err(DbError::InvalidPoolsConfig(
+                "pool size must be positive".to_string(),
+            ));
+        }
+        // CFG-10 allowlisted expose site (`pool.rs` in secret-handling.md); the
+        // password is copied into the sqlx connect options as a transient copy
+        // recorded under R-PF-15.
+        let password =
+            std::str::from_utf8(settings.password.expose()).map_err(|_| DbError::ConnectFailed)?;
+        let options = PgConnectOptions::new()
+            .host(&settings.host)
+            .port(settings.port)
+            .database(&settings.database)
+            .username(&settings.user)
+            .password(password)
+            .ssl_mode(PgSslMode::Prefer);
+        let pool = PgPoolOptions::new()
+            .min_connections(0)
+            .max_connections(spec.size)
+            .acquire_timeout(spec.acquire_timeout)
+            .idle_timeout(spec.idle)
+            .max_lifetime(spec.max_lifetime)
+            .connect_with(options)
+            .await
+            .map_err(map_sqlx_error)?;
+        Ok(Self {
+            pool,
+            module: spec.module,
+        })
     }
 
     /// Module that owns this pool.
     #[must_use]
     pub fn module(&self) -> ModuleName {
-        self._role
+        self.module
     }
 
     /// Begin a transaction with transaction-local timeouts for `profile`.
-    pub async fn begin(&self, _profile: TxProfile) -> Result<Tx<'_>, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn begin(&self, profile: TxProfile) -> Result<Tx<'_>, DbError> {
+        let started = Instant::now();
+        let inner = self.pool.begin().await.map_err(map_sqlx_error)?;
+        tracing::debug!(
+            metric = ums_observability::metrics::POOL_BORROW_DURATION_SECONDS,
+            module = self.module.as_str(),
+            duration_ms = started.elapsed().as_millis(),
+            "module pool borrow"
+        );
+        let mut tx = Tx { inner, profile };
+        tx.apply_profile().await?;
+        Ok(tx)
     }
 
-    /// Run one simple scalar query on the pool (used by prepared-statement test).
-    pub async fn query_scalar_i64(&self, _sql: &str) -> Result<i64, DbError> {
-        Err(DbError::QueryFailed)
+    /// Run one scalar integer query directly on the pool.
+    pub async fn query_scalar_i64(&self, sql: &str) -> Result<i64, DbError> {
+        sqlx::query_scalar::<_, i64>(sql)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
+    /// Close the pool, waiting for checked-out connections.
+    pub async fn close(&self) {
+        self.pool.close().await;
     }
 }
 
 /// Transaction wrapper used internally by `tenant_tx` and pool tests.
 pub struct Tx<'a> {
-    _marker: std::marker::PhantomData<&'a ()>,
+    pub(crate) inner: Transaction<'a, Postgres>,
     profile: TxProfile,
 }
 
@@ -316,13 +428,58 @@ impl Tx<'_> {
         self.profile
     }
 
+    async fn apply_profile(&mut self) -> Result<(), DbError> {
+        for (setting, value) in [
+            (
+                "statement_timeout",
+                self.profile.statement_timeout().as_millis().to_string(),
+            ),
+            (
+                "idle_in_transaction_session_timeout",
+                self.profile
+                    .idle_in_transaction_session_timeout()
+                    .as_millis()
+                    .to_string(),
+            ),
+            (
+                "lock_timeout",
+                self.profile.lock_timeout().as_millis().to_string(),
+            ),
+        ] {
+            let sql = format!("SELECT set_config('{setting}', $1, true)");
+            sqlx::query(&sql)
+                .bind(format!("{value}ms"))
+                .execute(&mut *self.inner)
+                .await
+                .map_err(map_sqlx_error)?;
+        }
+        Ok(())
+    }
+
     /// Execute a simple statement.
-    pub async fn execute_simple(&mut self, _sql: &str) -> Result<(), DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn execute_simple(&mut self, sql: &str) -> Result<(), DbError> {
+        sqlx::query(sql)
+            .execute(&mut *self.inner)
+            .await
+            .map(|_| ())
+            .map_err(map_sqlx_error)
     }
 
     /// Execute a simple scalar integer query.
-    pub async fn query_scalar_i64(&mut self, _sql: &str) -> Result<i64, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn query_scalar_i64(&mut self, sql: &str) -> Result<i64, DbError> {
+        sqlx::query_scalar::<_, i64>(sql)
+            .fetch_one(&mut *self.inner)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
+    /// Commit the transaction.
+    pub async fn commit(self) -> Result<(), DbError> {
+        self.inner.commit().await.map_err(map_sqlx_error)
+    }
+
+    /// Roll back the transaction.
+    pub async fn rollback(self) -> Result<(), DbError> {
+        self.inner.rollback().await.map_err(map_sqlx_error)
     }
 }

@@ -10,7 +10,7 @@ the `secret-handling.md` inventory required by plan §5.2 rule 4 and the `CFG-10
 |---|---|---|---|
 | `Secret<T: zeroize::Zeroize>` | `server/crates/platform/config/src/secret.rs` | `Zeroize` + `ZeroizeOnDrop` + `Drop` calls `zeroize()` once | `new`, `expose` only; no `Debug`, `Display`, `Serialize` or `Clone` (`CFG-07`) |
 | `OpenBaoSource.token` | `server/crates/platform/config/src/openbao.rs` | `Secret<Vec<u8>>` | exposed only to build the `X-Vault-Token` header |
-| `DbSettings.password` | `server/crates/platform/config/src/settings.rs` | `Secret<Vec<u8>>` | no production `expose` call yet; database connect options arrive with `PF-T06`/`PF-T07` |
+| `DbSettings.password` | `server/crates/platform/config/src/settings.rs` | `Secret<Vec<u8>>` | exposed only in `ModulePool::connect` (`server/crates/platform/db/src/pool.rs`) to build `sqlx` connect options (`PF-T06`) |
 | `Dek` (256-bit data encryption key) | `server/crates/platform/crypto/src/aead.rs` | wraps `Secret<[u8; 32]>`; `Zeroize` + `ZeroizeOnDrop`; no `Debug`, `Display`, `Serialize` or `Clone` | `Dek::from_bytes`, `Dek::generate`; passed to `aead_seal`/`aead_open` only (`CRY-07` compile-time assertions: `tests/ui/pass/zeroize_bound.rs`, `tests/compile_fail.rs`) |
 | `PublicIdCodec.key` (non-rotatable platform HMAC key) | `server/crates/platform/public-id/src/lib.rs` | `Secret<Vec<u8>>` (`Zeroize` + `ZeroizeOnDrop` inherited from `Secret<T>`) | no `Debug`, `Clone`, `Display` or `Serialize`; never exposes the key itself — passed to `ums_crypto::hmac_sha256` / `hmac_sha256_verify`, whose call sites are on the allowlist below |
 
@@ -27,6 +27,7 @@ Only the call sites below may call `Secret::expose`. `cargo xtask check-secrets`
 server/crates/platform/config/src/openbao.rs   # X-Vault-Token header and Transit plaintext base64 body
 server/crates/platform/crypto/src/kdf.rs       # HMAC/HKDF key input passed to hmac/hkdf crates
 server/crates/platform/crypto/src/aead.rs      # AES-256-GCM cipher key from Dek (Secret<[u8; 32]>)
+server/crates/platform/db/src/pool.rs          # DbSettings.password passed to sqlx PgConnectOptions
 ```
 
 ## Third-party copies (accepted residual risks)
@@ -37,6 +38,7 @@ server/crates/platform/crypto/src/aead.rs      # AES-256-GCM cipher key from Dek
 | `OpenBaoSource::transit_encrypt` (`openbao.rs`) | `reqwest` 0.12 (`serde_json` body) | base64-encoded plaintext is placed in the JSON request body; the body buffer cannot be zeroized by the HTTP client | `R-PF-15`: Transit API requires the plaintext to leave the process. Callers are limited to startup/object operations; the copy is transient. Recorded as accepted residual risk. |
 | `hmac_sha256` / `hkdf_sha256_*` (`crypto/src/kdf.rs`) | `hmac` 0.12, `hkdf` 0.12 | `Secret::expose` bytes are copied into the HMAC block pad and keyed HMAC/HKDF state; those crates do not zeroize the internal copies | `R-PF-15`: the HMAC/HKDF APIs take `&[u8]` and keep keyed state internally. The PRK output is moved into `Secret<[u8; 32]>` and the temporary PRK array is zeroized; remaining library-internal copies are transient and depend on library zeroization support. Recorded as accepted residual risk (security review required, `PF-T04`). |
 | `aead_seal` / `aead_open` (`crypto/src/aead.rs`) | `aes-gcm` 0.10.3 (`aes` 0.8.4) | the DEK is copied into the AES-256-GCM key schedule for the duration of the call; the cipher is then dropped | `R-PF-15`: the AEAD API takes a key slice and expands a cipher key schedule. `aes-gcm/zeroize` wipes the GHASH subkey and `aes/zeroize` (enabled through the direct `aes` workspace dependency in `ums-crypto`, `server/Cargo.toml`) wipes the AES round keys on drop; the temporary cipher is dropped at the end of every `aead_seal`/`aead_open` call. `Dek` itself is `ZeroizeOnDrop` and `Dek::generate` wipes its stack copy. Verify the feature flags in the manifests on review; no runtime memory inspection (`CFG-08` does not inspect dropped memory). |
+| `ModulePool::connect` (`db/src/pool.rs`) | `sqlx` 0.8 (`PgConnectOptions`/`PgPoolOptions`) | the database password is copied from `DbSettings.password` into the `sqlx` connect options and pool state; `sqlx` does not zeroize its owned config copy | `R-PF-15`: the PostgreSQL driver API requires an owned password string; the password is a startup-loaded database credential (not a per-user value), and the copy lives for the lifetime of the pool. Recorded as accepted residual risk (`PF-T06`). |
 
 Future key types in `ums-authn` (`PF-T14`) and `ums-realtime` (`PF-T18`) must implement
 `ZeroizeOnDrop`, call `ums_config::assert_zeroize_on_drop`, and add their expose call sites to the
