@@ -6,8 +6,8 @@
 | Name | `ums-db` — module pools, `tenant_tx()`, P-05 guard, leases and transaction locks |
 | Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.6, §9.4 `PF-T06`, `PF-T07`, `PF-T08` |
-| Status lane | `in_building` |
-| Status | `active` |
+| Status lane | `what_is_built` |
+| Status | `accepted` |
 | Owner | WS-2 / Database lead |
 
 ## Purpose
@@ -84,6 +84,22 @@ From the plan §5.6 and task cards `PF-T06`, `PF-T07`, `PF-T08` (quoted):
 | AC-18 | `DB-T13` `pg_advisory_xact_lock` is released on commit and on rollback | `db_t13_advisory_xact_lock_is_released_on_commit_and_on_rollback` (20 iterations) PASS in CI `51606235222`/`51609939538`; local BLOCKED |
 | AC-19 | `DB-T14` Lease: two instances compete; one wins; the other obtains a higher epoch after expiry; a write with a stale epoch is rejected | `db_t14_lease_competition_expiry_and_stale_epoch_rejection` (20 rounds) PASS in CI `51606235222`/`51609939538`; migration `db/migrations/kernel/V202612241000__expand_kernel_leader_lease.sql`; local BLOCKED |
 | AC-20 | `DB-T15` Session-level `SET` in any SQL or Rust file is caught by `check-sql` (inherited; Rust fixtures added) | Rust fixtures `tests/fixtures/gates/sql/{set-session-rust,listen-rust}` + `tools/dev/prove_gates.py` entries; `python tools/dev/prove_gates.py` local `ENF-01: 42/42 proofs hold` (was 39/39); `cargo xtask check-sql --root ..` 0 violations local; CI Stage 2/4/6 PASS (`51606235222`, `51609939538`) |
+
+## Acceptance record
+
+| Field | Value |
+|---|---|
+| Component | `ums-db` |
+| Accepted by | ucs-agent (Orchestrator), evidence-based acceptance under `docs/how_to_build/policies/component-acceptance.md` |
+| Date | 2026-12-24 |
+| Commit | `ba30e569` (CI run `51627993491` success; DB code head `b0c1a444`/`5d35fd0d`; review fixes verified on `ba30e569`) |
+| Criteria accepted | AC-1..AC-20 (`PF-T06`, `PF-T07`, `PF-T08`: `DB-T01..T17`, `DBM-04`, `DBM-06`, P-05, K-04 parity) |
+| Criteria **not** accepted | — |
+
+Open follow-ups (outside the accepted criteria, named in `Issues.md`): ISSUE-DB-01 fixture generator drift (M1
+partially fixed; generator still stale for other trees), ISSUE-DB-02 parity tests added after
+implementation, ISSUE-DB-03 `K04-T10.x` `DIFF-D` **proposed** for owner confirmation, ISSUE-DB-05 accepted
+LOW/INFO review notes.
 
 ## Canonical plan link
 
