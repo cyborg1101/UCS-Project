@@ -117,38 +117,57 @@ impl RevocationPulse {
 
         let url = self.pubsub_url.clone();
         let channel = self.channel.clone();
+        // Establish the subscription before `start` returns when Valkey is
+        // reachable, so a message published right after `start` is not lost
+        // (CCH-07). When Valkey is down, the periodic sync task above already
+        // runs and the listener retries the subscription in the background.
+        let initial = match subscribe(&url, &channel).await {
+            Ok(pubsub) => Some(pubsub),
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    "revocation pulse initial Pub/Sub subscription failed; retrying in background"
+                );
+                None
+            }
+        };
         let local = Arc::clone(&self.local);
         let pubsub_task = tokio::spawn(async move {
             let mut backoff = PUBSUB_RECONNECT_BACKOFF;
+            let mut pending = initial;
             loop {
-                match subscribe(&url, &channel).await {
-                    Ok(mut pubsub) => {
-                        backoff = PUBSUB_RECONNECT_BACKOFF;
-                        let mut messages = pubsub.on_message();
-                        while let Some(message) = messages.next().await {
-                            match message.get_payload::<String>() {
-                                Ok(id) => {
-                                    local.remove(&id);
-                                }
-                                Err(error) => {
-                                    tracing::warn!(
-                                        %error,
-                                        "revocation pulse message was not a string id"
-                                    );
-                                }
-                            }
+                let mut pubsub = match pending.take() {
+                    Some(pubsub) => pubsub,
+                    None => match subscribe(&url, &channel).await {
+                        Ok(pubsub) => pubsub,
+                        Err(error) => {
+                            tracing::warn!(
+                                %error,
+                                "revocation pulse Pub/Sub subscribe failed; retrying"
+                            );
+                            tokio::time::sleep(backoff).await;
+                            backoff = backoff.saturating_mul(2).min(PUBSUB_MAX_BACKOFF);
+                            continue;
                         }
-                        tracing::warn!("revocation pulse Pub/Sub stream ended; reconnecting");
-                    }
-                    Err(error) => {
-                        tracing::warn!(
-                            %error,
-                            "revocation pulse Pub/Sub subscribe failed; retrying"
-                        );
+                    },
+                };
+                backoff = PUBSUB_RECONNECT_BACKOFF;
+                let mut messages = pubsub.on_message();
+                while let Some(message) = messages.next().await {
+                    match message.get_payload::<String>() {
+                        Ok(id) => {
+                            local.remove(&id);
+                        }
+                        Err(error) => {
+                            tracing::warn!(
+                                %error,
+                                "revocation pulse message was not a string id"
+                            );
+                        }
                     }
                 }
+                tracing::warn!("revocation pulse Pub/Sub stream ended; reconnecting");
                 tokio::time::sleep(backoff).await;
-                backoff = backoff.saturating_mul(2).min(PUBSUB_MAX_BACKOFF);
             }
         });
 
