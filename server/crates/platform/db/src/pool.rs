@@ -324,7 +324,7 @@ impl fmt::Debug for ModulePool {
     }
 }
 
-fn map_sqlx_error(err: sqlx::Error) -> DbError {
+pub(crate) fn map_sqlx_error(err: sqlx::Error) -> DbError {
     match err {
         sqlx::Error::PoolTimedOut => DbError::PoolTimeout,
         sqlx::Error::Database(database_error) => match database_error.code().as_deref() {
@@ -379,7 +379,7 @@ impl ModulePool {
     }
 
     /// Begin a transaction with transaction-local timeouts for `profile`.
-    pub async fn begin(&self, profile: TxProfile) -> Result<Tx<'_>, DbError> {
+    pub async fn begin(&self, profile: TxProfile) -> Result<Tx<'static>, DbError> {
         let started = Instant::now();
         let inner = self.pool.begin().await.map_err(map_sqlx_error)?;
         tracing::debug!(

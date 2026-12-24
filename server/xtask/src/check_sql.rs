@@ -149,6 +149,28 @@ impl Gate for CheckSql {
             violations.extend(policy.evaluate_security_definer(&rel, &lower));
         }
 
+        // DB-T15 (PF-T08): session-level SET and LISTEN in Rust SQL literals.
+        for file in rust_files(root) {
+            let text = match std::fs::read_to_string(&file) {
+                Ok(text) => text,
+                Err(err) => {
+                    violations.push(Violation::new(
+                        "SQL-READ",
+                        format!("cannot read {}: {err}", file.display()),
+                    ));
+                    continue;
+                }
+            };
+            let rel = file
+                .strip_prefix(root)
+                .unwrap_or(&file)
+                .display()
+                .to_string();
+            for (line, literal) in rust_string_literals(&text) {
+                violations.extend(check_rust_sql_literal(&rel, line, &literal));
+            }
+        }
+
         // SQL-FORCE-RLS: business schema tables need ENABLE + FORCE.
         for (table, (enable, force)) in &tables {
             let schema = table.split('.').next().unwrap_or_default();
@@ -400,6 +422,253 @@ fn sql_files(root: &Path) -> Result<Vec<PathBuf>, Violation> {
     Ok(files)
 }
 
+/// All `.rs` files under `server/crates` and `server/bin`, sorted.
+fn rust_files(root: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for dir in ["server/crates", "server/bin"] {
+        let base = root.join(dir);
+        if !base.exists() {
+            continue;
+        }
+        for entry in walkdir::WalkDir::new(&base).follow_links(false) {
+            let Ok(entry) = entry else { continue };
+            let path = entry.path();
+            if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                files.push(path.to_path_buf());
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// Extract `(line, content)` for every string literal in a Rust source file.
+///
+/// Line comments, block comments (nested) and char literals are skipped so
+/// prose and `'"'` cannot confuse the scan. Raw strings (`r#"..."#`) are
+/// decoded without escape processing; regular strings honour the common
+/// escapes and `\` line continuations.
+#[must_use]
+pub fn rust_string_literals(source: &str) -> Vec<(usize, String)> {
+    let bytes = source.as_bytes();
+    let len = bytes.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+
+    while i < len {
+        let c = bytes[i];
+
+        // Line comment.
+        if c == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+
+        // Block comment (Rust nests them).
+        if c == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+            let mut depth = 1usize;
+            i += 2;
+            while i < len && depth > 0 {
+                if bytes[i] == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+                    depth += 1;
+                    i += 2;
+                } else if bytes[i] == b'*' && i + 1 < len && bytes[i + 1] == b'/' {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    if bytes[i] == b'\n' {
+                        line += 1;
+                    }
+                    i += 1;
+                }
+            }
+            continue;
+        }
+
+        // Raw string: `r"..."`, `r#"..."#`, `br#"..."#`, `cr#"..."#`.
+        if matches!(c, b'r' | b'b' | b'c')
+            && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'))
+        {
+            let mut j = i;
+            if matches!(bytes[j], b'b' | b'c') && j + 1 < len && bytes[j + 1] == b'r' {
+                j += 1;
+            }
+            if bytes[j] == b'r' {
+                let mut k = j + 1;
+                let mut hashes = 0usize;
+                while k < len && bytes[k] == b'#' {
+                    hashes += 1;
+                    k += 1;
+                }
+                if k < len && bytes[k] == b'"' {
+                    let start_line = line;
+                    let content_start = k + 1;
+                    let mut m = content_start;
+                    let mut found = None;
+                    while m < len {
+                        if bytes[m] == b'"' {
+                            let mut n = m + 1;
+                            let mut h = 0usize;
+                            while h < hashes && n < len && bytes[n] == b'#' {
+                                h += 1;
+                                n += 1;
+                            }
+                            if h == hashes {
+                                found = Some((m, n));
+                                break;
+                            }
+                        }
+                        m += 1;
+                    }
+                    if let Some((end_content, end_total)) = found {
+                        let content = String::from_utf8_lossy(&bytes[content_start..end_content])
+                            .into_owned();
+                        line = start_line + content.bytes().filter(|b| *b == b'\n').count();
+                        out.push((start_line, content));
+                        i = end_total;
+                        continue;
+                    }
+                }
+            }
+        }
+
+        // Char literal (`'x'`, `'\n'`, `'\u{1F600}'`, `'"'`) vs lifetime.
+        if c == b'\'' {
+            let mut j = i + 1;
+            if j < len && bytes[j] == b'\\' {
+                j += 1;
+                let mut steps = 0usize;
+                while j < len && bytes[j] != b'\'' && steps < 12 {
+                    j += 1;
+                    steps += 1;
+                }
+                if j < len && bytes[j] == b'\'' {
+                    i = j + 1;
+                    continue;
+                }
+            } else if j + 1 < len && bytes[j + 1] == b'\'' && bytes[j] != b'\n' {
+                i = j + 2;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        // Regular string (including `b"..."`).
+        if c == b'"' {
+            let start_line = line;
+            let mut j = i + 1;
+            let mut content = Vec::new();
+            while j < len {
+                let bj = bytes[j];
+                if bj == b'\\' && j + 1 < len {
+                    let esc = bytes[j + 1];
+                    match esc {
+                        b'n' => content.push(b'\n'),
+                        b't' => content.push(b'\t'),
+                        b'r' => content.push(b'\r'),
+                        b'"' => content.push(b'"'),
+                        b'\\' => content.push(b'\\'),
+                        b'\'' => content.push(b'\''),
+                        b'0' => content.push(0),
+                        b'\n' => {
+                            // Line continuation: no newline in the value.
+                            line += 1;
+                        }
+                        other => {
+                            content.push(b'\\');
+                            content.push(other);
+                        }
+                    }
+                    j += 2;
+                    continue;
+                }
+                if bj == b'"' {
+                    break;
+                }
+                if bj == b'\n' {
+                    line += 1;
+                }
+                content.push(bj);
+                j += 1;
+            }
+            out.push((start_line, String::from_utf8_lossy(&content).into_owned()));
+            i = if j < len { j + 1 } else { j };
+            continue;
+        }
+
+        if c == b'\n' {
+            line += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Check one Rust string literal: statement-leading session `SET` and
+/// `LISTEN`/`UNLISTEN` are refused (SAD §13.2).
+fn check_rust_sql_literal(rel: &str, line: usize, literal: &str) -> Vec<Violation> {
+    let mut out = Vec::new();
+    let sql = strip_comments(literal);
+    let lower = sql.to_ascii_lowercase();
+    for statement in lower.split(';') {
+        let first = statement
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or("");
+        let is_listen = first.starts_with("listen ") || first.starts_with("unlisten ");
+        if is_listen {
+            out.push(Violation::new(
+                "SQL-LISTEN",
+                format!("{rel}:{line}: Rust SQL contains LISTEN/UNLISTEN (prohibited by §13.2)"),
+            ));
+            continue;
+        }
+        if is_session_set_statement(first) {
+            out.push(Violation::new(
+                "SQL-SET-SESSION",
+                format!(
+                    "{rel}:{line}: session-level SET in Rust SQL (only SET LOCAL is allowed, §13.2)"
+                ),
+            ));
+        }
+    }
+    out
+}
+
+fn is_session_set_statement(first: &str) -> bool {
+    let rest = first
+        .strip_prefix("set ")
+        .or_else(|| first.strip_prefix("set\t"));
+    let Some(rest) = rest else {
+        return false;
+    };
+    let rest = rest.trim_start();
+    if rest == "local" || rest.starts_with("local ") || rest.starts_with("local\t") {
+        return false;
+    }
+    // Only treat it as SQL `SET` when the remainder looks like one, not prose
+    // such as "set empty tenant locally".
+    rest.contains('=')
+        || rest.contains(" to ")
+        || rest.ends_with(" to")
+        || [
+            "session ",
+            "session authorization",
+            "time zone",
+            "names",
+            "role",
+            "constraints",
+            "transaction",
+        ]
+        .iter()
+        .any(|keyword| rest.starts_with(keyword))
+}
+
 /// Drop `--` line comments and `/* */` blocks so that prose cannot trip a rule.
 ///
 /// The implementation lives in `ums-migrate` so the migration gate and this gate
@@ -439,7 +708,65 @@ pub fn created_tables(lower: &str, original: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{created_tables, strip_comments, SqlPolicy};
+    use super::{
+        check_rust_sql_literal, created_tables, rust_string_literals, strip_comments, SqlPolicy,
+    };
+
+    // trace: PF-T08, DB-T15, SAD-13.2
+    #[test]
+    fn rust_literals_skip_comments_and_char_literals() {
+        let src = "// SET search_path = x\n\
+                   const Q: &str = \"SELECT 1\";\n\
+                   const C: char = '\"';\n\
+                   /* LISTEN x */\n\
+                   fn f() { let _q = \"LISTEN chan\"; }\n";
+        let lits = rust_string_literals(src);
+        let values: Vec<&str> = lits.iter().map(|(_, value)| value.as_str()).collect();
+        assert_eq!(values, vec!["SELECT 1", "LISTEN chan"]);
+    }
+
+    // trace: PF-T08, DB-T15, SAD-13.2
+    #[test]
+    fn rust_raw_strings_are_decoded_and_scanned() {
+        let src = "let q = r#\"SET TIME ZONE 'UTC'\"#;";
+        let lits = rust_string_literals(src);
+        assert_eq!(lits.len(), 1);
+        assert_eq!(lits[0].1, "SET TIME ZONE 'UTC'");
+        let violations = check_rust_sql_literal("x.rs", 1, &lits[0].1);
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0].rule, "SQL-SET-SESSION");
+    }
+
+    // trace: PF-T08, DB-T15, SAD-13.2
+    #[test]
+    fn rust_scan_flags_session_set_and_listen_but_allows_local_and_update() {
+        for sql in [
+            "SET search_path = exam",
+            "BEGIN; SET SESSION search_path = exam",
+            "SET TIME ZONE 'UTC'",
+        ] {
+            let violations = check_rust_sql_literal("x.rs", 1, sql);
+            assert!(
+                violations.iter().any(|v| v.rule == "SQL-SET-SESSION"),
+                "{sql:?} must be refused"
+            );
+        }
+        let listen = check_rust_sql_literal("x.rs", 1, "LISTEN exam_events");
+        assert_eq!(listen[0].rule, "SQL-LISTEN");
+
+        for allowed in [
+            "SET LOCAL lock_timeout = '2s'",
+            "SELECT set_config('app.tenant_id', $1, true)",
+            "UPDATE exam.exam_paper\nSET title = $1",
+            "set empty tenant locally",
+            "SELECT current_setting('app.tenant_id', true)",
+        ] {
+            assert!(
+                check_rust_sql_literal("x.rs", 1, allowed).is_empty(),
+                "{allowed:?} must be allowed"
+            );
+        }
+    }
 
     #[test]
     fn strips_both_comment_styles() {

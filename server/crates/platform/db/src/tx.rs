@@ -1,16 +1,25 @@
 //! Tenant transaction boundary: `tenant_tx`, `TxContext`, `TenantTx` and
 //! transaction-level lock helpers (PF-T08, SAD v3.2 §11.3, §12.3, §13.2–13.3).
 //!
-//! RED stub: the public surface exists so the acceptance tests compile; the
-//! transaction boundary, settings, rollback and lock helpers are not
-//! implemented yet.
+//! Binding behaviour:
+//! * `set_config('app.tenant_id' / 'app.user_id' / 'app.correlation_id', ..., true)`
+//!   is set inside the transaction only (never session-level `SET`);
+//! * the P-05 task-local flag (`IN_TX`) is raised for the whole transaction
+//!   future and lowered on every exit, including panic and cancellation;
+//! * closure errors roll back, panics and dropped futures roll back through the
+//!   `sqlx::Transaction` guard (the connection returns to the pool);
+//! * only transaction-scoped advisory locks (`pg_advisory_xact_lock` /
+//!   `pg_try_advisory_xact_lock`) are exposed (SAD §13.2).
 
 use std::fmt;
 
+use sqlx::Postgres;
 use ums_problem::CorrelationId;
 use uuid::Uuid;
 
-use crate::{DbError, ModulePool, TxProfile};
+use crate::guard::IN_TX;
+use crate::pool::map_sqlx_error;
+use crate::{DbError, ModulePool, Tx, TxProfile};
 
 /// Explicit request/background context for one tenant transaction (SAD §7.4.3).
 #[derive(Debug, Clone)]
@@ -27,7 +36,9 @@ pub struct TxContext {
 
 /// Handle to the active tenant transaction handed to the `tenant_tx` closure.
 pub struct TenantTx {
+    inner: Tx<'static>,
     tenant_id: Uuid,
+    correlation_id: CorrelationId,
     profile: TxProfile,
 }
 
@@ -35,19 +46,75 @@ impl fmt::Debug for TenantTx {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TenantTx")
             .field("tenant_id", &self.tenant_id)
+            .field("correlation_id", &self.correlation_id)
             .field("profile", &self.profile)
             .finish_non_exhaustive()
     }
 }
 
+async fn set_local(
+    inner: &mut sqlx::Transaction<'_, Postgres>,
+    key: &str,
+    value: &str,
+) -> Result<(), DbError> {
+    let sql = format!("SELECT set_config('{key}', $1, true)");
+    sqlx::query(&sql)
+        .bind(value)
+        .execute(&mut **inner)
+        .await
+        .map_err(map_sqlx_error)?;
+    Ok(())
+}
+
 /// Run `f` inside a tenant transaction on `pool` with `ctx`.
 ///
-/// RED stub: returns `QueryFailed` without opening a transaction.
-pub async fn tenant_tx<F, T>(_pool: &ModulePool, _ctx: &TxContext, _f: F) -> Result<T, DbError>
+/// The closure runs with `app.tenant_id`, `app.user_id` and `app.correlation_id`
+/// set transaction-locally, the `P-05` task-local flag raised, and the
+/// `TxProfile` timeouts applied. A closure error rolls back; a commit failure
+/// is returned as a classified `DbError`.
+pub async fn tenant_tx<F, T>(pool: &ModulePool, ctx: &TxContext, f: F) -> Result<T, DbError>
 where
     F: for<'t> AsyncFnOnce(&'t mut TenantTx) -> Result<T, DbError>,
 {
-    Err(DbError::QueryFailed)
+    if crate::guard::in_transaction() {
+        return Err(DbError::NestedTransaction);
+    }
+
+    let mut tx = pool.begin(ctx.profile).await?;
+    set_local(&mut tx.inner, "app.tenant_id", &ctx.tenant_id.to_string()).await?;
+    let user = ctx.user_id.map(|id| id.to_string()).unwrap_or_default();
+    set_local(&mut tx.inner, "app.user_id", &user).await?;
+    set_local(
+        &mut tx.inner,
+        "app.correlation_id",
+        ctx.correlation_id.as_str(),
+    )
+    .await?;
+
+    let handle = TenantTx {
+        inner: tx,
+        tenant_id: ctx.tenant_id,
+        correlation_id: ctx.correlation_id.clone(),
+        profile: ctx.profile,
+    };
+
+    IN_TX
+        .scope((), async {
+            let mut handle = handle;
+            match f(&mut handle).await {
+                Ok(value) => {
+                    handle.inner.inner.commit().await.map_err(map_sqlx_error)?;
+                    Ok(value)
+                }
+                Err(err) => {
+                    // Surface the closure error; the transaction guard also rolls
+                    // back on drop if this rollback itself fails.
+                    let _ = handle.inner.inner.rollback().await;
+                    Err(err)
+                }
+            }
+        })
+        .await
 }
 
 impl TenantTx {
@@ -63,65 +130,146 @@ impl TenantTx {
         self.profile
     }
 
+    /// Correlation id propagated to `app.correlation_id`.
+    #[must_use]
+    pub fn correlation_id(&self) -> &CorrelationId {
+        &self.correlation_id
+    }
+
     /// Execute a simple statement inside the transaction.
-    pub async fn execute(&mut self, _sql: &str) -> Result<u64, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn execute(&mut self, sql: &str) -> Result<u64, DbError> {
+        sqlx::query(sql)
+            .execute(&mut *self.inner.inner)
+            .await
+            .map(|result| result.rows_affected())
+            .map_err(map_sqlx_error)
     }
 
     /// Execute a statement with text parameters inside the transaction.
-    pub async fn execute_with(&mut self, _sql: &str, _binds: &[&str]) -> Result<u64, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn execute_with(&mut self, sql: &str, binds: &[&str]) -> Result<u64, DbError> {
+        let mut query = sqlx::query(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .execute(&mut *self.inner.inner)
+            .await
+            .map(|result| result.rows_affected())
+            .map_err(map_sqlx_error)
     }
 
     /// Run a scalar `bigint` query inside the transaction.
-    pub async fn query_scalar_i64(&mut self, _sql: &str) -> Result<i64, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn query_scalar_i64(&mut self, sql: &str) -> Result<i64, DbError> {
+        sqlx::query_scalar::<_, i64>(sql)
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
     /// Run a scalar `bigint` query with text parameters.
     pub async fn query_scalar_i64_with(
         &mut self,
-        _sql: &str,
-        _binds: &[&str],
+        sql: &str,
+        binds: &[&str],
     ) -> Result<i64, DbError> {
-        Err(DbError::QueryFailed)
+        let mut query = sqlx::query_scalar::<_, i64>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
     /// Run a nullable scalar `bigint` query with text parameters.
     pub async fn query_scalar_opt_i64_with(
         &mut self,
-        _sql: &str,
-        _binds: &[&str],
+        sql: &str,
+        binds: &[&str],
     ) -> Result<Option<i64>, DbError> {
-        Err(DbError::QueryFailed)
+        let mut query = sqlx::query_scalar::<_, Option<i64>>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
     /// Run a scalar `boolean` query with text parameters.
     pub async fn query_scalar_bool_with(
         &mut self,
-        _sql: &str,
-        _binds: &[&str],
+        sql: &str,
+        binds: &[&str],
     ) -> Result<bool, DbError> {
-        Err(DbError::QueryFailed)
+        let mut query = sqlx::query_scalar::<_, bool>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
     /// Run a scalar `boolean` query inside the transaction.
-    pub async fn query_scalar_bool(&mut self, _sql: &str) -> Result<bool, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn query_scalar_bool(&mut self, sql: &str) -> Result<bool, DbError> {
+        sqlx::query_scalar::<_, bool>(sql)
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
     /// Run a nullable scalar `text` query inside the transaction.
-    pub async fn query_scalar_text(&mut self, _sql: &str) -> Result<Option<String>, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn query_scalar_text(&mut self, sql: &str) -> Result<Option<String>, DbError> {
+        sqlx::query_scalar::<_, Option<String>>(sql)
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
     }
 
-    /// Take a transaction-scoped advisory lock, waiting for it (A§13.2).
-    pub async fn advisory_xact_lock(&mut self, _key: i64) -> Result<(), DbError> {
-        Err(DbError::QueryFailed)
+    /// Take a transaction-scoped advisory lock, waiting for it (SAD §13.2).
+    pub async fn advisory_xact_lock(&mut self, key: i64) -> Result<(), DbError> {
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(key)
+            .execute(&mut *self.inner.inner)
+            .await
+            .map(|_| ())
+            .map_err(map_sqlx_error)
     }
 
     /// Try to take a transaction-scoped advisory lock without waiting.
-    pub async fn try_advisory_xact_lock(&mut self, _key: i64) -> Result<bool, DbError> {
-        Err(DbError::QueryFailed)
+    pub async fn try_advisory_xact_lock(&mut self, key: i64) -> Result<bool, DbError> {
+        sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_xact_lock($1)")
+            .bind(key)
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
+    use ums_problem::CorrelationId;
+    use uuid::Uuid;
+
+    use super::TxContext;
+    use crate::TxProfile;
+
+    // trace: PF-T08, DB-T01, SAD-12.3
+    #[test]
+    fn tx_context_exposes_optional_user_and_profile() {
+        let ctx = TxContext {
+            tenant_id: Uuid::nil(),
+            user_id: None,
+            correlation_id: CorrelationId::parse("01JGZ0000000000000000000AB").expect("valid id"),
+            profile: TxProfile::Background,
+        };
+        assert_eq!(ctx.user_id, None);
+        assert_eq!(ctx.profile, TxProfile::Background);
     }
 }
