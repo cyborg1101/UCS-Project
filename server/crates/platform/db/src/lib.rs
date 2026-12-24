@@ -9,4 +9,5 @@ mod guard;
 mod pool;
 
 pub use error::DbError;
+pub use guard::{assert_outside_tx, p05_metrics, p05_mode, set_p05_mode, P05Mode};
 pub use pool::{ModuleName, ModulePool, PoolRegistry, PoolSpec, Tx, TxProfile};

@@ -1,12 +1,13 @@
 //! P-05 outside-transaction guard (PF-T07, SAD §11.3).
 //!
-//! RED stub: the task-local marker exists so the unit test compiles, but
-//! `assert_outside_tx` is a no-op and is not re-exported yet.
+//! The task-local flag is raised by `tenant_tx` (PF-T08) for the lifetime of
+//! the transaction future. `assert_outside_tx` panics in development/test and
+//! records the canonical metric plus an error log in production.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::OnceLock;
 
-use ums_observability::metrics::Metrics;
+use ums_observability::metrics::{Metrics, P05_VIOLATIONS_TOTAL};
 
 tokio::task_local! {
     static IN_TX: ();
@@ -57,12 +58,36 @@ pub fn set_p05_mode(mode: P05Mode) {
     P05_MODE.store(value, Ordering::Relaxed);
 }
 
+/// Whether the current task is inside a `tenant_tx` transaction.
+#[must_use]
+pub(crate) fn in_transaction() -> bool {
+    IN_TX.try_with(|()| ()).is_ok()
+}
+
+#[allow(clippy::panic)] // P-05 requires a panic in development/test (SAD §11.3)
+fn panic_p05(op: &'static str) -> ! {
+    panic!("P-05 violation: {op} called inside a transaction");
+}
+
 /// Assert that an adapter (S3, AI, SMTP, FCM) is called outside a transaction.
 ///
 /// SAD §11.3 P-05: panics in development/test and records a metric plus an
 /// alert log in production.
-pub fn assert_outside_tx(_op: &'static str) {
-    let _ = IN_TX.try_with(|()| ());
+pub fn assert_outside_tx(op: &'static str) {
+    if !in_transaction() {
+        return;
+    }
+    match p05_mode() {
+        P05Mode::Panic => panic_p05(op),
+        P05Mode::Record => {
+            p05_metrics().inc_p05_violation();
+            tracing::error!(
+                op,
+                metric = P05_VIOLATIONS_TOTAL,
+                "P-05 violation: transaction-unsafe adapter called inside a transaction"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -71,10 +96,13 @@ mod tests {
 
     use super::{assert_outside_tx, p05_metrics, p05_mode, set_p05_mode, P05Mode, IN_TX};
 
+    static MODE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     // trace: PF-T07, DB-T08, SAD-11.3, P-05
     #[tokio::test]
     #[should_panic(expected = "P-05 violation")]
     async fn db_t08_assert_outside_tx_inside_transaction_panics_in_test_mode() {
+        let _guard = MODE_LOCK.lock().await;
         set_p05_mode(P05Mode::Panic);
         IN_TX
             .scope((), async {
@@ -83,9 +111,18 @@ mod tests {
             .await;
     }
 
+    // trace: PF-T07, DB-T08, SAD-11.3, P-05
+    #[tokio::test]
+    async fn assert_outside_tx_outside_a_transaction_does_not_panic() {
+        let _guard = MODE_LOCK.lock().await;
+        set_p05_mode(P05Mode::Panic);
+        assert_outside_tx("object-store:get");
+    }
+
     // trace: PF-T07, DB-T08, K04-T05.3, SAD-11.3
     #[tokio::test]
     async fn p05_record_mode_increments_metric_and_does_not_panic() {
+        let _guard = MODE_LOCK.lock().await;
         set_p05_mode(P05Mode::Record);
         assert_eq!(p05_mode(), P05Mode::Record);
         let before = p05_metrics().render_prometheus();

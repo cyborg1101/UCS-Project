@@ -1,0 +1,5 @@
+error[E0616]: field `pool` of struct `ModulePool` is private
+ --> tests/ui/fail/raw_pool.rs:5:23
+  |
+5 |         let _ = &pool.pool;
+  |                       ^^^^ private field
