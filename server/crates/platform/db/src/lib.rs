@@ -5,6 +5,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod error;
+mod guard;
 mod pool;
 
 pub use error::DbError;
