@@ -11,6 +11,7 @@
 //! * `MIGRATE-CHECKSUM-CHANGED` — a file recorded as applied now hashes differently.
 //! * `MIGRATE-NAME` — a file does not follow `V{yyyymmddHHMM}__{expand|contract}_{desc}.sql`.
 //! * `MIGRATE-NO-LOCK-TIMEOUT` — a DDL statement runs without `lock_timeout` (§12.9).
+//! * `MIGRATE-DUPLICATE-OBJECT` — two files create the same table or function (DBM-06).
 //!
 //! The real run is transactional per migration and applies `SET LOCAL lock_timeout`
 //! from the configuration (`MIGRATE_LOCK_TIMEOUT`, default `2s`, §13.3).
@@ -303,7 +304,294 @@ pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Issue> {
         }
     }
 
+    // MIGRATE-DUPLICATE-OBJECT (DBM-06): each table/function identifier may be
+    // created by exactly one migration file in the chain. `CREATE OR REPLACE
+    // FUNCTION` in a later file is only legal as a documented expand change by
+    // the owning migration (SAD §12.9 forward-only corrections).
+    let mut created: std::collections::BTreeMap<String, &str> = Default::default();
+    let mut ordered_list: Vec<&Migration> = migrations.iter().collect();
+    ordered_list.sort_by(|a, b| a.stamp.cmp(&b.stamp).then_with(|| a.key.cmp(&b.key)));
+    for m in ordered_list {
+        let Ok(sql) = std::fs::read_to_string(&m.path) else {
+            continue;
+        };
+        for object in created_objects(&sql) {
+            match created.get(object.as_str()) {
+                Some(first) => {
+                    if !is_documented_redefinition(&object, first, &m.key) {
+                        issues.push(Issue::new(
+                            "MIGRATE-DUPLICATE-OBJECT",
+                            format!("{object} is created by both {first} and {} (DBM-06)", m.key),
+                        ));
+                    }
+                }
+                None => {
+                    created.insert(object, m.key.as_str());
+                }
+            }
+        }
+    }
+
     issues
+}
+
+/// Documented expand changes: the owning migration was corrected by a later
+/// forward-only migration (SAD §12.9 forbids editing an applied file), so the
+/// duplicate creation is allowed and recorded here instead of being silently
+/// accepted. Tuple: `object`, creating file, corrective file.
+const DOCUMENTED_REDEFINITIONS: &[(&str, &str, &str)] = &[(
+    "audit.ensure_month_partition",
+    "db/migrations/_platform/V202612061020__expand_platform_audit.sql",
+    "db/migrations/_platform/V202612061100__expand_audit_partition_guards.sql",
+)];
+
+fn is_documented_redefinition(object: &str, first: &str, later: &str) -> bool {
+    DOCUMENTED_REDEFINITIONS
+        .iter()
+        .any(|(name, owner, corrective)| *name == object && *owner == first && *corrective == later)
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Blank out comments and string literals so that SQL text embedded in a
+/// function body (`EXECUTE format('CREATE TABLE ...')`) is not mistaken for a
+/// statement that creates an object. Double-quoted identifiers are kept.
+fn strip_literals(sql: &str) -> String {
+    let chars: Vec<char> = sql.chars().collect();
+    let mut out = String::with_capacity(sql.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '-' && i + 1 < chars.len() && chars[i + 1] == '-' {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            out.push(' ');
+            continue;
+        }
+        if c == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+            let mut depth = 1usize;
+            i += 2;
+            while i < chars.len() && depth > 0 {
+                if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+                    depth += 1;
+                    i += 2;
+                } else if chars[i] == '*' && i + 1 < chars.len() && chars[i + 1] == '/' {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            out.push(' ');
+            continue;
+        }
+        if c == '\'' {
+            i += 1;
+            while i < chars.len() {
+                if chars[i] == '\'' {
+                    if i + 1 < chars.len() && chars[i + 1] == '\'' {
+                        i += 2;
+                        continue;
+                    }
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            out.push(' ');
+            continue;
+        }
+        if c == '$' {
+            if let Some(tag_len) = dollar_tag(&chars, i) {
+                let tag: String = chars[i..i + tag_len].iter().collect();
+                i += tag_len;
+                while i < chars.len() {
+                    if chars[i] == '$' {
+                        let end = i + tag_len;
+                        if end <= chars.len() {
+                            let candidate: String = chars[i..end].iter().collect();
+                            if candidate == tag {
+                                i = end;
+                                break;
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+                out.push(' ');
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// Length of a dollar-quote opener (`$$`, `$tag$`) starting at `start`, if any.
+fn dollar_tag(chars: &[char], start: usize) -> Option<usize> {
+    let mut j = start + 1;
+    while j < chars.len() {
+        let c = chars[j];
+        if c == '$' {
+            return Some(j - start + 1);
+        }
+        let ok = if j == start + 1 {
+            c.is_ascii_alphabetic() || c == '_'
+        } else {
+            c.is_ascii_alphanumeric() || c == '_'
+        };
+        if !ok {
+            return None;
+        }
+        j += 1;
+    }
+    None
+}
+
+/// Object identifiers created by `CREATE TABLE` / `CREATE [OR REPLACE] FUNCTION`
+/// statements in one migration file, in order of appearance.
+fn created_objects(sql: &str) -> Vec<String> {
+    let text = strip_literals(sql);
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if is_ident_char(chars[i]) {
+            let start = i;
+            while i < chars.len() && is_ident_char(chars[i]) {
+                i += 1;
+            }
+            let word: String = chars[start..i]
+                .iter()
+                .collect::<String>()
+                .to_ascii_lowercase();
+            if word == "create" {
+                if let Some(object) = parse_create_object(&chars, i) {
+                    out.push(object);
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// After the `CREATE` keyword, read the optional modifiers and, when the
+/// statement creates a table or function, return its normalized identifier.
+fn parse_create_object(chars: &[char], mut pos: usize) -> Option<String> {
+    loop {
+        let word = next_word(chars, &mut pos)?;
+        match word.as_str() {
+            "or" | "replace" | "temp" | "temporary" | "unlogged" => continue,
+            "table" | "function" => {
+                let mut word = next_word(chars, &mut pos)?;
+                if word == "if" {
+                    let not = next_word(chars, &mut pos)?;
+                    let exists = next_word(chars, &mut pos)?;
+                    if not != "not" || exists != "exists" {
+                        return None;
+                    }
+                    word = next_word(chars, &mut pos)?;
+                }
+                if is_ident_start(word.chars().next()?) {
+                    return Some(read_qualified_name(chars, &mut pos, word));
+                }
+                return None;
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn is_ident_start(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_'
+}
+
+/// Read a possibly `schema.name` identifier. The first part was already read
+/// as `first`; the cursor sits just after it (inside `chars`).
+fn read_qualified_name(chars: &[char], pos: &mut usize, first: String) -> String {
+    let mut name = first;
+    loop {
+        let mut i = *pos;
+        while i < chars.len() && chars[i].is_whitespace() {
+            i += 1;
+        }
+        if i < chars.len() && chars[i] == '.' {
+            i += 1;
+            while i < chars.len() && chars[i].is_whitespace() {
+                i += 1;
+            }
+            *pos = i;
+            let Some(part) = read_ident(chars, pos) else {
+                return name;
+            };
+            name.push('.');
+            name.push_str(&part);
+        } else {
+            return name;
+        }
+    }
+}
+
+fn read_ident(chars: &[char], pos: &mut usize) -> Option<String> {
+    let mut i = *pos;
+    if i >= chars.len() {
+        return None;
+    }
+    if chars[i] == '"' {
+        i += 1;
+        let mut out = String::new();
+        while i < chars.len() {
+            if chars[i] == '"' {
+                if i + 1 < chars.len() && chars[i + 1] == '"' {
+                    out.push('"');
+                    i += 2;
+                    continue;
+                }
+                i += 1;
+                *pos = i;
+                return Some(out);
+            }
+            out.push(chars[i]);
+            i += 1;
+        }
+        *pos = i;
+        return Some(out);
+    }
+    let start = i;
+    while i < chars.len() && is_ident_char(chars[i]) {
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    *pos = i;
+    Some(
+        chars[start..i]
+            .iter()
+            .collect::<String>()
+            .to_ascii_lowercase(),
+    )
+}
+
+/// Read the next identifier-shaped word, skipping whitespace and punctuation.
+/// Quoted identifiers are returned unquoted and case-preserved.
+fn next_word(chars: &[char], pos: &mut usize) -> Option<String> {
+    let mut i = *pos;
+    while i < chars.len() && !is_ident_char(chars[i]) && !chars[i].is_whitespace() {
+        i += 1;
+    }
+    while i < chars.len() && chars[i].is_whitespace() {
+        i += 1;
+    }
+    *pos = i;
+    let word = read_ident(chars, pos)?;
+    Some(word)
 }
 
 /// Order migrations globally by stamp, then by key for determinism.
@@ -624,16 +912,9 @@ mod tests {
         assert_eq!(strip_comments("-- x\nSELECT 1; /* y */"), "\nSELECT 1; ");
     }
 
-    fn temp_migration(
-        name: &str,
-        key: &str,
-        stamp: &str,
-        sql: &str,
-    ) -> std::io::Result<Migration> {
-        let dir = std::env::temp_dir().join(format!(
-            "ums-migrate-dbm06-{name}-{}",
-            std::process::id()
-        ));
+    fn temp_migration(name: &str, key: &str, stamp: &str, sql: &str) -> std::io::Result<Migration> {
+        let dir =
+            std::env::temp_dir().join(format!("ums-migrate-dbm06-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir)?;
         let path = dir.join(format!("{stamp}.sql"));
         std::fs::write(&path, sql)?;
@@ -687,6 +968,53 @@ mod tests {
         let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
         assert!(
             rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
+            "rules: {rules:?}"
+        );
+        Ok(())
+    }
+
+    // trace: PF-T08, DBM-06
+    #[test]
+    fn literals_in_function_bodies_are_ignored() -> Result<(), Box<dyn std::error::Error>> {
+        let a = temp_migration(
+            "body-a",
+            "db/migrations/exam/V202601010000__expand_a.sql",
+            "202601010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE FUNCTION exam.dyn() RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE 'CREATE TABLE exam.dynamic_item (id uuid)'; END $$;\n",
+        )?;
+        let b = temp_migration(
+            "body-b",
+            "db/migrations/exam/V202602010000__expand_b.sql",
+            "202602010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE TABLE exam.dynamic_item (id uuid);\n",
+        )?;
+        let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
+        assert!(
+            !rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
+            "rules: {rules:?}"
+        );
+        Ok(())
+    }
+
+    // trace: PF-T08, DBM-06
+    #[test]
+    fn documented_redefinition_pair_is_allowed() -> Result<(), Box<dyn std::error::Error>> {
+        let sql = "SET LOCAL lock_timeout = '2s';\nCREATE OR REPLACE FUNCTION audit.ensure_month_partition(p_ts timestamptz) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;\n";
+        let a = temp_migration(
+            "doc-a",
+            "db/migrations/_platform/V202612061020__expand_platform_audit.sql",
+            "202612061020",
+            sql,
+        )?;
+        let b = temp_migration(
+            "doc-b",
+            "db/migrations/_platform/V202612061100__expand_audit_partition_guards.sql",
+            "202612061100",
+            sql,
+        )?;
+        let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
+        assert!(
+            !rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
             "rules: {rules:?}"
         );
         Ok(())
