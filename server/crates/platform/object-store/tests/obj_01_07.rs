@@ -116,12 +116,26 @@ impl ObjEnv {
     }
 
     async fn create_bucket(&self, bucket: &Bucket) {
-        self.s3
-            .create_bucket()
-            .bucket(bucket.name())
-            .send()
-            .await
-            .expect("create S3 bucket");
+        // The S3 port can accept TCP before the gateway finishes initializing;
+        // retry until CreateBucket succeeds or the bounded wait expires.
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let outcome: Result<(), String> = loop {
+            match self.s3.create_bucket().bucket(bucket.name()).send().await {
+                Ok(_) => break Ok(()),
+                Err(error) => {
+                    let detail = format!("{error:?}");
+                    if Instant::now() >= deadline {
+                        break Err(detail);
+                    }
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+            }
+        };
+        assert!(
+            outcome.is_ok(),
+            "create S3 bucket failed: {}",
+            outcome.err().unwrap_or_default()
+        );
     }
 }
 
