@@ -110,7 +110,7 @@ fn db_t17_five_hundred_prepared_statements_through_pgbouncer() {
     rt.block_on(async {
         let pool = connect_pool(&settings, &spec).await;
         for n in 1..=500_i64 {
-            let sql = format!("SELECT {n}");
+            let sql = format!("SELECT {n}::bigint");
             let result = pool.query_scalar_i64(&sql).await;
             assert!(
                 result.is_ok(),

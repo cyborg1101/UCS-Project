@@ -398,7 +398,7 @@ impl ModulePool {
         sqlx::query_scalar::<_, i64>(sql)
             .fetch_one(&self.pool)
             .await
-            .map_err(|err| DbError::InvalidPoolsConfig(format!("query diagnostic: {err:?}")))
+            .map_err(map_sqlx_error)
     }
 
     /// Close the pool, waiting for checked-out connections.
