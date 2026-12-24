@@ -1,11 +1,24 @@
 //! The `Cache` port, the Valkey adapter, and the cache-aside helper
 //! (SAD 14.1, 14.4; plan 5.7).
 
+use std::fmt;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use redis::FromRedisValue;
 
 use crate::{CacheError, CacheKey, Ttl};
+
+/// Lua script for an atomic fixed-window counter: increment the key and set
+/// its TTL when the counter is created.
+const INCR_WINDOW_LUA: &str = r"
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return current
+";
 
 /// The cache port. Implementations must be cheap to share across tasks.
 #[async_trait]
@@ -27,47 +40,117 @@ pub trait Cache: Send + Sync {
 }
 
 /// The Valkey-backed `Cache` adapter (`redis` 1.8, ADR-40).
-#[derive(Debug)]
-pub struct ValkeyCache;
+pub struct ValkeyCache {
+    client: redis::Client,
+    timeout: Duration,
+    /// Created lazily inside the async methods because `connect` is
+    /// synchronous and the connection manager requires a Tokio runtime.
+    manager: tokio::sync::Mutex<Option<ConnectionManager>>,
+}
+
+impl fmt::Debug for ValkeyCache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ValkeyCache")
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
+}
 
 impl ValkeyCache {
     /// Connect to Valkey with a bounded timeout (plan 5.7, ADR-40).
-    pub fn connect(_url: &str, _timeout: Duration) -> Result<Self, CacheError> {
-        // TODO(PF-T09 green): build the redis client and connection manager.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    pub fn connect(url: &str, timeout: Duration) -> Result<Self, CacheError> {
+        let client = redis::Client::open(url)
+            .map_err(|error| CacheError::Unavailable(format!("invalid Valkey URL: {error}")))?;
+        Ok(Self {
+            client,
+            timeout,
+            manager: tokio::sync::Mutex::new(None),
+        })
+    }
+
+    async fn connection(&self) -> Result<ConnectionManager, CacheError> {
+        let mut guard = self.manager.lock().await;
+        if let Some(manager) = guard.as_ref() {
+            return Ok(manager.clone());
+        }
+        let config = ConnectionManagerConfig::new()
+            .set_connection_timeout(Some(self.timeout))
+            .set_response_timeout(Some(self.timeout))
+            .set_number_of_retries(0);
+        let manager = ConnectionManager::new_lazy_with_config(self.client.clone(), config)
+            .map_err(|error| CacheError::Unavailable(error.to_string()))?;
+        *guard = Some(manager.clone());
+        Ok(manager)
+    }
+
+    async fn execute<T>(&self, cmd: &redis::Cmd) -> Result<T, CacheError>
+    where
+        T: FromRedisValue,
+    {
+        let mut connection = self.connection().await?;
+        match tokio::time::timeout(self.timeout, cmd.query_async::<T>(&mut connection)).await {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(CacheError::Unavailable(error.to_string())),
+            Err(_) => Err(CacheError::Unavailable(
+                "Valkey command timed out".to_string(),
+            )),
+        }
+    }
+}
+
+fn ttl_seconds(ttl: Ttl) -> u64 {
+    let duration = ttl.as_duration();
+    let whole = duration.as_secs();
+    if duration.subsec_nanos() > 0 {
+        whole.saturating_add(1)
+    } else {
+        whole.max(1)
     }
 }
 
 #[async_trait]
 impl Cache for ValkeyCache {
-    async fn get(&self, _key: &CacheKey) -> Result<Option<Vec<u8>>, CacheError> {
-        // TODO(PF-T09 green): GET with the configured timeout.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    async fn get(&self, key: &CacheKey) -> Result<Option<Vec<u8>>, CacheError> {
+        let mut cmd = redis::cmd("GET");
+        cmd.arg(key.as_str());
+        self.execute::<Option<Vec<u8>>>(&cmd).await
     }
 
-    async fn set(&self, _key: &CacheKey, _value: &[u8], _ttl: Ttl) -> Result<(), CacheError> {
-        // TODO(PF-T09 green): SET with mandatory EX.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    async fn set(&self, key: &CacheKey, value: &[u8], ttl: Ttl) -> Result<(), CacheError> {
+        let mut cmd = redis::cmd("SET");
+        cmd.arg(key.as_str())
+            .arg(value)
+            .arg("EX")
+            .arg(ttl_seconds(ttl));
+        let _: redis::Value = self.execute(&cmd).await?;
+        Ok(())
     }
 
-    async fn set_nx_ex(
-        &self,
-        _key: &CacheKey,
-        _value: &[u8],
-        _ttl: Ttl,
-    ) -> Result<bool, CacheError> {
-        // TODO(PF-T09 green): SET NX EX and return whether the key was acquired.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    async fn set_nx_ex(&self, key: &CacheKey, value: &[u8], ttl: Ttl) -> Result<bool, CacheError> {
+        let mut cmd = redis::cmd("SET");
+        cmd.arg(key.as_str())
+            .arg(value)
+            .arg("NX")
+            .arg("EX")
+            .arg(ttl_seconds(ttl));
+        let response: Option<String> = self.execute(&cmd).await?;
+        Ok(response.is_some())
     }
 
-    async fn delete(&self, _key: &CacheKey) -> Result<(), CacheError> {
-        // TODO(PF-T09 green): DEL.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    async fn delete(&self, key: &CacheKey) -> Result<(), CacheError> {
+        let mut cmd = redis::cmd("DEL");
+        cmd.arg(key.as_str());
+        let _: i64 = self.execute(&cmd).await?;
+        Ok(())
     }
 
-    async fn incr_window(&self, _key: &CacheKey, _ttl: Ttl) -> Result<i64, CacheError> {
-        // TODO(PF-T09 green): atomic INCR + EXPIRE window counter.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    async fn incr_window(&self, key: &CacheKey, ttl: Ttl) -> Result<i64, CacheError> {
+        let mut cmd = redis::cmd("EVAL");
+        cmd.arg(INCR_WINDOW_LUA)
+            .arg(1)
+            .arg(key.as_str())
+            .arg(ttl_seconds(ttl));
+        self.execute::<i64>(&cmd).await
     }
 }
 
@@ -77,17 +160,20 @@ impl Cache for ValkeyCache {
 /// When the cache is unavailable the caller still continues with `source`
 /// (SAD 14.4; `CCH-03`).
 pub async fn cache_aside<C, F, Fut>(
-    _cache: &C,
-    _key: &CacheKey,
-    _ttl: Ttl,
-    _source: F,
+    cache: &C,
+    key: &CacheKey,
+    ttl: Ttl,
+    source: F,
 ) -> Result<Vec<u8>, CacheError>
 where
     C: Cache + ?Sized,
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = Result<Vec<u8>, CacheError>>,
 {
-    // TODO(PF-T09 green): get -> hit; miss -> source(), set, return; degrade to
-    // source() when the cache call fails.
-    Err(CacheError::Unavailable("not implemented".to_string()))
+    if let Ok(Some(value)) = cache.get(key).await {
+        return Ok(value);
+    }
+    let value = source().await?;
+    let _ = cache.set(key, &value, ttl).await;
+    Ok(value)
 }

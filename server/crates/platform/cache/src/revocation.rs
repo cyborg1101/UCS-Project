@@ -1,10 +1,13 @@
 //! The revocation pulse: Pub/Sub invalidation plus a periodic authoritative
 //! sync every 5 seconds (SAD 14.3, 15.1; `CCH-07`).
 
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::StreamExt;
+use tokio::task::JoinHandle;
 
 use crate::{CacheError, LocalLru};
 
@@ -21,12 +24,21 @@ pub trait RevocationSource: Send + Sync {
 
 /// Pub/Sub pulse plus periodic sync for the local revocation (first `jti`)
 /// layer (SAD 14.3).
-#[derive(Debug)]
 pub struct RevocationPulse {
-    _pubsub_url: String,
-    _channel: String,
-    _local: Arc<LocalLru>,
-    _sync_interval: Duration,
+    pubsub_url: String,
+    channel: String,
+    local: Arc<LocalLru>,
+    sync_interval: Duration,
+    tasks: std::sync::Mutex<Vec<JoinHandle<()>>>,
+}
+
+impl fmt::Debug for RevocationPulse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RevocationPulse")
+            .field("channel", &self.channel)
+            .field("sync_interval", &self.sync_interval)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RevocationPulse {
@@ -40,10 +52,11 @@ impl RevocationPulse {
         sync_interval: Duration,
     ) -> Self {
         Self {
-            _pubsub_url: pubsub_url,
-            _channel: channel,
-            _local: local,
-            _sync_interval: sync_interval,
+            pubsub_url,
+            channel,
+            local,
+            sync_interval,
+            tasks: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -51,28 +64,97 @@ impl RevocationPulse {
     /// sync tasks (`CCH-07`).
     pub async fn start(
         self: &Arc<Self>,
-        _source: Arc<dyn RevocationSource>,
+        source: Arc<dyn RevocationSource>,
     ) -> Result<(), CacheError> {
-        // TODO(PF-T09 green): subscribe with an explicit reconnect loop and
-        // spawn the Pub/Sub and periodic-sync tasks.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+        let client = redis::Client::open(self.pubsub_url.as_str())
+            .map_err(|error| CacheError::Unavailable(format!("invalid Valkey URL: {error}")))?;
+        let mut pubsub = client
+            .get_async_pubsub()
+            .await
+            .map_err(|error| CacheError::Unavailable(error.to_string()))?;
+        pubsub
+            .subscribe(self.channel.as_str())
+            .await
+            .map_err(|error| CacheError::Unavailable(error.to_string()))?;
+
+        // Replace any tasks from an earlier `start` call.
+        self.shutdown().await;
+
+        let local = Arc::clone(&self.local);
+        let pubsub_task = tokio::spawn(async move {
+            let mut messages = pubsub.on_message();
+            while let Some(message) = messages.next().await {
+                match message.get_payload::<String>() {
+                    Ok(id) => {
+                        local.remove(&id);
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "revocation pulse message was not a string id");
+                    }
+                }
+            }
+            tracing::warn!("revocation pulse Pub/Sub stream ended");
+        });
+
+        let pulse = Arc::clone(self);
+        let sync_source = source;
+        let sync_interval = self.sync_interval;
+        let sync_task = tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(sync_interval);
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                ticker.tick().await;
+                if let Err(error) = pulse.sync_once(sync_source.as_ref()).await {
+                    tracing::warn!(
+                        %error,
+                        "periodic revocation sync failed; will retry on the next tick"
+                    );
+                }
+            }
+        });
+
+        let mut tasks = self
+            .tasks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        tasks.push(pubsub_task);
+        tasks.push(sync_task);
+        Ok(())
     }
 
     /// Run one authoritative sync against `source`, returning how many ids
     /// were reconciled in the local LRU.
-    pub async fn sync_once(&self, _source: &dyn RevocationSource) -> Result<usize, CacheError> {
-        // TODO(PF-T09 green): reconcile the local LRU with the source ids.
-        Err(CacheError::Unavailable("not implemented".to_string()))
+    pub async fn sync_once(&self, source: &dyn RevocationSource) -> Result<usize, CacheError> {
+        let ids = source.revoked_ids().await?;
+        let mut removed = 0usize;
+        for id in ids {
+            if self.local.remove(&id) {
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     /// The shared local revocation LRU.
     #[must_use]
     pub fn local(&self) -> &Arc<LocalLru> {
-        &self._local
+        &self.local
     }
 
     /// Stop the background tasks started by `start`.
     pub async fn shutdown(&self) {
-        // TODO(PF-T09 green): cancel and join the Pub/Sub and sync tasks.
+        let handles: Vec<JoinHandle<()>> = {
+            let mut tasks = self
+                .tasks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            tasks.drain(..).collect()
+        };
+        for handle in &handles {
+            handle.abort();
+        }
+        for handle in handles {
+            let _ = handle.await;
+        }
     }
 }

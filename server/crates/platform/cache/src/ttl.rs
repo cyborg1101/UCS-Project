@@ -14,9 +14,12 @@ pub struct Ttl(Duration);
 impl Ttl {
     /// Build a TTL, rejecting `Duration::ZERO` with `CacheError::InvalidTtl`
     /// (SAD 14.2; `CCH-09`).
-    pub fn new(_ttl: Duration) -> Result<Self, CacheError> {
-        // TODO(PF-T09 green): reject Duration::ZERO and return Ok(Self(ttl)).
-        Err(CacheError::InvalidTtl)
+    pub fn new(ttl: Duration) -> Result<Self, CacheError> {
+        if ttl.is_zero() {
+            Err(CacheError::InvalidTtl)
+        } else {
+            Ok(Self(ttl))
+        }
     }
 
     /// The TTL in whole seconds.

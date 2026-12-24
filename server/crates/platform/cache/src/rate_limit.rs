@@ -4,11 +4,12 @@
 //! local per-instance limit applies and never becomes unlimited (SAD 11.2,
 //! 14.4; `CCH-05`).
 
+use std::collections::HashMap;
 use std::fmt;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
 
-use crate::{Cache, CacheClock};
+use crate::{Cache, CacheClock, CacheKey, Ttl};
 
 /// Default per-minute limit for `/sync/v1` per (tenant, device) (SAD 11.2).
 pub const SYNC_DEFAULT_PER_MINUTE: u32 = 12;
@@ -48,53 +49,73 @@ impl RateLimitClass {
     /// The SAD 11.2 default limit for this class (before per-tenant overrides).
     #[must_use]
     pub fn default_limit(self) -> u32 {
-        // TODO(PF-T09 green): return the SAD 11.2 constants.
-        0
+        match self {
+            Self::Sync => SYNC_DEFAULT_PER_MINUTE,
+            Self::Api => API_DEFAULT_PER_MINUTE,
+            Self::PaymentUpload => PAYMENT_UPLOAD_DEFAULT_PER_HOUR,
+            Self::WsTicket => WS_TICKET_DEFAULT_PER_MINUTE,
+            Self::PortalCode => PORTAL_CODE_DEFAULT_PER_MINUTE,
+            Self::LoginAllowedNat => LOGIN_ALLOWED_NAT_DEFAULT_PER_MINUTE,
+            Self::LoginOther => LOGIN_OTHER_DEFAULT_PER_MINUTE,
+        }
     }
 
     /// The window length of this class (60 s per minute; 1 h for payment uploads).
     #[must_use]
     pub fn window(self) -> Duration {
-        // TODO(PF-T09 green): 60 s per-minute classes, 3600 s for PaymentUpload.
-        Duration::ZERO
+        match self {
+            Self::PaymentUpload => Duration::from_secs(3_600),
+            Self::Sync
+            | Self::Api
+            | Self::WsTicket
+            | Self::PortalCode
+            | Self::LoginAllowedNat
+            | Self::LoginOther => Duration::from_secs(60),
+        }
     }
 
     /// The stable key entity segment for this class (SAD 14.2).
     #[must_use]
     pub fn entity(self) -> &'static str {
-        // TODO(PF-T09 green): "sync", "api", "payment_upload", "ws_ticket",
-        // "portal_code", "login_allowed_nat", "login_other".
-        ""
+        match self {
+            Self::Sync => "sync",
+            Self::Api => "api",
+            Self::PaymentUpload => "payment_upload",
+            Self::WsTicket => "ws_ticket",
+            Self::PortalCode => "portal_code",
+            Self::LoginAllowedNat => "login_allowed_nat",
+            Self::LoginOther => "login_other",
+        }
     }
 }
 
 /// Per-tenant rate-limit overrides (SAD 11.2, NFR-SCL-002).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RateLimitConfig {
-    // TODO(PF-T09 green): replace with the per-(tenant, class) override map.
-    _overrides: (),
+    overrides: HashMap<(String, RateLimitClass), u32>,
 }
 
 impl RateLimitConfig {
     /// An empty configuration using the SAD 11.2 defaults.
     #[must_use]
     pub fn new() -> Self {
-        // TODO(PF-T09 green): backing override map.
-        Self { _overrides: () }
+        Self::default()
     }
 
     /// Override the limit for `(tenant_id, class)`.
     #[must_use]
-    pub fn with_override(self, _tenant_id: &str, _class: RateLimitClass, _limit: u32) -> Self {
-        // TODO(PF-T09 green): store the per-tenant override.
+    pub fn with_override(mut self, tenant_id: &str, class: RateLimitClass, limit: u32) -> Self {
+        self.overrides.insert((tenant_id.to_string(), class), limit);
         self
     }
 
     /// The effective limit for `(tenant_id, class)`: override, else class default.
     #[must_use]
-    pub fn limit_for(&self, _tenant_id: &str, _class: RateLimitClass) -> u32 {
-        // TODO(PF-T09 green): override else class.default_limit().
-        0
+    pub fn limit_for(&self, tenant_id: &str, class: RateLimitClass) -> u32 {
+        self.overrides
+            .get(&(tenant_id.to_string(), class))
+            .copied()
+            .unwrap_or_else(|| class.default_limit())
     }
 }
 
@@ -123,23 +144,59 @@ impl RateLimitDecision {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct LocalWindow {
+    started_at: SystemTime,
+    used: u64,
+}
+
 /// Rate limiter backed by Valkey with a local fallback when Valkey fails
 /// (SAD 11.2, 14.4).
 pub struct RateLimiter {
-    _remote: Option<Arc<dyn Cache>>,
-    _config: RateLimitConfig,
-    _clock: Arc<dyn CacheClock>,
-    _env: String,
+    remote: Option<Arc<dyn Cache>>,
+    config: RateLimitConfig,
+    clock: Arc<dyn CacheClock>,
+    env: String,
+    local: Mutex<HashMap<(RateLimitClass, String, String), LocalWindow>>,
 }
 
 impl fmt::Debug for RateLimiter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RateLimiter")
-            .field("remote", &self._remote.is_some())
-            .field("config", &self._config)
-            .field("clock", &self._clock)
-            .field("env", &self._env)
-            .finish()
+            .field("remote", &self.remote.is_some())
+            .field("config", &self.config)
+            .field("clock", &self.clock)
+            .field("env", &self.env)
+            .finish_non_exhaustive()
+    }
+}
+
+fn retry_after_seconds(window: Duration) -> u32 {
+    let whole = window.as_secs();
+    let rounded = if window.subsec_nanos() > 0 {
+        whole.saturating_add(1)
+    } else {
+        whole
+    };
+    u32::try_from(rounded.max(1)).unwrap_or(u32::MAX)
+}
+
+fn decision_for_used(limit: u32, used: u64, retry_after: u32) -> RateLimitDecision {
+    if used <= u64::from(limit) {
+        let used_u32 = u32::try_from(used).unwrap_or(limit);
+        RateLimitDecision {
+            allowed: true,
+            limit,
+            remaining: limit.saturating_sub(used_u32),
+            retry_after_seconds: None,
+        }
+    } else {
+        RateLimitDecision {
+            allowed: false,
+            limit,
+            remaining: 0,
+            retry_after_seconds: Some(retry_after),
+        }
     }
 }
 
@@ -154,28 +211,76 @@ impl RateLimiter {
         env: &str,
     ) -> Self {
         Self {
-            _remote: remote,
-            _config: config,
-            _clock: clock,
-            _env: env.to_string(),
+            remote,
+            config,
+            clock,
+            env: env.to_string(),
+            local: Mutex::new(HashMap::new()),
         }
     }
 
     /// Check one request against `class` for `(tenant_id, subject)` (`CCH-04`).
     pub async fn check(
         &self,
-        _class: RateLimitClass,
-        _tenant_id: &str,
-        _subject: &str,
+        class: RateLimitClass,
+        tenant_id: &str,
+        subject: &str,
     ) -> RateLimitDecision {
-        // TODO(PF-T09 green): Valkey fixed-window counter; on backend failure
-        // fall back to the local per-instance limit (never unlimited, CCH-05).
-        RateLimitDecision {
-            allowed: false,
-            limit: 0,
-            remaining: 0,
-            retry_after_seconds: Some(1),
+        let limit = self.config.limit_for(tenant_id, class);
+        let window = class.window();
+
+        if let Some(remote) = self.remote.as_ref() {
+            let key = CacheKey::new(
+                &self.env,
+                "ratelimit",
+                tenant_id,
+                class.entity(),
+                subject,
+                1,
+            );
+            let ttl = Ttl::new(window);
+            if let (Ok(key), Ok(ttl)) = (key, ttl) {
+                if let Ok(count) = remote.incr_window(&key, ttl).await {
+                    let used = u64::try_from(count).unwrap_or(u64::MAX);
+                    return decision_for_used(limit, used, retry_after_seconds(window));
+                }
+            }
         }
+
+        self.check_local(class, tenant_id, subject, limit, window)
+    }
+
+    fn check_local(
+        &self,
+        class: RateLimitClass,
+        tenant_id: &str,
+        subject: &str,
+        limit: u32,
+        window: Duration,
+    ) -> RateLimitDecision {
+        let now = self.clock.now();
+        let key = (class, tenant_id.to_string(), subject.to_string());
+        let mut guard = self.local.lock().unwrap_or_else(PoisonError::into_inner);
+        let state = guard.entry(key).or_insert(LocalWindow {
+            started_at: now,
+            used: 0,
+        });
+        if now
+            .duration_since(state.started_at)
+            .unwrap_or(Duration::ZERO)
+            >= window
+        {
+            state.started_at = now;
+            state.used = 0;
+        }
+        state.used = state.used.saturating_add(1);
+        let used = state.used;
+        let elapsed = now
+            .duration_since(state.started_at)
+            .unwrap_or(Duration::ZERO);
+        let remaining_window = window.saturating_sub(elapsed);
+        drop(guard);
+        decision_for_used(limit, used, retry_after_seconds(remaining_window))
     }
 
     /// Like `check`, with `exempt = true` for the `/sync/v1` delivery and
@@ -188,10 +293,11 @@ impl RateLimiter {
         exempt: bool,
     ) -> RateLimitDecision {
         if exempt {
+            let limit = self.config.limit_for(tenant_id, class);
             RateLimitDecision {
                 allowed: true,
-                limit: class.default_limit(),
-                remaining: 0,
+                limit,
+                remaining: limit,
                 retry_after_seconds: None,
             }
         } else {

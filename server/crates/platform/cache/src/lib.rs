@@ -3,9 +3,6 @@
 //! PF-T09 scope (plan 5.7, SAD 11.2, 14.1-14.4; ADR-40): cache-aside over
 //! Valkey, `SET NX EX` tickets, non-critical rate limits with a local fallback,
 //! the first `jti` layer and the revocation pulse.
-//!
-//! RED phase: public contracts and compiling stubs only (`// TODO(PF-T09 green)`);
-//! no real cache behaviour is implemented yet.
 #![forbid(unsafe_code)]
 // Phase 0 crates encode SAD 10.3/10.5 dependency edges; declared-but-unused
 // dependencies remain intentional for the platform edges.

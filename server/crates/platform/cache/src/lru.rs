@@ -1,8 +1,9 @@
 //! The local in-memory LRU with an injected clock (first `jti` layer; SAD 14.3,
 //! plan 5.7).
 
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 /// The 60 s permission-scope cache TTL (SAD 7.4.1; plan 5.7).
@@ -24,12 +25,26 @@ impl CacheClock for SystemClock {
     }
 }
 
+#[derive(Debug)]
+struct LruEntry {
+    value: Vec<u8>,
+    expires_at: SystemTime,
+}
+
+#[derive(Debug, Default)]
+struct LruState {
+    entries: HashMap<String, LruEntry>,
+    /// Oldest (least recently used) key at the front, newest at the back.
+    order: VecDeque<String>,
+}
+
 /// Thread-safe local LRU with TTL expiry driven by an injected `CacheClock`.
 #[derive(Debug)]
 pub struct LocalLru {
-    _default_ttl: Duration,
-    _capacity: usize,
-    _clock: Arc<dyn CacheClock>,
+    default_ttl: Duration,
+    capacity: usize,
+    clock: Arc<dyn CacheClock>,
+    state: Mutex<LruState>,
 }
 
 impl LocalLru {
@@ -37,43 +52,85 @@ impl LocalLru {
     #[must_use]
     pub fn new(default_ttl: Duration, capacity: usize, clock: Arc<dyn CacheClock>) -> Self {
         Self {
-            _default_ttl: default_ttl,
-            _capacity: capacity,
-            _clock: clock,
+            default_ttl,
+            capacity,
+            clock,
+            state: Mutex::new(LruState::default()),
         }
+    }
+
+    fn lock_state(&self) -> MutexGuard<'_, LruState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn purge_expired(state: &mut LruState, now: SystemTime) {
+        state.entries.retain(|_, entry| now < entry.expires_at);
+        state.order.retain(|key| state.entries.contains_key(key));
     }
 
     /// Read a live entry, expiring it first if its TTL has elapsed (`CCH-06`).
     #[must_use]
-    pub fn get(&self, _key: &str) -> Option<Vec<u8>> {
-        // TODO(PF-T09 green): check expiry with the injected clock, update LRU order.
-        None
+    pub fn get(&self, key: &str) -> Option<Vec<u8>> {
+        let now = self.clock.now();
+        let mut state = self.lock_state();
+        Self::purge_expired(&mut state, now);
+        let value = state.entries.get(key).map(|entry| entry.value.clone())?;
+        if let Some(position) = state.order.iter().position(|item| item == key) {
+            state.order.remove(position);
+        }
+        state.order.push_back(key.to_string());
+        Some(value)
     }
 
     /// Insert an entry with `ttl`, evicting the least-recently used entry at
     /// capacity.
-    pub fn insert(&self, _key: &str, _value: Vec<u8>, _ttl: Duration) {
-        // TODO(PF-T09 green): store value + expiry, evict at capacity.
+    pub fn insert(&self, key: &str, value: Vec<u8>, ttl: Duration) {
+        if self.capacity == 0 {
+            return;
+        }
+        let effective_ttl = if ttl.is_zero() { self.default_ttl } else { ttl };
+        let now = self.clock.now();
+        let expires_at = now.checked_add(effective_ttl).unwrap_or(now);
+        let mut state = self.lock_state();
+        Self::purge_expired(&mut state, now);
+        if state.entries.remove(key).is_some() {
+            state.order.retain(|item| item != key);
+        }
+        while state.entries.len() >= self.capacity {
+            let Some(oldest) = state.order.pop_front() else {
+                break;
+            };
+            state.entries.remove(&oldest);
+        }
+        state
+            .entries
+            .insert(key.to_string(), LruEntry { value, expires_at });
+        state.order.push_back(key.to_string());
     }
 
     /// Remove an entry, returning whether it was present.
-    pub fn remove(&self, _key: &str) -> bool {
-        // TODO(PF-T09 green): remove and report presence.
-        false
+    pub fn remove(&self, key: &str) -> bool {
+        let now = self.clock.now();
+        let mut state = self.lock_state();
+        Self::purge_expired(&mut state, now);
+        let removed = state.entries.remove(key).is_some();
+        state.order.retain(|item| item != key);
+        removed
     }
 
     /// Number of live entries.
     #[must_use]
     pub fn len(&self) -> usize {
-        // TODO(PF-T09 green): count live entries.
-        0
+        let now = self.clock.now();
+        let mut state = self.lock_state();
+        Self::purge_expired(&mut state, now);
+        state.entries.len()
     }
 
     /// Whether there are no live entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        // TODO(PF-T09 green): delegate to len().
-        true
+        self.len() == 0
     }
 }
 

@@ -13,6 +13,7 @@ ums-config = { version = "0.0.0", path = "../config"  }
 ums-observability = { version = "0.0.0", path = "../observability"  }
 redis = { workspace = true }
 async-trait = { workspace = true }
+futures-util = "0.3"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 tracing = "0.1"
 uuid = { workspace = true }

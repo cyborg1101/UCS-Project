@@ -16,15 +16,40 @@ impl CacheKey {
     /// Rejects an empty or colon-containing segment, or `version == 0`, with
     /// `CacheError::InvalidKey`.
     pub fn new(
-        _env: &str,
-        _module: &str,
-        _tenant_id: &str,
-        _entity: &str,
-        _id: &str,
-        _version: u32,
+        env: &str,
+        module: &str,
+        tenant_id: &str,
+        entity: &str,
+        id: &str,
+        version: u32,
     ) -> Result<Self, CacheError> {
-        // TODO(PF-T09 green): validate segments and version, then format the key.
-        Err(CacheError::InvalidKey("not implemented".to_string()))
+        let segments = [
+            ("env", env),
+            ("module", module),
+            ("tenant_id", tenant_id),
+            ("entity", entity),
+            ("id", id),
+        ];
+        for (name, value) in segments {
+            if value.is_empty() {
+                return Err(CacheError::InvalidKey(format!(
+                    "{name} segment must not be empty"
+                )));
+            }
+            if value.contains(':') {
+                return Err(CacheError::InvalidKey(format!(
+                    "{name} segment must not contain ':'"
+                )));
+            }
+        }
+        if version == 0 {
+            return Err(CacheError::InvalidKey(
+                "version must be at least 1".to_string(),
+            ));
+        }
+        Ok(Self(format!(
+            "{env}:{module}:{tenant_id}:{entity}:{id}:v{version}"
+        )))
     }
 
     /// The formatted key string.
