@@ -44,6 +44,8 @@ CASES = [
     ("migrate", "migrate/bad-name", "MIGRATE-NAME", 44),
     ("migrate", "migrate/no-lock-timeout", "MIGRATE-NO-LOCK-TIMEOUT", 44),
     ("migrate", "migrate/applied-conflict", "MIGRATE-CHECKSUM-CHANGED", 44),
+    # DBM-06 (PF-T08): one object created by two migration files.
+    ("migrate", "migrate/duplicate-object", "MIGRATE-DUPLICATE-OBJECT", 44),
     ("check-doc", "doc/undefined-id", "DOC-UNDEFINED-ID", 45),
     ("check-doc", "doc/duplicate-id", "DOC-DUPLICATE-ID", 45),
     ("check-doc", "doc/version", "DOC-VERSION", 45),

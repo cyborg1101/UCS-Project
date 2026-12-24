@@ -623,4 +623,72 @@ mod tests {
     fn comments_are_dropped() {
         assert_eq!(strip_comments("-- x\nSELECT 1; /* y */"), "\nSELECT 1; ");
     }
+
+    fn temp_migration(
+        name: &str,
+        key: &str,
+        stamp: &str,
+        sql: &str,
+    ) -> std::io::Result<Migration> {
+        let dir = std::env::temp_dir().join(format!(
+            "ums-migrate-dbm06-{name}-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join(format!("{stamp}.sql"));
+        std::fs::write(&path, sql)?;
+        Ok(Migration {
+            key: key.to_string(),
+            path,
+            stamp: stamp.to_string(),
+            phase: Phase::Expand,
+            checksum: "00".to_string(),
+        })
+    }
+
+    // trace: PF-T08, DBM-06
+    #[test]
+    fn duplicate_created_table_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+        let a = temp_migration(
+            "table-a",
+            "db/migrations/exam/V202601010000__expand_a.sql",
+            "202601010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE TABLE exam.item (id uuid);\n",
+        )?;
+        let b = temp_migration(
+            "table-b",
+            "db/migrations/exam/V202602010000__expand_b.sql",
+            "202602010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE TABLE IF NOT EXISTS exam.item (id uuid);\n",
+        )?;
+        let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
+        assert!(
+            rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
+            "rules: {rules:?}"
+        );
+        Ok(())
+    }
+
+    // trace: PF-T08, DBM-06
+    #[test]
+    fn duplicate_created_function_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+        let a = temp_migration(
+            "func-a",
+            "db/migrations/exam/V202601010000__expand_a.sql",
+            "202601010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE FUNCTION exam.f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n",
+        )?;
+        let b = temp_migration(
+            "func-b",
+            "db/migrations/exam/V202602010000__expand_b.sql",
+            "202602010000",
+            "SET LOCAL lock_timeout = '2s';\nCREATE OR REPLACE FUNCTION exam.f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n",
+        )?;
+        let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
+        assert!(
+            rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
+            "rules: {rules:?}"
+        );
+        Ok(())
+    }
 }
