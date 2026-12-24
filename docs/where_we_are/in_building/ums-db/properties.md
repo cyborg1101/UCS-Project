@@ -64,15 +64,15 @@ From the plan §5.6 and task cards `PF-T06`, `PF-T07`, `PF-T08` (quoted):
 
 | # | Criterion (plan wording) | Evidence that settles it |
 |---|---|---|
-| AC-1 | `PF-T06` red-first `DB-T11`, `DB-T12`, `DB-T16`, `DB-T17`; done-when "tests green through PgBouncer; `check-pools` green." | pending |
-| AC-2 | `DB-T11` Interactive `statement_timeout`: a `pg_sleep` longer than 5 s is cancelled with a classified error | pending |
-| AC-3 | `DB-T12` Pool exhaustion: an excess request fails after 1,000 ms with an error mapped to 503 + `Retry-After` | pending |
-| AC-4 | `DB-T16` Pools exist only for modules in the role file; requesting an unregistered pool fails | pending |
-| AC-5 | `DB-T17` 500 distinct prepared statements through PgBouncer without "prepared statement does not exist" | pending |
-| AC-6 | `PF-T07` red-first `DB-T08`, `DB-T09`, `DB-T10`; done-when "all three green; the violating fixture fails for the expected reason." | pending |
-| AC-7 | `DB-T08` `assert_outside_tx` inside a transaction panics in test mode (P-05) | pending |
-| AC-8 | `DB-T09` `tokio::spawn` inside a transaction is rejected by the `DEC-12` mechanism (`check-runtime`, violating fixture) | pending |
-| AC-9 | `DB-T10` `trybuild`: a module accessing a raw `PgPool` fails to compile (DR-A6) | pending |
+| AC-1 | `PF-T06` red-first `DB-T11`, `DB-T12`, `DB-T16`, `DB-T17`; done-when "tests green through PgBouncer; `check-pools` green." | red `0a8cf5d9` → green/fixes through `ee916324`; CI run `51596048240` at `ee916324` **success**; `cargo xtask check-pools --root ..` PASS (0 violations); local DB-T16 unit PASS (2 tests) |
+| AC-2 | `DB-T11` Interactive `statement_timeout`: a `pg_sleep` longer than 5 s is cancelled with a classified error | `cargo test -p ums-db --test db_t11_t17_pools db_t11_...` PASS in CI `51596048240` (local BLOCKED: no Docker on Windows host) |
+| AC-3 | `DB-T12` Pool exhaustion: an excess request fails after 1,000 ms with an error mapped to 503 + `Retry-After` | `db_t12_...` PASS in CI `51596048240`: `DbError::PoolTimeout` 503 + `retry_after_seconds() == Some(1)` after ~1 s borrow timeout |
+| AC-4 | `DB-T16` Pools exist only for modules in the role file; requesting an unregistered pool fails | `cargo test -p ums-db --test db_t16_pools` PASS local (2 tests: api 16 / jobs 15 / relay 1 / scheduler 2 modules, unknown/invalid role files rejected, `PoolNotConfigured` for unregistered); CI `51596048240` |
+| AC-5 | `DB-T17` 500 distinct prepared statements through PgBouncer without "prepared statement does not exist" | `db_t17_...` PASS in CI `51596048240` (500 distinct bigint queries through PgBouncer with `max_prepared_statements = 200`); local BLOCKED (no Docker) |
+| AC-6 | `PF-T07` red-first `DB-T08`, `DB-T09`, `DB-T10`; done-when "all three green; the violating fixture fails for the expected reason." | red `1b042b61` → green `1ac14b46`; CI run `51596048240` at `ee916324` **success**; `python tools/dev/prove_gates.py` local `ENF-01: 39/39 proofs hold` |
+| AC-7 | `DB-T08` `assert_outside_tx` inside a transaction panics in test mode (P-05) | `cargo test -p ums-db --lib` PASS local (3 tests: panic inside marker, no panic outside, Record mode metric increment); CI `51596048240` |
+| AC-8 | `DB-T09` `tokio::spawn` inside a transaction is rejected by the `DEC-12` mechanism (`check-runtime`, violating fixture) | inherited fixture `tests/fixtures/gates/runtime/dr-a7` rejected by `check-runtime` exit 53 / rule `DR-A7`; `prove_gates.py` 39/39 local + CI Stage 2 PASS |
+| AC-9 | `DB-T10` `trybuild`: a module accessing a raw `PgPool` fails to compile (DR-A6) | `cargo test -p ums-db --test compile_fail` PASS local (`module_pool_api` pass, `raw_pool` compile-fail with recorded stderr) and CI `51596048240` |
 | AC-10 | `PF-T08` red-first `DB-T01..T07`, `DB-T13`, `DB-T14`, `DB-T15`, `DBM-04` for `kernel.leader_lease`; `DB-T02` first; done-when "all tests green; concurrency tests 20/20; `K-04` parity rows are all `EQ` or `DIFF-D`; `DBM-06` shows `kernel.leader_lease` created once." | pending |
 | AC-11 | `DB-T01` `tenant_tx` sets the three settings, readable inside the transaction | pending |
 | AC-12 | `DB-T02` Context leakage: two consecutive transactions for different tenants on one backend connection (PgBouncer `default_pool_size=1` to force sharing); the second does not see the first's `app.tenant_id`. First test written in PF | pending |
