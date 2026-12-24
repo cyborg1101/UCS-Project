@@ -4,7 +4,7 @@
 
 | ID | Title | Detail | Status | Next |
 |---|---|---|---|---|
-| ISSUE-CACHE-02 | Container tests `CCH-01..05,07` not yet verified in CI | Local host has no Docker; `0cb422ef` .. `58442f43` and docs commits are committed locally; the `git push` is blocked on the GitHub credential-manager prompt. | open | push after user sign-in, confirm CI Stage 3, then update `properties.md`/evidence |
+| ISSUE-CACHE-02 | Container tests `CCH-01..05,07` not yet verified green in CI | CI run `51622813803` at `aa9c3463` failed Stage 3: `cch_02`, `cch_04`, `cch_07` raced `ValkeyServer::start` (TCP open without `PING` readiness). Fixed in `5b7fb90f` (`ValkeyServer` waits for `+PONG`). Commit `5b7fb90f` push pending (GitHub credential prompt) and CI NOT RUN yet. | open | push `5b7fb90f`, confirm CI Stage 3 green for `cch_01_07_09`, then update `properties.md`/`pf-evidence.jsonl` |
 | ISSUE-CACHE-04 | Accepted LOW review notes deferred | Code review `0cb422ef^..4c4319a6` (2026-12-24) LOW findings: (L5) `LocalLru` purges the whole map/deque and clones on each read (O(n), fine at small capacity); (L6) remote `Retry-After` advertises the full window rather than remaining TTL (conservative; local path uses remaining); (L7) invalid rate-limit key silently falls back to local (now logged at warn, never unlimited); (L11) container test robustness notes: `cch_03` proves lazy-connect failure only, `cch_05` may be slow if connect timeout (not refusal) on stopped port, `cch_07` 5.5 s wait has ~0.5 s margin against the 5 s tick, `valkey.rs` waits on TCP only; (L12) `Ttl::as_secs()` truncates while wire TTL is ceiled; `ValkeyCache::connect` is lazy. | open (accepted as LOW; revisit if CI flakes or capacity grows) | track in PF-T20/tooling cleanup if needed |
 
 ## Closed
