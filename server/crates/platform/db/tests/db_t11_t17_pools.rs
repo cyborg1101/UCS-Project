@@ -114,7 +114,7 @@ fn db_t17_five_hundred_prepared_statements_through_pgbouncer() {
             let result = pool.query_scalar_i64(&sql).await;
             assert!(
                 result.is_ok(),
-                "statement {n} failed through PgBouncer: {result:?}"
+                "assertion statement {n} failed through PgBouncer: {result:?}"
             );
             assert_eq!(result.expect("checked Ok"), n);
         }
