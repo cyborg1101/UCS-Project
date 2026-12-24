@@ -51,6 +51,7 @@
 | `DEC-PF-14` | `S-07` schedule and load profile | Weekly `nightly.yml` plus manual `workflow_dispatch`. Load initial value remains `PENDING-CONFIRM` (e.g. 1 rps per `api` instance) until `SAD-OI-05` measurement. | `APPROVED` | 2026-12-18 | Product Owner |
 | `DEC-PF-15` | Object operations needing OpenBao Transit during an outage | Fail fast with a classified error mapped to 503 and `Retry-After`; no partial write; no effect on authentication or session paths. | `APPROVED` | 2026-12-18 | Product Owner |
 | `DEC-PF-16` | Middleware order: concurrency quota vs authentication | Quota before authentication (load shedding before crypto cost); 512 in-flight, 256 reserved for the exam group per §5.14. | `APPROVED` | 2026-12-18 | Product Owner |
+| `DEC-PF-17` | Presigned URLs vs DEK encryption (`PF-T15`) | SAD §18.7 presigned uploads and SAD §15.4 DEK encryption conflict because a presigned URL bypasses the DEK envelope. Owner chose (2026-12-24): `presign_get`/`presign_put` are allowed **only** for buckets explicitly marked as not DEK-encrypted; encrypted buckets reject presign with a classified error. `OBJ-04` tests TTL expiry on an unencrypted bucket. | `APPROVED` | 2026-12-24 | Product Owner (answer to orchestrator question) |
 
 ## 4. Entry conditions resolved 2026-12-19
 
