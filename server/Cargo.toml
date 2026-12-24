@@ -82,6 +82,9 @@ uuid = "1"
 rust_decimal = "1"
 proptest = "1"
 p256 = { version = "0.13", features = ["ecdsa"] }
+# Added by PF-M3 (PF-T06/PF-T07/PF-T08, plan §5.6; DEC-12/DEC-13).
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-native-tls", "postgres", "uuid", "json"] }
+toml = "0.8"
 
 
 [workspace.lints.rust]
