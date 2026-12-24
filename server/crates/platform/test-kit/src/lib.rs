@@ -80,6 +80,7 @@ pub mod environment;
 pub mod issuer;
 pub mod openbao;
 pub mod tenants;
+pub mod valkey;
 
 #[cfg(test)]
 mod tests {

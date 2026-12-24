@@ -85,6 +85,9 @@ p256 = { version = "0.13", features = ["ecdsa"] }
 # Added by PF-M3 (PF-T06/PF-T07/PF-T08, plan §5.6; DEC-12/DEC-13).
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-native-tls", "postgres", "uuid", "json"] }
 toml = "0.8"
+# Added by PF-M3 (PF-T09 ums-cache, plan §5.7; DEC-PF-02/ADR-40).
+redis = { version = "1.8", features = ["tokio-comp", "aio", "sentinel", "connection-manager"] }
+async-trait = "0.1"
 
 
 [workspace.lints.rust]

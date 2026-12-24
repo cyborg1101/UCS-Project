@@ -11,3 +11,13 @@ workspace = true
 ums-problem = { version = "0.0.0", path = "../problem"  }
 ums-config = { version = "0.0.0", path = "../config"  }
 ums-observability = { version = "0.0.0", path = "../observability"  }
+redis = { workspace = true }
+async-trait = { workspace = true }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+tracing = "0.1"
+uuid = { workspace = true }
+
+[dev-dependencies]
+ums-test-kit = { version = "0.0.0", path = "../test-kit" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+redis = { workspace = true }
