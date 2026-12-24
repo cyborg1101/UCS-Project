@@ -11,3 +11,12 @@ workspace = true
 ums-problem = { version = "0.0.0", path = "../problem"  }
 ums-config = { version = "0.0.0", path = "../config"  }
 ums-crypto = { version = "0.0.0", path = "../crypto"  }
+ums-db = { version = "0.0.0", path = "../db"  }
+async-trait = { workspace = true }
+aws-sdk-s3 = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+ums-test-kit = { version = "0.0.0", path = "../test-kit" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "sync"] }

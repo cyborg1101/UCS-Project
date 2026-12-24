@@ -88,6 +88,10 @@ toml = "0.8"
 # Added by PF-M3 (PF-T09 ums-cache, plan §5.7; DEC-PF-02/ADR-40).
 redis = { version = "1.8", features = ["tokio-comp", "aio", "sentinel", "connection-manager"] }
 async-trait = "0.1"
+# Added by PF-T15 (ums-object-store, plan §5.8; DEC-PF-07/ADR-45).
+# `default-features = false` avoids the `aws-lc` C/CMake build; the legacy
+# rustls-ring HTTPS client is used instead (`legacy-https-client`).
+aws-sdk-s3 = { version = "1", default-features = false, features = ["sigv4a", "http-1x", "rt-tokio", "legacy-https-client"] }
 
 
 [workspace.lints.rust]

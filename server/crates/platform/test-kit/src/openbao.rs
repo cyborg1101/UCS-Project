@@ -258,6 +258,76 @@ impl SealedOpenBao {
         parse_seal_status(&response)
     }
 
+    /// Mount the Transit secrets engine at `transit/` (idempotent).
+    pub fn mount_transit(&self, token: &str) -> TestKitResult<()> {
+        let (status, body) = self.request(
+            "POST",
+            "/v1/sys/mounts/transit",
+            Some(token),
+            Some(r#"{"type":"transit"}"#),
+        )?;
+        if status == 200
+            || status == 204
+            || (status == 400
+                && (body.contains("already in use") || body.contains("already exists")))
+        {
+            Ok(())
+        } else {
+            Err(format!("mount transit/ failed: HTTP {status}: {body}").into())
+        }
+    }
+
+    /// Create the Transit key `key` with deletion allowed (idempotent).
+    pub fn ensure_transit_key(&self, token: &str, key: &str) -> TestKitResult<()> {
+        let body = serde_json::json!({
+            "config": { "deletion_allowed": true },
+        })
+        .to_string();
+        let (status, response) = self.request(
+            "POST",
+            &format!("/v1/transit/keys/{key}"),
+            Some(token),
+            Some(&body),
+        )?;
+        if status == 200
+            || status == 204
+            || (status == 400
+                && (response.contains("already exists") || response.contains("already in use")))
+        {
+            Ok(())
+        } else {
+            Err(format!("create transit key {key} failed: HTTP {status}: {response}").into())
+        }
+    }
+
+    /// Destroy the Transit key `key` (crypto-shredding, `OBJ-03`).
+    pub fn destroy_transit_key(&self, token: &str, key: &str) -> TestKitResult<()> {
+        let config = serde_json::json!({ "deletion_allowed": true }).to_string();
+        let (status, body) = self.request(
+            "POST",
+            &format!("/v1/transit/keys/{key}/config"),
+            Some(token),
+            Some(&config),
+        )?;
+        if status != 200 && status != 204 {
+            return Err(format!(
+                "set deletion_allowed on transit key {key} failed: HTTP {status}: {body}"
+            )
+            .into());
+        }
+        let (status, body) = self.request(
+            "DELETE",
+            &format!("/v1/transit/keys/{key}"),
+            Some(token),
+            None,
+        )?;
+        if status == 200 || status == 204 {
+            Ok(())
+        } else {
+            Err(format!("destroy transit key {key} failed: HTTP {status}: {body}").into())
+        }
+    }
+
     fn request(
         &self,
         method: &str,

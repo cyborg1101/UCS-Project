@@ -79,6 +79,7 @@ pub mod db;
 pub mod environment;
 pub mod issuer;
 pub mod openbao;
+pub mod seaweedfs;
 pub mod tenants;
 pub mod valkey;
 
