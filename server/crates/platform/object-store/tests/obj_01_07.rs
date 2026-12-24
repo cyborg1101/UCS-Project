@@ -101,7 +101,7 @@ impl ObjEnv {
             SEAWEED_ACCESS_KEY,
             SEAWEED_SECRET_KEY,
             wrapper.clone(),
-            Duration::from_millis(500),
+            Duration::from_secs(10),
         )
         .expect("build S3ObjectStore");
         let s3 = raw_s3_client(&seaweed.endpoint());
@@ -446,8 +446,11 @@ fn obj_07_openbao_down_fails_fast_with_503_and_writes_no_partial_object() {
 
     rt.block_on(async {
         env.create_bucket(&bucket).await;
-        env.bao.stop().expect("stop OpenBao");
-
+    });
+    // Stop the container outside the async runtime: the blocking container
+    // client must not start its own runtime inside ours.
+    env.bao.stop().expect("stop OpenBao");
+    rt.block_on(async {
         let dek = Dek::generate().expect("generate DEK");
         let started = Instant::now();
         let err = env
