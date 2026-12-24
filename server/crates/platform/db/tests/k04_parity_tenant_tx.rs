@@ -11,7 +11,7 @@ mod common;
 use common::{container_guard, ctx, pgbouncer_settings, TENANT_AA};
 use ums_config::DbSettings;
 use ums_db::{tenant_tx, DbError, ModuleName, ModulePool, PoolSpec, TenantTx, TxProfile};
-use ums_test_kit::db::TestDb;
+use ums_test_kit::db::{PgBouncerOptions, TestDb};
 
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
@@ -116,20 +116,32 @@ fn k04_t08_2_background_profile_applies_sad_13_3_timeouts() {
 #[test]
 fn k04_t09_1_session_timeouts_are_untouched_after_a_transaction() {
     let _guard = container_guard();
-    let db = TestDb::fresh_with_pgbouncer().expect("test database with PgBouncer");
+    // One PgBouncer server connection: the check after the transaction runs on
+    // the same backend session that served the transaction.
+    let db = TestDb::fresh_with_pgbouncer_options(PgBouncerOptions {
+        default_pool_size: 1,
+        app_kernel_pool_size: 1,
+        ..PgBouncerOptions::default()
+    })
+    .expect("test database with single-backend PgBouncer");
     let settings = pgbouncer_settings(&db, "app_kernel");
     let spec = PoolSpec::new(ModuleName::Kernel, 1, TxProfile::Interactive);
     let rt = runtime();
     rt.block_on(async {
         let pool = connect_pool(&settings, &spec).await;
         let ctx_aa = ctx(TENANT_AA, TxProfile::Interactive);
-        let mut direct = db
-            .client_as("app_kernel")
-            .expect("direct app_kernel connection");
-        let before: String = direct
-            .query_one("SHOW statement_timeout", &[])
-            .expect("read statement_timeout before")
-            .get(0);
+        const ALL_DEFAULTS: &str = "SELECT (current_setting('statement_timeout')::interval = '0'::interval \
+             AND current_setting('lock_timeout')::interval = '0'::interval \
+             AND current_setting('idle_in_transaction_session_timeout')::interval = '0'::interval)::int::bigint";
+
+        let before = pool
+            .query_scalar_i64(ALL_DEFAULTS)
+            .await
+            .expect("read session timeouts before");
+        assert_eq!(
+            before, 1,
+            "session timeouts must start at the PostgreSQL default (0)"
+        );
 
         tenant_tx(&pool, &ctx_aa, async |tx: &mut TenantTx| {
             tx.query_scalar_i64("SELECT 1::bigint").await
@@ -137,17 +149,13 @@ fn k04_t09_1_session_timeouts_are_untouched_after_a_transaction() {
         .await
         .expect("transaction");
 
-        let after: String = direct
-            .query_one("SHOW statement_timeout", &[])
-            .expect("read statement_timeout after")
-            .get(0);
+        let after = pool
+            .query_scalar_i64(ALL_DEFAULTS)
+            .await
+            .expect("read session timeouts after");
         assert_eq!(
-            after, before,
-            "session-level statement_timeout must be unchanged: all tuning uses set_config(..., true)"
-        );
-        assert_ne!(
-            after, "5s",
-            "the interactive timeout must not become the session default"
+            after, 1,
+            "session-level timeouts must be unchanged: all tuning uses set_config(..., true)"
         );
     });
 }
