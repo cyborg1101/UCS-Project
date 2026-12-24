@@ -217,6 +217,7 @@ fn start_pgbouncer(
          max_client_conn = 100\n\
          default_pool_size = {}\n\
          max_prepared_statements = {}\n\
+         ignore_startup_parameters = extra_float_digits\n\
          admin_users = postgres\n\
          log_connections = 1\n\
          log_disconnections = 1\n",

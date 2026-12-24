@@ -356,10 +356,7 @@ impl ModulePool {
             .database(&settings.database)
             .username(&settings.user)
             .password(password)
-            // PgBouncer in the PF environment terminates plaintext client
-            // connections; TLS termination is a deployment concern (not yet in
-            // DbSettings). Avoid an implicit TLS handshake against PgBouncer.
-            .ssl_mode(PgSslMode::Disable);
+            .ssl_mode(PgSslMode::Prefer);
         let pool = PgPoolOptions::new()
             .min_connections(0)
             .max_connections(spec.size)
@@ -368,7 +365,7 @@ impl ModulePool {
             .max_lifetime(spec.max_lifetime)
             .connect_with(options)
             .await
-            .map_err(|err| DbError::InvalidPoolsConfig(format!("connect diagnostic: {err:?}")))?;
+            .map_err(map_sqlx_error)?;
         Ok(Self {
             pool,
             module: spec.module,
