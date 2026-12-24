@@ -18,7 +18,8 @@ pub enum CacheError {
     /// The TTL was rejected (every key carries a non-zero TTL; SAD 14.2;
     /// `CCH-09`).
     InvalidTtl,
-    /// Any other backend/protocol/programming failure.
+    /// Any other backend/server/protocol/programming failure that a retry alone
+    /// will not fix (not a transient outage).
     Backend(String),
 }
 
@@ -47,8 +48,8 @@ impl CacheError {
     #[must_use]
     pub fn retry_after_seconds(&self) -> Option<u32> {
         match self {
-            Self::Unavailable(_) | Self::Backend(_) => Some(1),
-            Self::InvalidKey(_) | Self::InvalidTtl => None,
+            Self::Unavailable(_) => Some(1),
+            Self::Backend(_) | Self::InvalidKey(_) | Self::InvalidTtl => None,
         }
     }
 }
@@ -65,3 +66,31 @@ impl fmt::Display for CacheError {
 }
 
 impl std::error::Error for CacheError {}
+
+#[cfg(test)]
+mod tests {
+    use super::CacheError;
+
+    // trace: PF-T09, CCH-03, SAD-11.1, SAD-14.4
+    #[test]
+    fn cache_error_classification_separates_outage_from_permanent_failures() {
+        let unavailable = CacheError::Unavailable("stopped".to_string());
+        assert_eq!(unavailable.code(), "cache_unavailable");
+        assert_eq!(unavailable.status(), 503);
+        assert_eq!(unavailable.retry_after_seconds(), Some(1));
+
+        let backend = CacheError::Backend("wrong type".to_string());
+        assert_eq!(backend.code(), "cache_backend");
+        assert_eq!(backend.status(), 503);
+        assert_eq!(
+            backend.retry_after_seconds(),
+            None,
+            "a non-transient backend failure must not advertise Retry-After"
+        );
+
+        let invalid_key = CacheError::InvalidKey("empty segment".to_string());
+        assert_eq!(invalid_key.status(), 400);
+        assert_eq!(invalid_key.retry_after_seconds(), None);
+        assert_eq!(CacheError::InvalidTtl.status(), 400);
+    }
+}
