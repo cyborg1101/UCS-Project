@@ -138,25 +138,105 @@ impl Sealed {
 
     /// Encode the envelope to its stored byte representation.
     ///
+    /// The format is deterministic: magic `UCSENV`, a big-endian schema
+    /// version, length-prefixed algorithm and wrapped-DEK strings, the 12-byte
+    /// nonce and the length-prefixed ciphertext. No plaintext is included.
+    ///
     /// # Errors
-    /// Returns a classified [`StoreError`] when encoding fails.
+    /// Returns [`StoreError::Backend`] when a length does not fit the format.
     pub fn to_bytes(&self) -> Result<Vec<u8>, StoreError> {
-        // TODO(PF-T15 green): deterministic CBOR envelope encoding.
-        Err(StoreError::Backend(
-            "not implemented: PF-T15 green".to_string(),
-        ))
+        let alg = self.alg.as_bytes();
+        let wrapped = self.wrapped.as_str().as_bytes();
+        let alg_len = u16::try_from(alg.len())
+            .map_err(|_| StoreError::Backend("envelope algorithm name too long".to_string()))?;
+        let wrapped_len = u32::try_from(wrapped.len())
+            .map_err(|_| StoreError::Backend("wrapped DEK too long".to_string()))?;
+        let cipher_len = u32::try_from(self.ciphertext.len())
+            .map_err(|_| StoreError::Backend("ciphertext too long".to_string()))?;
+        let mut out = Vec::with_capacity(
+            6 + 2 + 2 + alg.len() + 4 + wrapped.len() + 12 + 4 + self.ciphertext.len(),
+        );
+        out.extend_from_slice(ENVELOPE_MAGIC);
+        out.extend_from_slice(&self.schema_version.to_be_bytes());
+        out.extend_from_slice(&alg_len.to_be_bytes());
+        out.extend_from_slice(alg);
+        out.extend_from_slice(&wrapped_len.to_be_bytes());
+        out.extend_from_slice(wrapped);
+        out.extend_from_slice(&self.nonce);
+        out.extend_from_slice(&cipher_len.to_be_bytes());
+        out.extend_from_slice(&self.ciphertext);
+        Ok(out)
     }
 
     /// Decode an envelope from its stored byte representation.
     ///
     /// # Errors
-    /// Returns a classified [`StoreError`] when the bytes are malformed.
-    pub fn from_bytes(_bytes: &[u8]) -> Result<Self, StoreError> {
-        // TODO(PF-T15 green): decode the deterministic CBOR envelope.
-        Err(StoreError::Backend(
-            "not implemented: PF-T15 green".to_string(),
-        ))
+    /// Returns [`StoreError::Backend`] when the bytes are malformed, truncated
+    /// or carry an unknown schema version or algorithm.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, StoreError> {
+        let malformed = |reason: &str| StoreError::Backend(format!("malformed envelope: {reason}"));
+        let mut cursor = bytes;
+        if cursor.len() < ENVELOPE_MAGIC.len() || &cursor[..ENVELOPE_MAGIC.len()] != ENVELOPE_MAGIC
+        {
+            return Err(malformed("bad magic"));
+        }
+        cursor = &cursor[ENVELOPE_MAGIC.len()..];
+        let schema_version = read_u16(&mut cursor).ok_or_else(|| malformed("schema version"))?;
+        if schema_version != ENVELOPE_SCHEMA_VERSION {
+            return Err(malformed("unsupported schema version"));
+        }
+        let alg_len = usize::from(read_u16(&mut cursor).ok_or_else(|| malformed("alg length"))?);
+        let alg = read_exact(&mut cursor, alg_len).ok_or_else(|| malformed("alg"))?;
+        let alg = String::from_utf8(alg.to_vec()).map_err(|_| malformed("alg is not UTF-8"))?;
+        if alg != ENVELOPE_ALG {
+            return Err(malformed("unsupported algorithm"));
+        }
+        let wrapped_len =
+            read_u32(&mut cursor).ok_or_else(|| malformed("wrapped length"))? as usize;
+        let wrapped =
+            read_exact(&mut cursor, wrapped_len).ok_or_else(|| malformed("wrapped DEK"))?;
+        let wrapped = String::from_utf8(wrapped.to_vec())
+            .map_err(|_| malformed("wrapped DEK is not UTF-8"))?;
+        let nonce_bytes = read_exact(&mut cursor, 12).ok_or_else(|| malformed("nonce"))?;
+        let mut nonce = [0_u8; 12];
+        nonce.copy_from_slice(nonce_bytes);
+        let cipher_len =
+            read_u32(&mut cursor).ok_or_else(|| malformed("ciphertext length"))? as usize;
+        let ciphertext =
+            read_exact(&mut cursor, cipher_len).ok_or_else(|| malformed("ciphertext"))?;
+        if !cursor.is_empty() {
+            return Err(malformed("trailing bytes"));
+        }
+        Ok(Self {
+            schema_version,
+            alg,
+            wrapped: Wrapped::new(wrapped),
+            nonce,
+            ciphertext: ciphertext.to_vec(),
+        })
     }
+}
+
+/// Envelope magic prefix for the stored byte format.
+const ENVELOPE_MAGIC: &[u8] = b"UCSENV";
+
+fn read_u16(cursor: &mut &[u8]) -> Option<u16> {
+    let bytes = read_exact(cursor, 2)?;
+    Some(u16::from_be_bytes([bytes[0], bytes[1]]))
+}
+
+fn read_u32(cursor: &mut &[u8]) -> Option<u32> {
+    let bytes = read_exact(cursor, 4)?;
+    Some(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+}
+
+fn read_exact<'a>(cursor: &mut &'a [u8], len: usize) -> Option<&'a [u8]> {
+    if cursor.len() < len {
+        return None;
+    }
+    let (head, tail) = cursor.split_at(len);
+    *cursor = tail;
+    Some(head)
 }
 
 impl fmt::Debug for Sealed {
@@ -177,15 +257,22 @@ impl fmt::Debug for Sealed {
 /// Returns a classified [`StoreError`]; a wrap failure maps to
 /// [`StoreError::Wrap`] so `DEC-PF-15`'s `503` + `Retry-After` survives.
 pub async fn seal_object(
-    _wrapper: &dyn KeyWrapper,
-    _tenant: &Uuid,
-    _plaintext: &[u8],
-    _aad: &[u8],
+    wrapper: &dyn KeyWrapper,
+    tenant: &Uuid,
+    plaintext: &[u8],
+    aad: &[u8],
 ) -> Result<Sealed, StoreError> {
-    // TODO(PF-T15 green): generate a DEK, wrap it via the tenant KEK, and
-    // AES-256-GCM seal the plaintext with the AAD.
-    Err(StoreError::Backend(
-        "not implemented: PF-T15 green".to_string(),
+    let dek = ums_crypto::Dek::generate()
+        .map_err(|err| StoreError::Backend(format!("DEK generation failed: {err}")))?;
+    let wrapped = wrapper.wrap(tenant, &dek).await?;
+    let inner = ums_crypto::aead_seal(&dek, aad, plaintext)
+        .map_err(|err| StoreError::Backend(format!("sealing failed: {err}")))?;
+    Ok(Sealed::from_parts(
+        ENVELOPE_SCHEMA_VERSION,
+        ENVELOPE_ALG,
+        wrapped,
+        *inner.nonce(),
+        inner.ciphertext().to_vec(),
     ))
 }
 
@@ -197,16 +284,20 @@ pub async fn seal_object(
 /// [`StoreError::Wrap`], and an authentication failure (wrong AAD or tampered
 /// ciphertext) maps to [`StoreError::Backend`].
 pub async fn open_object(
-    _wrapper: &dyn KeyWrapper,
-    _tenant: &Uuid,
-    _sealed: &Sealed,
-    _aad: &[u8],
+    wrapper: &dyn KeyWrapper,
+    tenant: &Uuid,
+    sealed: &Sealed,
+    aad: &[u8],
 ) -> Result<Vec<u8>, StoreError> {
-    // TODO(PF-T15 green): unwrap the DEK and AES-256-GCM open the ciphertext
-    // with the AAD.
-    Err(StoreError::Backend(
-        "not implemented: PF-T15 green".to_string(),
-    ))
+    if sealed.schema_version() != ENVELOPE_SCHEMA_VERSION || sealed.alg() != ENVELOPE_ALG {
+        return Err(StoreError::Backend(
+            "unsupported envelope version or algorithm".to_string(),
+        ));
+    }
+    let dek = wrapper.unwrap(tenant, sealed.wrapped()).await?;
+    let inner = ums_crypto::Sealed::new(*sealed.nonce(), sealed.ciphertext().to_vec());
+    ums_crypto::aead_open(&dek, aad, &inner)
+        .map_err(|err| StoreError::Backend(format!("open failed: {err}")))
 }
 
 #[cfg(test)]

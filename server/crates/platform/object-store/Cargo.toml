@@ -14,6 +14,7 @@ ums-crypto = { version = "0.0.0", path = "../crypto"  }
 ums-db = { version = "0.0.0", path = "../db"  }
 async-trait = { workspace = true }
 aws-sdk-s3 = { workspace = true }
+tokio = { version = "1", features = ["time"] }
 uuid = { workspace = true }
 
 [dev-dependencies]

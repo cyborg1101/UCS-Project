@@ -140,9 +140,19 @@ impl OpenBaoSource {
             })?;
         let status = response.status();
         if !status.is_success() {
-            return Err(ConfigError::Unavailable {
-                source: "openbao".to_string(),
-                detail: format!("HTTP {}", status.as_u16()),
+            let code = status.as_u16();
+            return Err(match code {
+                // Client errors (bad request, forbidden, missing/destroyed
+                // key) are permanent rejections; 429 and 5xx are transient.
+                400..=404 | 422 => ConfigError::Rejected {
+                    source: "openbao".to_string(),
+                    status: code,
+                    detail: format!("HTTP {code}"),
+                },
+                _ => ConfigError::Unavailable {
+                    source: "openbao".to_string(),
+                    detail: format!("HTTP {code}"),
+                },
             });
         }
         response

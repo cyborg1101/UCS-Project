@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use ums_config::OpenBaoSource;
+use ums_config::{ConfigError, OpenBaoSource, Secret};
 use ums_crypto::Dek;
 use uuid::Uuid;
 
-use crate::error::WrapError;
+use crate::error::{WrapError, WRAP_RETRY_AFTER_SECONDS};
 use crate::sealed::Wrapped;
 
 /// Wraps and unwraps per-object DEKs with the tenant KEK (OpenBao Transit).
@@ -57,23 +57,50 @@ impl OpenBaoKeyWrapper {
     }
 }
 
+fn unavailable() -> WrapError {
+    WrapError::Unavailable {
+        retry_after_seconds: WRAP_RETRY_AFTER_SECONDS,
+    }
+}
+
+fn classify_config_error(error: ConfigError) -> WrapError {
+    match error {
+        ConfigError::Unavailable { .. } => unavailable(),
+        ConfigError::Rejected { detail, .. } => WrapError::Rejected(detail),
+        other => WrapError::Backend(other.to_string()),
+    }
+}
+
 #[async_trait]
 impl KeyWrapper for OpenBaoKeyWrapper {
-    async fn wrap(&self, _tenant: &Uuid, _dek: &Dek) -> Result<Wrapped, WrapError> {
-        // TODO(PF-T15 green): transit_encrypt on `transit_key_name(tenant)` with
-        // `self.timeout`, classifying outage as `WrapError::Unavailable { 1 }`
-        // and a rejected/destroyed key as `WrapError::Rejected`.
-        Err(WrapError::Backend(
-            "not implemented: PF-T15 green".to_string(),
-        ))
+    async fn wrap(&self, tenant: &Uuid, dek: &Dek) -> Result<Wrapped, WrapError> {
+        let key_name = Self::transit_key_name(tenant);
+        let plaintext = Secret::new(dek.expose_bytes().to_vec());
+        match tokio::time::timeout(
+            self.timeout,
+            self.source.transit_encrypt(&key_name, &plaintext),
+        )
+        .await
+        {
+            Ok(Ok(ciphertext)) => Ok(Wrapped::new(ciphertext)),
+            Ok(Err(error)) => Err(classify_config_error(error)),
+            Err(_) => Err(unavailable()),
+        }
     }
 
-    async fn unwrap(&self, _tenant: &Uuid, _wrapped: &Wrapped) -> Result<Dek, WrapError> {
-        // TODO(PF-T15 green): transit_decrypt on `transit_key_name(tenant)` with
-        // `self.timeout`, classifying outage as `WrapError::Unavailable { 1 }`
-        // and a rejected/destroyed key as `WrapError::Rejected`.
-        Err(WrapError::Backend(
-            "not implemented: PF-T15 green".to_string(),
-        ))
+    async fn unwrap(&self, tenant: &Uuid, wrapped: &Wrapped) -> Result<Dek, WrapError> {
+        let key_name = Self::transit_key_name(tenant);
+        match tokio::time::timeout(
+            self.timeout,
+            self.source.transit_decrypt(&key_name, wrapped.as_str()),
+        )
+        .await
+        {
+            Ok(Ok(secret)) => Dek::from_secret_bytes(secret).map_err(|error| {
+                WrapError::Backend(format!("unwrapped DEK is not a valid AES-256 key: {error}"))
+            }),
+            Ok(Err(error)) => Err(classify_config_error(error)),
+            Err(_) => Err(unavailable()),
+        }
     }
 }

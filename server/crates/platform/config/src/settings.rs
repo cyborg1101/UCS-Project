@@ -148,10 +148,20 @@ pub enum ConfigError {
         /// Secret path.
         path: String,
     },
-    /// OpenBao is unavailable or returned a non-success status.
+    /// OpenBao is unavailable or returned a transient non-success status.
     Unavailable {
         /// Source name.
         source: String,
+        /// Safe detail (never a token or secret).
+        detail: String,
+    },
+    /// OpenBao rejected the request (for example a forbidden or missing key or
+    /// a malformed request); retrying the same request will not succeed.
+    Rejected {
+        /// Source name.
+        source: String,
+        /// HTTP status returned by OpenBao.
+        status: u16,
         /// Safe detail (never a token or secret).
         detail: String,
     },
@@ -181,6 +191,13 @@ impl fmt::Display for ConfigError {
             Self::MissingSecret { path } => write!(f, "missing required secret: {path}"),
             Self::Unavailable { source, detail } => {
                 write!(f, "{source} unavailable: {detail}")
+            }
+            Self::Rejected {
+                source,
+                status,
+                detail,
+            } => {
+                write!(f, "{source} rejected the request (HTTP {status}): {detail}")
             }
             Self::InvalidSecret { path, reason } => {
                 write!(f, "invalid secret at {path}: {reason}")

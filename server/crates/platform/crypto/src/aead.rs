@@ -31,6 +31,32 @@ impl Dek {
         bytes.zeroize();
         Ok(dek)
     }
+
+    /// Borrow the raw DEK bytes for wrapping in a key-management service (for
+    /// example OpenBao Transit, `ums-object-store`). Callers must not log or
+    /// persist the bytes.
+    #[must_use]
+    pub fn expose_bytes(&self) -> &[u8; 32] {
+        self.0.expose()
+    }
+
+    /// Build a DEK from unwrapped key bytes, accepting exactly 32 bytes. The
+    /// consumed secret is zeroized on drop and the temporary stack copy is
+    /// wiped before returning.
+    ///
+    /// # Errors
+    /// Returns [`CryptoError::InvalidKey`] when the length is not 32 bytes.
+    pub fn from_secret_bytes(bytes: Secret<Vec<u8>>) -> Result<Self, CryptoError> {
+        let raw = bytes.expose();
+        if raw.len() != 32 {
+            return Err(CryptoError::InvalidKey);
+        }
+        let mut array = [0_u8; 32];
+        array.copy_from_slice(raw);
+        let dek = Self::from_bytes(array);
+        array.zeroize();
+        Ok(dek)
+    }
 }
 
 impl Zeroize for Dek {
