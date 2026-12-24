@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `phase-0-remediation` |
 | Name | Phase 0 migration/remediation plan — work record |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §6 (M0..M8), §7 (task tables), §8 (EC matrix) |
 | Status lane | `what_is_built` |
 | Status | `accepted` — `G0-EXIT` opened 2026-12-16 (GAT-01 signed); DEC-07/08/09/10/12/13 approved; no `PENDING-CONFIRM` decisions remain; accepted and moved 2026-12-20 |

@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `CI-03` |
 | Name | Declared-not-implemented pipelines — `release.yml`, `mobile-release.yml`, `load-tests.yml` (NI-15) |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4 (CI-03), §495–§496, §4.5 (NI-15), §8.1 (EC-23) |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

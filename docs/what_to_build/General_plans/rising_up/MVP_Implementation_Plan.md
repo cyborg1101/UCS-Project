@@ -1,10 +1,14 @@
 # خطة تنفيذ MVP: نظام الإدارة الجامعية المتكامل (Full-Stack)
 
+> **حالة الوثيقة: مُستبدَلة وغير معتمدة (SUPERSEDED — 2026-12-24).** هذه خطة قديمة لم تعد مصدراً حاكماً للنطاق ولا للقرارات ولا للتسلسل. الخطة العامة المعتمدة الوحيدة هي `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0، `SIG-MIP` موقَّع 2026-12-24). أعلن مالك المنتج في 2026-12-24 أن هذه الوثيقة «خطة قديمة وغير معتمدة». يُحتفظ بمحتواها سجلاً تاريخياً فقط، ولا يُبنى عليها عمل جديد. القرار: `docs/where_we_are/others/decisions/sig-mip-and-general-plan-2026-12-24.md`.
+
+> **Document status: SUPERSEDED — not approved (2026-12-24).** This is an old plan and is no longer authoritative for scope, decisions or sequencing. The only accepted general plan is `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24). The Product Owner declared this document an old, non-approved plan on 2026-12-24. Its body is kept as a historical record only; do not build new work on it.
+
 > **تنبيه سلطة (BAS-03، 2026-12-04) — سياق تاريخي:** أُضيف هذا التنبيه عندما كانت الوثيقة تشير إلى SAD v2.1 بوصفه مرجعاً معمارياً. المرجع الملزم للمعمارية هو `docs/what_to_build/SAD/SAD_v3.2.md`، وSAD v2.1 يبقى سياقاً تاريخياً فقط. وقد حلّ «التعديل 3» أدناه محلّ صياغة الرأس السابقة مع الحفاظ على قرارات المالك (D-1..D-10) والنطاق.
 
 > **Authority notice (BAS-03, 2026-12-04) — historical context:** This notice was added when the document cited SAD v2.1 as binding. The binding architecture source remains `docs/what_to_build/SAD/SAD_v3.2.md`; SAD v2.1 is historical context only. «Amendment 3» below supersedes the earlier header wording while preserving the owner's decisions (D-1..D-10) and scope.
 
-الحالة: **النطاق والقرارات D-1..D-10 معتمدة من مالك المنتج (التعديل 2) ولم تتغير. التعديل 3 يغيّر طريقة التنفيذ والتسلسل لا النطاق، وصدر بطلب مالك المنتج. كل بند موسوم [مقترح] أو [مفتوح] في هذه الوثيقة لم يُعتمد بعد.** تسبق أي كود.
+الحالة: **مُستبدَلة وغير معتمدة (2026-12-24)** — انظر تنبيه حالة الوثيقة أعلاه؛ المصدر الحاكم للنطاق والتسلسل هو `rising_up.md`. تاريخياً: كان النطاق والقرارات D-1..D-10 معتمدة من مالك المنتج (التعديل 2) ولم تتغير، والتعديل 3 يغيّر طريقة التنفيذ والتسلسل لا النطاق. كل بند موسوم [مقترح] أو [مفتوح] في هذه الوثيقة لم يُعتمد بعد.
 المراجع: BRD (1.0، الموقّع 28/9/2026)، SAD v2.1، ملخص التسليم المعماري (`UCS_Project_Handoff_Brief.md`). أما SSD 1.0 فقد حُذف من المستودع (انظر §1)، وما يرد منه في هذه الخطة توثيق تاريخي لما اعتُمد.
 النطاق: الخلفية والبيانات والبنية، **وتطبيق ويب للإدارة (React) وتطبيق موبايل Flutter** (أندرويد)، ووحدة **الإشعارات**، **منفّذة كلها بشرائح رأسية Full-Stack** (قاعدة البيانات ثم الخلفية ثم العقود ثم الواجهات ثم الاختبار ثم العرض العملي).
 خطة المرحلة الأولى التفصيلية بأسلوب TDD: `Phase0_Kernel_TDD_Plan.md` (تبقى المرجع التفصيلي للمرحلة 0، وهذه الوثيقة تضيف إليها مخرجات الواجهات ومعايير الإغلاق).

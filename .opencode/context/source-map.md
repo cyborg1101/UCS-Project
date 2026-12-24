@@ -6,8 +6,8 @@ This file is a navigation aid. It does not replace the referenced documents and 
 
 | Task | Authoritative source | Then inspect |
 |---|---|---|
-| New product feature | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` | Exact BRD sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`; relevant SAD sections in `docs/what_to_build/SAD/SAD_v3.2.md` |
-| Requirement clarification | `docs/what_to_build/BRD/BRD.md` | MVP plan scope/decision table; identify open issues and contradictions |
+| New product feature | `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) | Exact BRD sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`; relevant SAD sections in `docs/what_to_build/SAD/SAD_v3.2.md`; `MVP_Implementation_Plan.md` is superseded and not approved (historical only) |
+| Requirement clarification | `docs/what_to_build/BRD/BRD.md` | Accepted general plan scope and phase assignment (§2 of `rising_up.md`); identify open issues and contradictions (`CF-01..CF-15`, §8) |
 | Architecture/module boundary | `docs/what_to_build/SAD/SAD_v3.2.md` | `legacy/ts-kernel/.dependency-cruiser.cjs` (legacy oracle boundaries), the `server/crates/` module tree and the `server/xtask/src/` gates (`check-arch`, `check-pools`, `check-sql`, `check-runtime`), public entry points, tests |
 | Phase 0 task | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` | `docs/where_we_are/remediation/phase0/issues.md`, implementation, tests, `legacy/ts-kernel/package.json` scripts |
 | PF phase task | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5, `SIG-EP-PF` signed 2026-12-19) | `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`, `docs/where_we_are/others/decisions/pf-decisions-log.md`, `docs/where_we_are/others/engineering_records/phase-pf/` (PF entry report, `pf-t02-completion-2026-12-22.md`, `pf-t03-completion-2026-12-22.md`, `pf-m2-completion-2026-12-24.md`, `secret-handling.md`, `pf-evidence.jsonl`, `parity-matrix.md`), `docs/where_we_are/others/engineering_records/spikes/`, `server/xtask/src/` |
@@ -26,7 +26,7 @@ This file is a navigation aid. It does not replace the referenced documents and 
 
 ## Authority rules
 
-1. The accepted MVP plan controls accepted MVP scope and sequencing. Never shrink the owner's accepted scope based on an agent's preference.
+1. The accepted general plan (`docs/what_to_build/General_plans/rising_up/rising_up.md`, MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) controls accepted scope, phase naming (`P0`, `PF`, `P1..P8`) and sequencing. Never shrink the owner's accepted scope based on an agent's preference. The older `MVP_Implementation_Plan.md` is superseded and not approved (owner decision 2026-12-24) — historical record only.
 2. The BRD controls business behavior and acceptance criteria, subject to explicit later owner decisions recorded in the accepted plan or an approved change.
 3. SAD v3.2 (`docs/what_to_build/SAD/SAD_v3.2.md`) is the binding architecture source (per SAD §0.1 Document Data, Status **Approved**; the SAD Approval section is signed 2026-12-12; DEC-02 `APPROVED` 2026-12-04 in `docs/where_we_are/others/decisions/phase0-decisions-log.md`). SAD v2.1 is historical context only.
 4. The Phase 0 plan controls Phase 0 execution detail, not product scope outside its remit.
@@ -42,7 +42,7 @@ This file is a navigation aid. It does not replace the referenced documents and 
 When sources conflict on behavior, scope, security, data ownership or architecture, apply this order and stop for an owner decision if the conflict is material:
 
 1. Verified implementation evidence (source, migrations, tests, observed output).
-2. Explicit product-owner decisions recorded in the MVP plan, an accepted ADR, or a dated owner decision.
+2. Explicit product-owner decisions recorded in the accepted general plan (`rising_up.md`), an accepted ADR, or a dated owner decision.
 3. Approved BRD behavior and accepted SAD architecture.
 4. Accepted implementation plans.
 5. Master Remediation Tracker recorded status.
@@ -52,7 +52,7 @@ Do not resolve a conflict by shrinking/expanding MVP scope or by reinterpreting 
 
 ## Missing/obsolete source warning
 
-The repository README says the old SAD v3 and the separate SSD file were removed. The MVP plan still contains historical references to SSD. Do not cite either deleted file as if it were present. Do not reconstruct missing SSD details from a similarly named resource or from memory. If a task depends on those details, report the missing source and request the original or an owner decision.
+The repository README says the old SAD v3 and the separate SSD file were removed. The superseded `MVP_Implementation_Plan.md` still contains historical references to SSD. Do not cite either deleted file as if it were present. Do not reconstruct missing SSD details from a similarly named resource or from memory. If a task depends on those details, report the missing source and request the original or an owner decision.
 
 ## Current implementation gaps (navigation only)
 

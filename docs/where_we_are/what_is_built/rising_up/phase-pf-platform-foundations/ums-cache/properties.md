@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `ums-cache` |
 | Name | `ums-cache` — Valkey adapter, local LRU, `RateLimiter`, `RevocationPulse` and TTL-enforcing key wrapper |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.7, §9.4 `PF-T09` |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

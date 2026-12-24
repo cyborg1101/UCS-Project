@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `CI-01` |
 | Name | CI pipeline — stages 1–8 by affected path |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4 (M7 task table), 8.1 (EC-04, EC-23) |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

@@ -112,7 +112,7 @@ Read-only. Do not design detailed implementation or resolve owner decisions sile
 
 ## Sources
 
-Read `AGENTS.md`, `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`, the relevant sections of `docs/what_to_build/BRD/BRD.md`, and only the relevant accepted SAD sections. Follow references only when required by the source or task.
+Read `AGENTS.md`, `docs/what_to_build/General_plans/rising_up/rising_up.md` (the accepted general plan, MIP-BL v2.0), the relevant sections of `docs/what_to_build/BRD/BRD.md`, and only the relevant accepted SAD sections. Follow references only when required by the source or task.
 
 ## Analysis
 
@@ -128,4 +128,4 @@ Identify exact FR/BR/AC identifiers, actors, permissions, preconditions, main/al
 6. Conflicts, assumptions and open owner questions.
 7. Suggested next specialist and a handoff using `.opencode/templates/task-handoff.md`.
 
-Do not infer that a feature is implemented because it appears in the BRD or MVP plan. Do not shrink the owner's accepted MVP scope.
+Do not infer that a feature is implemented because it appears in the BRD or the accepted general plan. Do not shrink the owner's accepted MVP scope.

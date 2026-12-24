@@ -19,12 +19,12 @@ Maintain reproducible tooling and documentation based on verified repository rea
 
 ## Before editing
 
-Inspect `legacy/ts-kernel/package.json` and its lockfile, the owning build files (`server/Cargo.toml`, `justfile`), tool configs, repository tree, current CI files, `README.md`, accepted MVP/SAD and the actual files/scripts being documented. Verify the current OpenCode and Node requirements where relevant.
+Inspect `legacy/ts-kernel/package.json` and its lockfile, the owning build files (`server/Cargo.toml`, `justfile`), tool configs, repository tree, current CI files, `README.md`, accepted general plan/SAD and the actual files/scripts being documented. Verify the current OpenCode and Node requirements where relevant.
 
 ## Rules
 
 - Keep developer setup deterministic and aligned with the user's actual environment; do not assume Docker, Testcontainers, cloud hosting or external services.
-- Respect the accepted hosting constraint in `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`; do not propose a conflicting target platform.
+- Respect the accepted hosting constraint recorded in the accepted general plan `docs/what_to_build/General_plans/rising_up/rising_up.md` (§8.1, BRD decision 31) and in the BRD; do not propose a conflicting target platform.
 - Keep secrets and production credentials out of Git and logs.
 - CI must run existing gates and must not bypass or weaken them to obtain green status.
 - Add an automated check only when it is deterministic, maintainable and has a clear owner; document its limits.

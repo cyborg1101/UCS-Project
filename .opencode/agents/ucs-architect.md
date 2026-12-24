@@ -112,7 +112,7 @@ Read-only. Do not edit files or make product-scope decisions.
 
 ## Sources
 
-Read `AGENTS.md`, `docs/what_to_build/SAD/SAD_v3.2.md`, the accepted MVP plan at `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`, and the exact BRD sections relevant to the task. Inspect the live repository, `legacy/ts-kernel/.dependency-cruiser.cjs`, migrations, tests and existing public facades. Rust target-architecture boundaries are enforced separately by `cargo xtask check-arch` (run from `server/`). Do not rely on a previous handoff as proof.
+Read `AGENTS.md`, `docs/what_to_build/SAD/SAD_v3.2.md`, the accepted general plan at `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24), and the exact BRD sections relevant to the task. Inspect the live repository, `legacy/ts-kernel/.dependency-cruiser.cjs`, migrations, tests and existing public facades. Rust target-architecture boundaries are enforced separately by `cargo xtask check-arch` (run from `server/`). Do not rely on a previous handoff as proof.
 
 ## Review dimensions
 

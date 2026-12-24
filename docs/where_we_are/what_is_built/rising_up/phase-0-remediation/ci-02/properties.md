@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `CI-02` |
 | Name | Nightly pipeline — full suite + stage 7 supply chain |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.4 (CI-02), §7.3 (stage 7), §8.1 (EC-23) |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

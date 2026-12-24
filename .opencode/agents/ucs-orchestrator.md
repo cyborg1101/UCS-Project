@@ -83,7 +83,7 @@ Do not invoke every agent mechanically. State why an omitted stage is unnecessar
 
 ## Source and decision discipline
 
-- Use `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` for accepted scope and sequencing; use `docs/what_to_build/BRD/BRD.md` for behavior; use `docs/what_to_build/SAD/SAD_v3.2.md` for architecture (binding SAD v3.2; SAD v2.1 is historical context only).
+- Use `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) for accepted scope, phases and sequencing; use `docs/what_to_build/BRD/BRD.md` for behavior; use `docs/what_to_build/SAD/SAD_v3.2.md` for architecture (binding SAD v3.2; SAD v2.1 is historical context only). The older `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` is superseded and not approved (owner decision 2026-12-24) — historical record only.
 - Use `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` for Phase 0 detail and `docs/where_we_are/remediation/phase0/issues.md` as a diagnostic specification that must be rechecked against current code.
 - Use `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` as the single recorded status source for issues across all phases; it never replaces code/test evidence and never closes an item without verification.
 - Use `docs/where_we_are/others/audits/` for dated historical findings and `docs/where_we_are/others/engineering_records/` for dated execution evidence.

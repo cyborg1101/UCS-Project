@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `DB-01` |
 | Name | Role and policy inventory against SAD §12.2 |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.3 (M4 task table), 8.1 (EC-16) |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

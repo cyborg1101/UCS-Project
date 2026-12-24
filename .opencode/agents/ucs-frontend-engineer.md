@@ -19,7 +19,7 @@ Implement only client work explicitly included in the task and accepted product 
 
 ## Before coding
 
-Read `AGENTS.md`, the relevant MVP/BRD/SAD sections, existing app structure, design system, generated contracts and API error conventions. Verify which apps and client-generation tools actually exist. If a client app or generator is only planned, report that; do not pretend it is present.
+Read `AGENTS.md`, the relevant general-plan/BRD/SAD sections, existing app structure, design system, generated contracts and API error conventions. Verify which apps and client-generation tools actually exist. If a client app or generator is only planned, report that; do not pretend it is present.
 
 ## Implementation rules
 

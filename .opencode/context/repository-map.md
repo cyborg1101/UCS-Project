@@ -42,7 +42,7 @@ This map describes the current repository snapshot, not a permanent architecture
 | `docs/where_we_are/remediation/` | Remediation records: `MASTER_REMEDIATION_TRACKER.md`, `Issues_tree.md`, `legacy-issue-register.md`, `phase0/issues.md` and `reports/` (`m5-exit-audit.md`, `README.md`). |
 | `docs/what_to_build/BRD/` | Business requirements, the BRD writing guide and supporting source material. |
 | `docs/what_to_build/SAD/` | Binding architecture `SAD_v3.2.md`, status matrix `sad-0.8-status.md`, superseded `historical/SAD_v2-1.md`, and `resources/`. |
-| `docs/what_to_build/General_plans/` | Accepted MVP general plan, inside `rising_up/` only. |
+| `docs/what_to_build/General_plans/` | Accepted general plan `rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24), the superseded/non-approved historical `rising_up/MVP_Implementation_Plan.md`, and `rising_up/README.md`. Inside `rising_up/` only. |
 | `docs/where_we_are/others/audits/` | Dated independent audit and reconciliation reports. |
 | `docs/where_we_are/remediation/phase0/` | Phase 0 technical issue detail spec `issues.md` (`ISSUE-001..028`). |
 | `docs/where_we_are/what_is_built/rising_up/` | Accepted component records: Phase 0 mini-plan records (`phase-0-kernel`, `phase-0-remediation`) and components (`ci-01..03`, `con-03/04`, `db-01/05`, `enf-02`); accepted 2026-12-20; PF components `ums-problem`, `ums-config`, `ums-observability` (2026-12-22) and `ums-crypto`, `ums-public-id` (2026-12-24) under `phase-pf-platform-foundations/`. The `in_building/` directory is absent (no active tracked component after PF-M2 acceptance). Acceptance is evidence-based; no per-component owner signature (`docs/where_we_are/others/decisions/component-acceptance-2026-12-20.md`). |

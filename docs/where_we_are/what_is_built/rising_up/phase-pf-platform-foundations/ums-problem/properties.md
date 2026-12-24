@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `ums-problem` |
 | Name | `ums-problem` — RFC 9457 problem documents, error codes and Correlation-ID |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.1, §9.5 `PF-T03` |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

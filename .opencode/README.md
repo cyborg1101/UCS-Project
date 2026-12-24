@@ -1,7 +1,7 @@
 # UCS AI Engineering Environment — OpenCode
 
 This is the project-local OpenCode environment for UCS. It makes agent work traceable, bounded,
-reviewable and verifiable. It does not replace the BRD, accepted MVP plan, SAD, code, tests or
+reviewable and verifiable. It does not replace the BRD, the accepted general plan (`rising_up.md`), SAD, code, tests or
 product-owner decisions.
 
 - **Canonical operating guide:** `docs/how_to_build/policies/agent-environment.md`

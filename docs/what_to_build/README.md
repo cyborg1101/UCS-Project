@@ -10,7 +10,8 @@ Nothing here records whether work is done; that belongs in `../where_we_are/`.
 | `SAD/SAD_v3.2.md` | System Architecture Document v3.2 | **Approved** (SAD §0.1; owner commit `e9fd30d`, 2026-12-16) — binding target |
 | `SAD/historical/SAD_v2-1.md` | SAD v2.1 | **Superseded / historical** |
 | `SAD/resources/` | Function-layer classification and all-functions-by-module analysis | Supporting analysis |
-| `General_plans/rising_up/MVP_Implementation_Plan.md` | Accepted MVP scope, decisions D-1..D-10, sequencing | Owner-accepted scope; amendments labelled |
+| `General_plans/rising_up/rising_up.md` | General plan MIP-BL v2.0 (scope, phases `P0`/`PF`/`P1..P8`, sequencing, conflicts `CF-01..CF-15`) | **Approved** — `SIG-MIP` signed 2026-12-24 (owner signature at the end of the document) |
+| `General_plans/rising_up/MVP_Implementation_Plan.md` | Older general plan (decisions D-1..D-10, amendment log) | **Superseded — not approved** (owner decision 2026-12-24); historical record only |
 | `Mini_plans/phase-0-kernel/plan.md` | Phase 0 kernel TDD plan | Execution plan for Phase 0 (Phase 0 closed 2026-12-16; plan body not edited) |
 | `Mini_plans/phase-0-remediation/plan.md` | Phase 0 migration/remediation plan v1.1 | **Accepted execution plan** (owner activation 2026-12-04) |
 | `Mini_plans/phase-pf-platform-foundations/plan.md` | Platform Foundations (`PF`) execution plan + TDD technical plan (`EP-PF` / `TTP-PF` v1.5) | **Approved** — `SIG-EP-PF` signed 2026-12-19 (on the owner's behalf under explicit owner instruction); all entry conditions `EN-01..EN-07` met; `EN-04` written Phase 1 scope decision in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md` |
@@ -22,7 +23,7 @@ what_to_build/
 ├── BRD/                    # business requirements + source resources
 ├── SAD/                    # target architecture (+ historical/ + resources/)
 ├── General_plans/
-│   └── rising_up/          # the accepted MVP general plan lives here, and only here
+│   └── rising_up/          # the accepted general plan rising_up.md (+ superseded MVP plan), and only here
 └── Mini_plans/             # one folder per phase of the general plan
     ├── phase-0-kernel/plan.md
     ├── phase-0-remediation/plan.md
@@ -48,14 +49,16 @@ Consequences, applied without exception in this reorganization:
   document's status comes from the document, never from its folder.
 - `SAD_v2-1.md` keeps its full body and is labelled *historical/superseded* only by its location and
   `SAD/README.md`. Its content was not rewritten.
-- `MVP_Implementation_Plan.md` and both Phase 0 plans keep their own authority notices and status
-  lines verbatim, including the BAS-03 banner that points at SAD v3.2.
+- `rising_up.md` carries the approved status and the owner's `SIG-MIP` signature of 2026-12-24 inside
+  the document. `MVP_Implementation_Plan.md` is superseded and not approved (owner decision
+  2026-12-24); it and both Phase 0 plans keep their own authority notices and status lines verbatim,
+  including the BAS-03 banner that points at SAD v3.2.
 
 ## Two plan levels
 
 | Level | ID scheme used | Documents |
 |---|---|---|
-| General plan | `MVP` (scope, decisions, sequence) | `General_plans/rising_up/MVP_Implementation_Plan.md` |
+| General plan | `MIP` (scope, phases, sequence) | `General_plans/rising_up/rising_up.md` |
 | Mini plans | `P0-KERNEL`, `P0-REMED`, `PF` (`EP-PF`/`TTP-PF`) (phases of the general plan) | `Mini_plans/*/plan.md` |
 
 Task/component identifiers are **inherited, never renumbered**: `K-01..K-15` belong to the kernel

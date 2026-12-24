@@ -27,7 +27,7 @@ You **MUST NOT** start a write task on top of unexplained uncommitted work.
 
 | You are about to… | Read first |
 |---|---|
-| Build/change product behaviour | `docs/what_to_build/BRD/BRD.md` → `docs/what_to_build/SAD/SAD_v3.2.md` → `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` (§2 decisions, §3 scope) |
+| Build/change product behaviour | `docs/what_to_build/BRD/BRD.md` → `docs/what_to_build/SAD/SAD_v3.2.md` → `docs/what_to_build/General_plans/rising_up/rising_up.md` (§2 scope and phases, §5 phase detail, §8 open items) |
 | Work a Phase 0 kernel task | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` |
 | Work a Phase 0 migration/gate task | `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` §7 |
 | Work a Platform Foundations (`PF`) task | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` |

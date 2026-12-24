@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `CON-04` |
 | Name | Generated snapshots (`xtask gen`) and drift detection |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-remediation/plan.md` §7.3 (M5 task table), 8.1 (EC-20) |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

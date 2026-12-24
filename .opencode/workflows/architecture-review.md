@@ -14,7 +14,7 @@ This review is read-only. An ADR file is created or updated only after the owner
 following `docs/how_to_build/policies/adr-process.md`.
 
 1. Collect the exact proposal, business driver and requested decision.
-2. Read `AGENTS.md`, binding SAD v3.2, accepted MVP plan and relevant BRD requirements.
+2. Read `AGENTS.md`, binding SAD v3.2, the accepted general plan (`docs/what_to_build/General_plans/rising_up/rising_up.md`) and relevant BRD requirements.
 3. Inspect current code, module tree, public facades, migrations, tests, `legacy/ts-kernel/.dependency-cruiser.cjs` (legacy oracle) and the Rust target-architecture gate `cargo xtask check-arch`.
 4. Map module ownership, dependency direction, data ownership, trust boundaries and transaction boundaries.
 5. Analyze security, consistency, retries/failure windows, observability, deployment, migration and backward-compatibility implications.

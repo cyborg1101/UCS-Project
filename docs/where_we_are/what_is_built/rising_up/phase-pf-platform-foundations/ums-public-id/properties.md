@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `ums-public-id` |
 | Name | `ums-public-id` — `{tenantCode}{base32(UUIDv7)}{hmac8}` codec and K-06 vectors in Rust |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.5, §9.4 `PF-T05` |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

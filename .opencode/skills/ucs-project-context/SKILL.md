@@ -11,7 +11,7 @@ metadata:
 
 1. Read `AGENTS.md` first.
 2. Use `.opencode/context/source-map.md` to locate the authoritative document for the task and `.opencode/context/repository-map.md` as a snapshot navigation aid. Re-check live files before relying on either map.
-3. Accepted MVP scope/sequencing: `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`.
+3. Accepted scope/phases/sequencing (general plan): `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24). The older `MVP_Implementation_Plan.md` is superseded and not approved — historical record only.
 4. Business behavior and acceptance criteria: `docs/what_to_build/BRD/BRD.md`.
 5. Binding target architecture (SAD v3.2): `docs/what_to_build/SAD/SAD_v3.2.md`.
 6. Phase 0 execution detail: `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md`.

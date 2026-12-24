@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `ums-crypto` |
 | Name | `ums-crypto` — deterministic CBOR, COSE_Sign1, HKDF/HMAC, AEAD and zeroization |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.4, §9.4 `PF-T04` |
 | Status lane | `what_is_built` |
 | Status | `accepted` |

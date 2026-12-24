@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `ums-object-store` |
 | Name | `ums-object-store` — S3 object storage adapter, OpenBao Transit key wrapping, presigned URLs and crypto-shredding |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.8, §9.4 `PF-T15` |
 | Status lane | `in_building` |
 | Status | `active` |

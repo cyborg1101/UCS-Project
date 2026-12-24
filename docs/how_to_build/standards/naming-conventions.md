@@ -21,7 +21,8 @@
 ## Established exceptions (keep, do not rename)
 
 The authoritative documents keep their existing names so that every historical reference still
-resolves: `BRD.md`, `SAD_v3.2.md`, `MVP_Implementation_Plan.md`. The kernel plan is
+resolves: `BRD.md`, `SAD_v3.2.md`, `rising_up.md` (MIP-BL v2.0, the accepted general plan),
+`MVP_Implementation_Plan.md` (superseded, kept under its historical name). The kernel plan is
 `phase-0-kernel/plan.md` (the plan's own title is preserved inside the file).
 
 ## Resolved discrepancy — ADR filename (2026-12-21)

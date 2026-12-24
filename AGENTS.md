@@ -34,7 +34,7 @@ All paths below are repository-root-relative. Start with the concern-specific so
 |---|---|---|
 | Functional/business requirements and acceptance criteria | `docs/what_to_build/BRD/BRD.md` | Defines what the system must do: actors, flows, business rules and functional AC. Trace behavior to exact FR/BR/AC identifiers and sections. |
 | Target system architecture | `docs/what_to_build/SAD/SAD_v3.2.md` | Defines how the architecture must be shaped: module boundaries, contracts, dependency direction and architecture decisions. This is the binding SAD (v3.2); SAD v2.1 is historical context only. Record unresolved conflicts. |
-| Accepted MVP scope, decisions, and delivery sequence | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` | Defines what is delivered and when. Use its accepted decisions and in-scope/deferred table. Do not copy its product scope into Skills or generic agent prompts. |
+| Accepted general plan: scope, phases, delivery sequence | `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) | Defines the accepted scope, the phase names (`P0`, `PF`, `P1..P8`), the delivery sequence, the gates and the conflict register `CF-01..CF-15`. Use its scope and sequence. Do not copy its product scope into Skills or generic agent prompts. `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` is an older, superseded and non-approved plan (owner decision 2026-12-24) kept as a historical record — never use it for scope, decisions or sequencing. |
 | Phase 0 execution details (closed 2026-12-16) | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` and `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` | Historical execution plans for Phase 0. Use for context and identifiers; Phase 0 is closed (`GAT-01` signed, `G0-EXIT` opened 2026-12-16). |
 | Current phase execution plan (PF) | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` | Plan `EP-PF`/`TTP-PF` v1.5, `SIG-EP-PF` signed 2026-12-19: task cards `PF-T00..PF-T27`, milestones `PF-M0..PF-M9`, entry conditions, decision register `DEC-PF-01..16` (all approved), evidence format. §0.7 is the recorded state at 2026-12-17 — re-check the tree. |
 | General remediation status (all phases) | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` | The single central record of issue status and IDs for every phase. It records status; it does not prove a fix and cannot close an item without verification evidence. |
@@ -45,14 +45,14 @@ All paths below are repository-root-relative. Start with the concern-specific so
 | Snapshot status and handoff notes | `README.md` | Useful status snapshot only. Verify every status claim against current files, scripts, tests, and observed command output. |
 | Executable engineering policy | Source, migrations, tests, `justfile`, `server/Cargo.toml`, `server/xtask/`, `contracts/`, `opencode.json`, CI configuration, and `legacy/ts-kernel/package.json` for the oracle | These show what is currently implemented/enforced. They do not override approved product requirements or architecture. There is no root `package.json` and no root `.dependency-cruiser.cjs`. |
 
-Use the BRD for behavior, the SAD for architecture, the Implementation Plan for scope and sequencing, the Master Tracker for recorded issue status, the audits for historical findings, and the engineering reports for dated execution evidence. Source, migrations, tests and observed command output establish what was actually implemented.
+Use the BRD for behavior, the SAD for architecture, the accepted general plan (`rising_up.md`) for scope and sequencing, the Master Tracker for recorded issue status, the audits for historical findings, and the engineering reports for dated execution evidence. Source, migrations, tests and observed command output establish what was actually implemented.
 
 ### Decision precedence
 
 When sources disagree, use this order and stop for an owner decision if the conflict is material:
 
 1. **Verified implementation evidence:** current source, migrations, tests and observed command output establish what exists and works.
-2. **Explicit product-owner decisions:** an accepted decision recorded in the MVP plan, an accepted ADR, or a dated owner decision.
+2. **Explicit product-owner decisions:** an accepted decision recorded in the accepted general plan (`rising_up.md`), an accepted ADR, or a dated owner decision.
 3. **Approved requirements and architecture:** BRD behavior and accepted SAD structure, subject to later owner decisions.
 4. **Accepted implementation plans:** scope, sequencing and phase acceptance criteria.
 5. **Master Remediation Tracker:** recorded issue status and IDs. It never overrides code/test evidence and never closes an item by itself.
@@ -63,8 +63,8 @@ Do not resolve a conflict by silently shrinking or expanding MVP scope, reinterp
 ### Document conflicts and missing references
 
 - The binding architecture source is `docs/what_to_build/SAD/SAD_v3.2.md`.
-- The repository README records that the old SAD v3 and the separate SSD file were removed. The MVP plan still contains historical references to SSD. **Do not assume those deleted files exist, do not recreate their content from memory, and do not silently substitute another resource file.** If a task depends on missing SSD material, report the exact gap and request an owner decision or a supplied source.
-- The BRD's MVP wording and the accepted MVP plan have a documented history of scope decisions. Use the accepted MVP plan and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP.
+- The repository README records that the old SAD v3 and the separate SSD file were removed. The superseded `MVP_Implementation_Plan.md` still contains historical references to SSD. **Do not assume those deleted files exist, do not recreate their content from memory, and do not silently substitute another resource file.** If a task depends on missing SSD material, report the exact gap and request an owner decision or a supplied source.
+- The BRD's MVP wording and the accepted general plan have a documented history of scope decisions. Use the accepted general plan (`docs/what_to_build/General_plans/rising_up/rising_up.md`) and explicit product-owner decisions for delivery scope; do not independently resolve a conflict by shrinking or expanding the MVP. The older `MVP_Implementation_Plan.md` is superseded and not approved (owner decision 2026-12-24, `docs/where_we_are/others/decisions/sig-mip-and-general-plan-2026-12-24.md`) and must not be used as a scope source.
 - If two current authoritative sources conflict on behavior, scope, security, data ownership, or architecture, quote the exact paths/sections and stop for an owner decision.
 - `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` is the single central issue-status record for all phases. Do not create a per-phase tracker. Its status is recorded state, not automatic proof of closure.
 - Files in `docs/where_we_are/others/audits/` are dated historical reviews. Preserve their content; reconciliation belongs in the tracker or a separate dated reconciliation audit.
@@ -234,8 +234,8 @@ Rules:
    rules change. Ordinary implementation tasks do not normally require edits
    to this file.
 6. Context files are navigation and orientation aids. They MUST NOT replace
-   the BRD, accepted SAD, MVP implementation plan, source code, migrations,
-   tests, or other authoritative artifacts.
+   the BRD, accepted SAD, accepted general plan (`rising_up.md`), source code,
+   migrations, tests, or other authoritative artifacts.
 7. Do not duplicate detailed product requirements, MVP scope, architecture
    specifications, or implementation status in context files. Link to the
    authoritative source instead.

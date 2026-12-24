@@ -20,7 +20,7 @@ Canonical references:
 
 - `docs/how_to_build/workflows/start-work.md` has been followed: `git status --porcelain`, `git rev-parse HEAD`
   and the current branch are recorded, and no write task starts on unexplained uncommitted work.
-- Scope is checked against the accepted MVP plan (`docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`)
+- Scope is checked against the accepted general plan (`docs/what_to_build/General_plans/rising_up/rising_up.md`)
   and explicit owner decisions.
 - The owning plan and component are identified.
 - No destructive operation or unapproved scope/architecture decision is implied.

@@ -4,7 +4,7 @@
 |---|---|
 | Component ID | `phase-0-kernel` |
 | Name | Phase 0 kernel plan — component status (K-01..K-15) |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-0-kernel/plan.md` §4 (K-01..K-15), 5 (deferrals) |
 | Status lane | `what_is_built` |
 | Status | `accepted` — accepted 2026-12-20 under the owner decision of that date; Phase 0 gate closure in `g0-exit-report.md` (2026-12-16) |
@@ -23,7 +23,7 @@ Track the kernel/platform components the Phase 0 plan defines, so that what is b
 
 | Depends on | Kind | Evidence |
 |---|---|---|
-| `MVP_Implementation_Plan` | plan parent | ``what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` §5` |
+| `rising_up` | plan parent | ``what_to_build/General_plans/rising_up/rising_up.md` §5` (updated 2026-12-24 from the superseded `MVP_Implementation_Plan`) |
 | `phase-0-remediation` | sibling plan (gates/CI that verify the kernel) | ``what_to_build/Mini_plans/phase-0-remediation/plan.md`` |
 
 ## Expected behaviour

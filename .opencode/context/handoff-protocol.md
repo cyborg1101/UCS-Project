@@ -27,7 +27,7 @@ owning component's four records per `docs/how_to_build/policies/component-record
 Every non-trivial handoff MUST name the sources actually used:
 
 - Requirements: exact sections/FR/BR/AC in `docs/what_to_build/BRD/BRD.md`.
-- Scope/sequencing: accepted decisions in `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md`.
+- Scope/sequencing: the accepted general plan `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) and explicit owner decisions. `MVP_Implementation_Plan.md` is superseded and not approved — historical context only.
 - Architecture: accepted sections in `docs/what_to_build/SAD/SAD_v3.2.md` (the binding SAD; `docs/what_to_build/SAD/historical/SAD_v2-1.md` is superseded historical context only).
 - Phase 0 execution: `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` (Phase 0 closed 2026-12-16).
 - Current phase (PF) execution: `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5, `SIG-EP-PF` signed 2026-12-19).

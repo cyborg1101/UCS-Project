@@ -21,7 +21,7 @@ see below). No fourth directory.
 |---|---|
 | What must the system do? | `docs/what_to_build/BRD/BRD.md` |
 | How must the architecture be shaped? | `docs/what_to_build/SAD/SAD_v3.2.md` (status: Approved at document level, SAD §0.1; item-level tags such as `[P]` still read as written in the SAD) |
-| What is in the accepted MVP, and in what order do we deliver it? | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| What is the accepted scope, and in what order do we deliver it? | `docs/what_to_build/General_plans/rising_up/rising_up.md` (general plan MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) |
 | How is Phase 0 executed (kernel)? | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md` |
 | How is Phase 0 executed (remediation/migration)? | `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` |
 | How is the next phase (`PF`, Platform Foundations) planned? | `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` (v1.5; approved — `SIG-EP-PF` signed 2026-12-19) |
@@ -47,9 +47,12 @@ see below). No fourth directory.
   commit `e9fd30d`, 2026-12-16; the earlier "Draft for Approval" wording here was stale. Item-level tags
   inside the SAD are unchanged — see `sad-0.8-status.md`). `SAD/historical/SAD_v2-1.md` is the explicit, labelled superseded version.
   `SAD/resources/` holds supporting function/module analysis.
-- `General_plans/rising_up/MVP_Implementation_Plan.md` — owner-accepted MVP scope, decisions D-1..D-10
-  and sequencing, with its historical authority notices intact. `General_plans/` contains nothing but
-  `rising_up/`.
+- `General_plans/rising_up/rising_up.md` — the accepted general plan (MIP-BL v2.0, `SIG-MIP` signed
+  2026-12-24, owner signature at the end of the document): scope, phase names (`P0`, `PF`, `P1..P8`),
+  sequencing, gates and conflicts `CF-01..CF-15`.
+- `General_plans/rising_up/MVP_Implementation_Plan.md` — superseded, not approved (owner decision
+  2026-12-24); kept as a historical record (amendment log, decisions D-1..D-10 as written) with its
+  authority notices intact. `General_plans/` contains nothing but `rising_up/`.
 - `Mini_plans/phase-0-kernel/plan.md` — the Phase 0 kernel TDD plan (execution plan for Phase 0; Phase 0 closed 2026-12-16; plan body not edited).
 - `Mini_plans/phase-0-remediation/plan.md` — the accepted Phase 0 migration/remediation execution
   plan (v1.1, activated by the owner on 2026-12-04). It is a distinct accepted plan, not a
@@ -190,7 +193,7 @@ consumer audit and is out of scope for the documentation reorganization.
   name as a grandfathered exception (it is referenced by tests, reports and the decisions logs).
   The earlier naming discrepancy recorded in `how_to_build/policies/adr-process.md` was resolved
   on 2026-12-21 in favour of SAD §10.2.
-- Keep the existing names of authoritative documents (`BRD.md`, `SAD_v3.2.md`,
+- Keep the existing names of authoritative documents (`BRD.md`, `SAD_v3.2.md`, `rising_up.md`,
   `MVP_Implementation_Plan.md`, `Phase0_Kernel_TDD_Plan.md` as `phase-0-kernel/plan.md`).
 
 ## Plans, reports and audits are different

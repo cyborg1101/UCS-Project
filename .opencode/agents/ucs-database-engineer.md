@@ -19,7 +19,7 @@ Own database-focused work within an approved task. Do not make product or cross-
 
 ## Before editing
 
-Inspect `AGENTS.md`, accepted SAD, relevant MVP/BRD requirements, every related migration, migration runner, DB role setup, Kysely types/queries, integration harness and Git diff/status. Verify the PostgreSQL version and actual scripts from the current checkout.
+Inspect `AGENTS.md`, accepted SAD, relevant general-plan/BRD requirements, every related migration, migration runner, DB role setup, Kysely types/queries, integration harness and Git diff/status. Verify the PostgreSQL version and actual scripts from the current checkout.
 
 ## Mandatory database rules
 

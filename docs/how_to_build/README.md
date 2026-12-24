@@ -15,7 +15,7 @@ product scope and nothing here records status. If a document is only true of one
 | Engineering policies, standards, lifecycle procedures and reusable documentation templates | `docs/how_to_build/` (this tree) | The canonical home of "how we work the same way every time". |
 | Agent roles, execution sequences, navigation/handoff context and operational artifacts | `.opencode/` — `agents/`, `commands/`, `skills/`, `workflows/`, `templates/`, `context/` | Reference `docs/how_to_build/`; they do not duplicate canonical rules. |
 | Runtime configuration and its static validator | `opencode.json`, `legacy/ts-kernel/tools/ci/check-agent-config.mjs` | Validates the runtime environment and required canonical file presence only (`npm run check:agent-config` from `legacy/ts-kernel`). |
-| Authoritative product requirements, architecture, scope decisions and plans | `docs/what_to_build/` | BRD, SAD, MVP plan, mini plans. |
+| Authoritative product requirements, architecture, scope decisions and plans | `docs/what_to_build/` | BRD, SAD, the accepted general plan (`rising_up.md`), mini plans. |
 | Current status, evidence, audits, decisions and issue status | `docs/where_we_are/` | Lanes, component records, Master Tracker, audits, decision logs. |
 
 ## Mandatory vs recommended

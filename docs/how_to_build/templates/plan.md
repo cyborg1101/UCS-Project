@@ -11,7 +11,7 @@
 | Field | Value |
 |---|---|
 | Plan ID | `<P0-…>` |
-| Parent General plan | `what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Status | `draft` \| `accepted` (owner + date) |
 | Owner | <role> |
 | Supersedes / superseded by | <plan id \| none> |

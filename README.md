@@ -113,7 +113,7 @@ contracts/                      error codes, events, openapi, realtime, sync, te
 db/                             bootstrap roles, hardening, migrations, seeds, tests
 deploy/compose/compose.dev.yaml PostgreSQL 17 + PgBouncer 1.23.1 (images pinned by digest)
 tools/                          dev bootstrap, gate negative proofs (`tools/dev/prove_gates.py`)
-docs/                           BRD, SAD, MVP plan, mini plans, current-state records
+docs/                           BRD, SAD, general plan, mini plans, current-state records
 .opencode/                      agent kit (agents, commands, skills, context, templates, workflows)
 justfile                        coordination layer: check, test, gen, gen-check, fmt, clippy, dev-up, …
 ```
@@ -125,7 +125,7 @@ justfile                        coordination layer: check, test, gen, gen-check,
 | Concern | Path |
 |---|---|
 | Documentation navigation | `docs/README.md` |
-| Accepted MVP scope and sequencing | `docs/what_to_build/General_plans/rising_up/MVP_Implementation_Plan.md` |
+| Accepted general plan: scope, phases and sequencing | `docs/what_to_build/General_plans/rising_up/rising_up.md` (MIP-BL v2.0, `SIG-MIP` signed 2026-12-24) |
 | Functional/business requirements | `docs/what_to_build/BRD/BRD.md` |
 | Target architecture (binding SAD v3.2) | `docs/what_to_build/SAD/SAD_v3.2.md` |
 | Phase 0 plans (closed 2026-12-16) | `docs/what_to_build/Mini_plans/phase-0-kernel/plan.md`, `docs/what_to_build/Mini_plans/phase-0-remediation/plan.md` |
@@ -242,7 +242,7 @@ cd legacy/ts-kernel && npm ci && npm run check
 
 ### Guardrails for the next agent
 
-- Use `SAD_v3.2.md`, the accepted MVP plan, the BRD and the PF plan; never `SAD_v3.md`.
+- Use `SAD_v3.2.md`, the accepted general plan (`rising_up.md`), the BRD and the PF plan; never `SAD_v3.md` or the superseded `MVP_Implementation_Plan.md`.
 - Do not weaken RLS, grants, tests, or architecture checks to get green.
 - Do not use superuser/owner connections to prove application tenant isolation.
 - Do not edit applied migrations; add corrective ones.
