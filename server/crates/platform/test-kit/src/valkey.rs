@@ -1,6 +1,7 @@
 //! Standalone Valkey container helper for cache integration tests
 //! (plan §7.2, `DEC-PF-02`; `CCH-01..05`, `CCH-07`).
 
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -59,7 +60,7 @@ fn wait_for_tcp(
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let deadline = Instant::now() + timeout;
     loop {
-        if TcpStream::connect_timeout(&addr, Duration::from_secs(2)).is_ok() {
+        if ping(addr) {
             return Ok(());
         }
         if Instant::now() >= deadline {
@@ -76,10 +77,32 @@ fn wait_for_tcp(
                 .collect::<Vec<_>>()
                 .join(" | ");
             return Err(format!(
-                "valkey: port {port} did not open within {timeout:?}; logs: {tail}"
+                "valkey: port {port} did not answer PING within {timeout:?}; logs: {tail}"
             )
             .into());
         }
         thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// Send a RESP `PING` and expect `+PONG`: an open TCP port alone does not mean
+/// Valkey is ready to serve commands.
+fn ping(addr: SocketAddr) -> bool {
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(2)) else {
+        return false;
+    };
+    if stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .is_err()
+    {
+        return false;
+    }
+    if stream.write_all(b"*1\r\n$4\r\nPING\r\n").is_err() {
+        return false;
+    }
+    let mut buffer = [0u8; 16];
+    match stream.read(&mut buffer) {
+        Ok(count) => buffer[..count].windows(5).any(|window| window == b"+PONG"),
+        Err(_) => false,
     }
 }
