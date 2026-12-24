@@ -9,3 +9,10 @@ fn db_t10_raw_pgpool_is_not_accessible_and_p05_api_compiles() {
     t.pass("tests/ui/pass/module_pool_api.rs");
     t.compile_fail("tests/ui/fail/raw_pool.rs");
 }
+
+// trace: PF-T08, K04-T06.1, SAD-11.3
+#[test]
+fn k04_t06_1_tenant_tx_hands_out_no_raw_connection_pool_or_release() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/ui/fail/tenant_tx_internals.rs");
+}

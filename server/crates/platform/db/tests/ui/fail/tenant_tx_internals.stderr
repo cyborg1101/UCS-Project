@@ -1,0 +1,17 @@
+error[E0616]: field `inner` of struct `TenantTx` is private
+ --> tests/ui/fail/tenant_tx_internals.rs:5:21
+  |
+5 |         let _ = &tx.inner;
+  |                     ^^^^^ private field
+
+error[E0609]: no field `pool` on type `&mut TenantTx`
+ --> tests/ui/fail/tenant_tx_internals.rs:6:21
+  |
+6 |         let _ = &tx.pool;
+  |                     ^^^^ unknown field
+
+error[E0609]: no field `release` on type `&mut TenantTx`
+ --> tests/ui/fail/tenant_tx_internals.rs:7:21
+  |
+7 |         let _ = &tx.release;
+  |                     ^^^^^^^ unknown field
