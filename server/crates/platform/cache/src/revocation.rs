@@ -13,6 +13,12 @@ use crate::{CacheError, LocalLru};
 
 /// Periodic authoritative revocation sync interval (SAD 14.3: every 5 s).
 pub const DEFAULT_REVOCATION_SYNC_INTERVAL: Duration = Duration::from_secs(5);
+/// Upper bound on one Pub/Sub connect or subscribe attempt.
+const PUBSUB_OPERATION_TIMEOUT: Duration = Duration::from_secs(5);
+/// First wait before reconnecting the Pub/Sub stream after a failure.
+const PUBSUB_RECONNECT_BACKOFF: Duration = Duration::from_millis(500);
+/// Largest wait between Pub/Sub reconnect attempts (capped backoff).
+const PUBSUB_MAX_BACKOFF: Duration = Duration::from_secs(5);
 
 /// The authoritative revocation list source (`identity.token_revocation` in
 /// green; SAD 14.1, X-08).
@@ -20,6 +26,20 @@ pub const DEFAULT_REVOCATION_SYNC_INTERVAL: Duration = Duration::from_secs(5);
 pub trait RevocationSource: Send + Sync {
     /// The currently revoked ids from the source of truth.
     async fn revoked_ids(&self) -> Result<Vec<String>, CacheError>;
+}
+
+async fn subscribe(pubsub_url: &str, channel: &str) -> Result<redis::aio::PubSub, CacheError> {
+    let client = redis::Client::open(pubsub_url)
+        .map_err(|error| CacheError::Unavailable(format!("invalid Valkey URL: {error}")))?;
+    let mut pubsub = tokio::time::timeout(PUBSUB_OPERATION_TIMEOUT, client.get_async_pubsub())
+        .await
+        .map_err(|_| CacheError::Unavailable("Valkey Pub/Sub connect timed out".to_string()))?
+        .map_err(|error| CacheError::Unavailable(error.to_string()))?;
+    tokio::time::timeout(PUBSUB_OPERATION_TIMEOUT, pubsub.subscribe(channel))
+        .await
+        .map_err(|_| CacheError::Unavailable("Valkey Pub/Sub subscribe timed out".to_string()))?
+        .map_err(|error| CacheError::Unavailable(error.to_string()))?;
+    Ok(pubsub)
 }
 
 /// Pub/Sub pulse plus periodic sync for the local revocation (first `jti`)
@@ -60,43 +80,22 @@ impl RevocationPulse {
         }
     }
 
-    /// Subscribe to Pub/Sub and start the background invalidation and periodic
-    /// sync tasks (`CCH-07`).
+    /// Start the periodic authoritative sync and the Pub/Sub invalidation
+    /// listener. The two paths are independent: if Valkey is unavailable at
+    /// startup the periodic PostgreSQL sync still runs and the listener
+    /// reconnects with capped backoff (SAD 14.4, ADR-40; `CCH-07`).
     pub async fn start(
         self: &Arc<Self>,
         source: Arc<dyn RevocationSource>,
     ) -> Result<(), CacheError> {
-        let client = redis::Client::open(self.pubsub_url.as_str())
+        // Validate the URL eagerly; a malformed URL is a configuration error.
+        redis::Client::open(self.pubsub_url.as_str())
             .map_err(|error| CacheError::Unavailable(format!("invalid Valkey URL: {error}")))?;
-        let mut pubsub = client
-            .get_async_pubsub()
-            .await
-            .map_err(|error| CacheError::Unavailable(error.to_string()))?;
-        pubsub
-            .subscribe(self.channel.as_str())
-            .await
-            .map_err(|error| CacheError::Unavailable(error.to_string()))?;
 
         // Replace any tasks from an earlier `start` call.
         self.shutdown().await;
 
-        let local = Arc::clone(&self.local);
-        let pubsub_task = tokio::spawn(async move {
-            let mut messages = pubsub.on_message();
-            while let Some(message) = messages.next().await {
-                match message.get_payload::<String>() {
-                    Ok(id) => {
-                        local.remove(&id);
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, "revocation pulse message was not a string id");
-                    }
-                }
-            }
-            tracing::warn!("revocation pulse Pub/Sub stream ended");
-        });
-
-        let pulse = Arc::clone(self);
+        let weak = Arc::downgrade(self);
         let sync_source = source;
         let sync_interval = self.sync_interval;
         let sync_task = tokio::spawn(async move {
@@ -104,6 +103,9 @@ impl RevocationPulse {
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 ticker.tick().await;
+                let Some(pulse) = weak.upgrade() else {
+                    break;
+                };
                 if let Err(error) = pulse.sync_once(sync_source.as_ref()).await {
                     tracing::warn!(
                         %error,
@@ -113,12 +115,49 @@ impl RevocationPulse {
             }
         });
 
+        let url = self.pubsub_url.clone();
+        let channel = self.channel.clone();
+        let local = Arc::clone(&self.local);
+        let pubsub_task = tokio::spawn(async move {
+            let mut backoff = PUBSUB_RECONNECT_BACKOFF;
+            loop {
+                match subscribe(&url, &channel).await {
+                    Ok(mut pubsub) => {
+                        backoff = PUBSUB_RECONNECT_BACKOFF;
+                        let mut messages = pubsub.on_message();
+                        while let Some(message) = messages.next().await {
+                            match message.get_payload::<String>() {
+                                Ok(id) => {
+                                    local.remove(&id);
+                                }
+                                Err(error) => {
+                                    tracing::warn!(
+                                        %error,
+                                        "revocation pulse message was not a string id"
+                                    );
+                                }
+                            }
+                        }
+                        tracing::warn!("revocation pulse Pub/Sub stream ended; reconnecting");
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            %error,
+                            "revocation pulse Pub/Sub subscribe failed; retrying"
+                        );
+                    }
+                }
+                tokio::time::sleep(backoff).await;
+                backoff = backoff.saturating_mul(2).min(PUBSUB_MAX_BACKOFF);
+            }
+        });
+
         let mut tasks = self
             .tasks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        tasks.push(pubsub_task);
         tasks.push(sync_task);
+        tasks.push(pubsub_task);
         Ok(())
     }
 

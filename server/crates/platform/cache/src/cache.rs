@@ -11,10 +11,11 @@ use redis::FromRedisValue;
 use crate::{CacheError, CacheKey, Ttl};
 
 /// Lua script for an atomic fixed-window counter: increment the key and set
-/// its TTL when the counter is created.
+/// its TTL when the counter is created (or repair a key that lost its TTL, so
+/// no counter can live without a TTL; SAD 14.2).
 const INCR_WINDOW_LUA: &str = r"
 local current = redis.call('INCR', KEYS[1])
-if current == 1 then
+if current == 1 or redis.call('TTL', KEYS[1]) < 0 then
   redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
 return current
@@ -90,11 +91,26 @@ impl ValkeyCache {
         let mut connection = self.connection().await?;
         match tokio::time::timeout(self.timeout, cmd.query_async::<T>(&mut connection)).await {
             Ok(Ok(value)) => Ok(value),
-            Ok(Err(error)) => Err(CacheError::Unavailable(error.to_string())),
+            Ok(Err(error)) => Err(classify_redis_error(error)),
             Err(_) => Err(CacheError::Unavailable(
                 "Valkey command timed out".to_string(),
             )),
         }
+    }
+}
+
+/// Map a client error to the classified cache error: transport/timeout errors
+/// are retryable outages (`Unavailable`), while server, protocol or
+/// configuration errors are a `Backend` failure that a retry will not fix.
+fn classify_redis_error(error: redis::RedisError) -> CacheError {
+    if error.is_io_error()
+        || error.is_connection_dropped()
+        || error.is_timeout()
+        || error.is_unrecoverable_error()
+    {
+        CacheError::Unavailable(error.to_string())
+    } else {
+        CacheError::Backend(error.to_string())
     }
 }
 
@@ -158,22 +174,29 @@ impl Cache for ValkeyCache {
 /// it with `ttl`, and return it (SAD 14.1; `CCH-01`).
 ///
 /// When the cache is unavailable the caller still continues with `source`
-/// (SAD 14.4; `CCH-03`).
-pub async fn cache_aside<C, F, Fut>(
+/// (SAD 14.4; `CCH-03`). The source has its own error type `E`, so a source
+/// failure keeps its domain meaning; cache errors never replace it.
+pub async fn cache_aside<C, F, Fut, E>(
     cache: &C,
     key: &CacheKey,
     ttl: Ttl,
     source: F,
-) -> Result<Vec<u8>, CacheError>
+) -> Result<Vec<u8>, E>
 where
     C: Cache + ?Sized,
     F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<Vec<u8>, CacheError>>,
+    Fut: std::future::Future<Output = Result<Vec<u8>, E>>,
 {
-    if let Ok(Some(value)) = cache.get(key).await {
-        return Ok(value);
+    match cache.get(key).await {
+        Ok(Some(value)) => return Ok(value),
+        Ok(None) => {}
+        Err(error) => {
+            tracing::warn!(%error, key = %key, "cache read failed; loading from source");
+        }
     }
     let value = source().await?;
-    let _ = cache.set(key, &value, ttl).await;
+    if let Err(error) = cache.set(key, &value, ttl).await {
+        tracing::warn!(%error, key = %key, "cache write failed; returning the source value");
+    }
     Ok(value)
 }

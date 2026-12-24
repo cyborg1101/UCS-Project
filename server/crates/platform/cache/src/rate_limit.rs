@@ -150,6 +150,24 @@ struct LocalWindow {
     used: u64,
 }
 
+/// Prune expired local windows once the map reaches this many entries, so the
+/// fallback map stays bounded when a long-lived role sees many subjects.
+const LOCAL_WINDOW_PRUNE_THRESHOLD: usize = 4_096;
+/// Hard cap for live local windows; a new subject beyond the cap is denied
+/// (fail closed, never unlimited) until windows expire and are pruned.
+const LOCAL_WINDOW_HARD_CAP: usize = 65_536;
+
+fn prune_expired_windows(
+    windows: &mut HashMap<(RateLimitClass, String, String), LocalWindow>,
+    now: SystemTime,
+) {
+    windows.retain(|(class, _, _), state| {
+        now.duration_since(state.started_at)
+            .unwrap_or(Duration::ZERO)
+            < class.window()
+    });
+}
+
 /// Rate limiter backed by Valkey with a local fallback when Valkey fails
 /// (SAD 11.2, 14.4).
 pub struct RateLimiter {
@@ -239,10 +257,27 @@ impl RateLimiter {
                 1,
             );
             let ttl = Ttl::new(window);
-            if let (Ok(key), Ok(ttl)) = (key, ttl) {
-                if let Ok(count) = remote.incr_window(&key, ttl).await {
-                    let used = u64::try_from(count).unwrap_or(u64::MAX);
-                    return decision_for_used(limit, used, retry_after_seconds(window));
+            match (key, ttl) {
+                (Ok(key), Ok(ttl)) => match remote.incr_window(&key, ttl).await {
+                    Ok(count) => {
+                        let used = u64::try_from(count).unwrap_or(u64::MAX);
+                        return decision_for_used(limit, used, retry_after_seconds(window));
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            %error,
+                            class = class.entity(),
+                            "rate limiter remote check failed; using the local fallback"
+                        );
+                    }
+                },
+                (Err(error), _) | (_, Err(error)) => {
+                    tracing::warn!(
+                        %error,
+                        class = class.entity(),
+                        subject,
+                        "invalid rate-limit key or TTL; using the local fallback"
+                    );
                 }
             }
         }
@@ -261,6 +296,18 @@ impl RateLimiter {
         let now = self.clock.now();
         let key = (class, tenant_id.to_string(), subject.to_string());
         let mut guard = self.local.lock().unwrap_or_else(PoisonError::into_inner);
+        if guard.len() >= LOCAL_WINDOW_PRUNE_THRESHOLD {
+            prune_expired_windows(&mut guard, now);
+        }
+        if !guard.contains_key(&key) && guard.len() >= LOCAL_WINDOW_HARD_CAP {
+            drop(guard);
+            return RateLimitDecision {
+                allowed: false,
+                limit,
+                remaining: 0,
+                retry_after_seconds: Some(retry_after_seconds(window)),
+            };
+        }
         let state = guard.entry(key).or_insert(LocalWindow {
             started_at: now,
             used: 0,
@@ -310,8 +357,34 @@ impl RateLimiter {
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use super::{RateLimitClass, RateLimitConfig};
-    use std::time::Duration;
+    use super::{RateLimitClass, RateLimitConfig, RateLimiter, LOCAL_WINDOW_PRUNE_THRESHOLD};
+    use crate::CacheClock;
+    use std::sync::{Arc, Mutex, PoisonError};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    #[derive(Debug)]
+    struct AdvancingClock {
+        at: Mutex<SystemTime>,
+    }
+
+    impl AdvancingClock {
+        fn new() -> Self {
+            Self {
+                at: Mutex::new(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
+            }
+        }
+
+        fn advance(&self, by: Duration) {
+            let mut at = self.at.lock().unwrap_or_else(PoisonError::into_inner);
+            *at += by;
+        }
+    }
+
+    impl CacheClock for AdvancingClock {
+        fn now(&self) -> SystemTime {
+            *self.at.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
 
     // trace: PF-T09, CCH-04, CCH-05, SAD-11.2
     #[test]
@@ -364,5 +437,44 @@ mod tests {
 
         let defaulted = RateLimitConfig::default();
         assert_eq!(defaulted.limit_for("tenant-aa", RateLimitClass::Api), 120);
+    }
+
+    // trace: PF-T09, CCH-05, SAD-11.2, SAD-14.4
+    #[test]
+    fn local_fallback_windows_are_pruned_when_expired() {
+        let clock = Arc::new(AdvancingClock::new());
+        let limiter = RateLimiter::new(None, RateLimitConfig::new(), clock.clone(), "test");
+        for index in 0..=LOCAL_WINDOW_PRUNE_THRESHOLD {
+            let subject = format!("user-{index}");
+            let decision = limiter.check_local(
+                RateLimitClass::Api,
+                "tenant-aa",
+                &subject,
+                120,
+                Duration::from_secs(60),
+            );
+            assert!(
+                decision.allowed,
+                "a fresh local window allows the first call"
+            );
+        }
+        clock.advance(Duration::from_secs(61));
+        let decision = limiter.check_local(
+            RateLimitClass::Api,
+            "tenant-aa",
+            "user-fresh",
+            120,
+            Duration::from_secs(60),
+        );
+        assert!(decision.allowed);
+        let size = limiter
+            .local
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len();
+        assert!(
+            size <= 1,
+            "expired local windows must be pruned at the threshold, got {size}"
+        );
     }
 }
