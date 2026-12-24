@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use ums_observability::metrics::{Metrics, P05_VIOLATIONS_TOTAL};
 
 tokio::task_local! {
-    static IN_TX: ();
+    pub(crate) static IN_TX: ();
 }
 
 /// How `assert_outside_tx` reacts to a violation.

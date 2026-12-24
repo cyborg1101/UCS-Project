@@ -190,6 +190,26 @@ def sql_fixtures() -> None:
       "SET search_path = exam;\n")
     w(d / "xtask/sql-policy.toml", policy_require)
 
+    # SQL-SET-SESSION in a Rust file (DB-T15): session-level SET in a string literal.
+    d = base / "set-session-rust"
+    w(d / "db/migrations/exam/V202601010000__expand_init_exam.sql",
+      "SET LOCAL lock_timeout = '2s';\nCREATE SCHEMA IF NOT EXISTS exam;\n")
+    w(d / "xtask/sql-policy.toml", policy_require)
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "pub async fn leak(conn: &mut sqlx::PgConnection) {\n"
+      "    let _ = sqlx::query(\"SET search_path = exam\").execute(conn).await;\n"
+      "}\n")
+
+    # SQL-LISTEN in a Rust file (DB-T15): LISTEN/NOTIFY is prohibited (§13.2).
+    d = base / "listen-rust"
+    w(d / "db/migrations/exam/V202601010000__expand_init_exam.sql",
+      "SET LOCAL lock_timeout = '2s';\nCREATE SCHEMA IF NOT EXISTS exam;\n")
+    w(d / "xtask/sql-policy.toml", policy_require)
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "pub async fn subscribe(conn: &mut sqlx::PgConnection) {\n"
+      "    let _ = sqlx::query(\"LISTEN exam_events\").execute(conn).await;\n"
+      "}\n")
+
     # SQL-SECDEF-SEARCHPATH: SECURITY DEFINER without the pinned search_path.
     d = base / "secdef-searchpath"
     w(d / "db/migrations/exam/V202601010000__expand_init_exam.sql",
@@ -217,6 +237,26 @@ def sql_fixtures() -> None:
       "SET search_path = pg_catalog, exam AS $$ SELECT 1 $$;\n"
       "REVOKE ALL ON FUNCTION exam.f() FROM PUBLIC;\n")
     w(d / "xtask/sql-policy.toml", policy_require)
+    # Allowed Rust constructs must not trip the scan: `SET LOCAL`,
+    # `set_config(..., true)`, an `UPDATE ... SET` continuation line, and
+    # SET/LISTEN words inside Rust comments.
+    w(d / "server/crates/modules/exam/src/lib.rs",
+      "//! Allowed constructs only; comments naming SET or LISTEN are ignored.\n"
+      "pub async fn allowed(conn: &mut sqlx::PgConnection) {\n"
+      "    // SET search_path = exam; LISTEN exam_events;\n"
+      "    let _ = sqlx::query(\"SELECT set_config('app.tenant_id', $1, true)\")\n"
+      "        .execute(conn)\n"
+      "        .await;\n"
+      "    let _ = sqlx::query(\"SET LOCAL lock_timeout = '2s'\")\n"
+      "        .execute(conn)\n"
+      "        .await;\n"
+      "    let _ = sqlx::query(\"UPDATE exam.exam_paper\\nSET title = $1\")\n"
+      "        .execute(conn)\n"
+      "        .await;\n"
+      "    let _ = sqlx::query(\"SELECT current_setting('app.tenant_id', true)\")\n"
+      "        .execute(conn)\n"
+      "        .await;\n"
+      "}\n")
 
 
 def migrate_fixtures() -> None:

@@ -1,0 +1,3 @@
+[security_definer]
+search_path_mode = "REQUIRE"
+search_path = "pg_catalog, exam"

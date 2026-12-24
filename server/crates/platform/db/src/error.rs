@@ -27,6 +27,8 @@ pub enum DbError {
     LeaseLost,
     /// Nested `tenant_tx()` calls are not allowed.
     NestedTransaction,
+    /// A lease name, holder id or TTL argument is invalid.
+    InvalidLease(String),
 }
 
 impl DbError {
@@ -44,6 +46,7 @@ impl DbError {
             Self::QueryFailed => "query_failed",
             Self::LeaseLost => "lease_lost",
             Self::NestedTransaction => "nested_transaction",
+            Self::InvalidLease(_) => "invalid_lease",
         }
     }
 
@@ -85,6 +88,7 @@ impl fmt::Display for DbError {
             Self::QueryFailed => f.write_str("database query failed"),
             Self::LeaseLost => f.write_str("lease lost or stale epoch"),
             Self::NestedTransaction => f.write_str("nested tenant transaction"),
+            Self::InvalidLease(reason) => write!(f, "invalid lease argument: {reason}"),
         }
     }
 }

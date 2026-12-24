@@ -35,6 +35,9 @@ CASES = [
     ("check-sql", "sql/force-rls", "SQL-FORCE-RLS", 43),
     ("check-sql", "sql/listen", "SQL-LISTEN", 43),
     ("check-sql", "sql/set-session", "SQL-SET-SESSION", 43),
+    # DB-T15 (PF-T08): session SET / LISTEN in Rust string literals.
+    ("check-sql", "sql/set-session-rust", "SQL-SET-SESSION", 43),
+    ("check-sql", "sql/listen-rust", "SQL-LISTEN", 43),
     ("check-sql", "sql/secdef-searchpath", "SQL-SECDEF-SEARCHPATH", 43),
     ("check-sql", "sql/secdef-public", "SQL-SECDEF-PUBLIC", 43),
     ("migrate", "migrate/duplicate-stamp", "MIGRATE-DUPLICATE-TIMESTAMP", 44),
