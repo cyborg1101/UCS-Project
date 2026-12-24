@@ -60,15 +60,15 @@ From the plan §5.7 and task card `PF-T09` (quoted):
 
 | # | Criterion (plan wording) | Evidence that settles it |
 |---|---|---|
-| AC-1 | `CCH-01` Cache-aside: a miss reads from the source and stores; a hit does not read the source | pending |
-| AC-2 | `CCH-02` `set_nx_ex` twice on one key: first `true`, second `false` | pending |
-| AC-3 | `CCH-03` Valkey stopped: `get` returns a classified error within a short timeout; the caller continues without cache | pending |
-| AC-4 | `CCH-04` Request 121 within one minute for (tenant, user) gets 429 + `Retry-After` | pending |
-| AC-5 | `CCH-05` With Valkey stopped, the limiter switches to the local limit and never becomes unlimited | pending |
-| AC-6 | `CCH-06` LRU: 60 s TTL expiry with an injected clock (no sleep) | pending |
-| AC-7 | `CCH-07` Revocation pulse: a Pub/Sub message invalidates the local entry; if the message is lost, the periodic sync catches it within 5 s | pending |
-| AC-8 | `CCH-09` Every key written carries a TTL (wrapper rejects TTL-less writes) | pending |
-| AC-9 | `PF-T09` done-when: "tests green; no code treats Valkey as a source of truth (every failed `get` has a fallback path, confirmed by review and `CCH-03`)." | pending |
+| AC-1 | `CCH-01` Cache-aside: a miss reads from the source and stores; a hit does not read the source | test `cch_01_cache_aside_miss_loads_and_stores_and_hit_does_not_call_source` in `tests/cch_01_07_09.rs` (red `0cb422ef`, green `4c4319a6`); container test **BLOCKED locally** (no Docker), CI pending on `4c4319a6` |
+| AC-2 | `CCH-02` `set_nx_ex` twice on one key: first `true`, second `false` | test `cch_02_set_nx_ex_twice_first_true_second_false`; `ValkeyCache::set_nx_ex` uses `SET ... NX EX`; BLOCKED locally, CI pending on `4c4319a6` |
+| AC-3 | `CCH-03` Valkey stopped: `get` returns a classified error within a short timeout; the caller continues without cache | test `cch_03_valkey_stopped_get_returns_classified_error_within_short_timeout_and_caller_continues`; `ValkeyCache` maps errors/timeouts to `CacheError::Unavailable`; `cache_aside` falls back to `source` on any cache error (`cache.rs`); BLOCKED locally, CI pending on `4c4319a6` |
+| AC-4 | `CCH-04` Request 121 within one minute for (tenant, user) gets 429 + `Retry-After` | test `cch_04_rate_limit_121st_request_within_minute_is_429_with_retry_after`; `RateLimiter::check` uses `incr_window` and returns `429` + `retry_after_seconds`; `check_exempt(exempt=true)` allowed; BLOCKED locally, CI pending on `4c4319a6` |
+| AC-5 | `CCH-05` With Valkey stopped, the limiter switches to the local limit and never becomes unlimited | test `cch_05_valkey_stopped_limiter_uses_local_limit_and_is_never_unlimited`; `RateLimiter::check_local` uses injected `CacheClock` and `limit_for`; BLOCKED locally, CI pending on `4c4319a6` |
+| AC-6 | `CCH-06` LRU: 60 s TTL expiry with an injected clock (no sleep) | unit tests `lru::tests::cch_06_lru_expires_after_permission_scope_ttl_with_injected_clock` and `cch_06_lru_evicts_oldest_entries_at_capacity`: `cargo test -p ums-cache --lib` **PASS** locally (6 passed) on `4c4319a6` |
+| AC-7 | `CCH-07` Revocation pulse: a Pub/Sub message invalidates the local entry; if the message is lost, the periodic sync catches it within 5 s | test `cch_07_revocation_pulse_pubsub_invalidates_local_and_periodic_sync_catches_lost_message`; `RevocationPulse::start` subscribes via `get_async_pubsub`, spawns Pub/Sub listener + periodic `sync_once` every `sync_interval` (5 s default); BLOCKED locally, CI pending on `4c4319a6` |
+| AC-8 | `CCH-09` Every key written carries a TTL (wrapper rejects TTL-less writes) | unit tests `key::tests::cch_09_ttl_rejects_zero_and_accepts_positive` and `cache_key_new_rejects_invalid_segments_and_formats_valid_key`: `cargo test -p ums-cache --lib` **PASS** locally on `4c4319a6`; every `set`/`set_nx_ex`/`incr_window` requires `Ttl` |
+| AC-9 | `PF-T09` done-when: "tests green; no code treats Valkey as a source of truth (every failed `get` has a fallback path, confirmed by review and `CCH-03`)." | **pending**: unit tests green locally; container tests pending CI on `4c4319a6`; code-level check: `cache_aside` ignores cache read/write errors and calls `source`; `RateLimiter` falls back to local on remote error; independent review not yet completed (subagent provider free-usage limit reached) |
 
 `CCH-08` (Compose restart of the Valkey primary, automatic reconnect, no panic) is in `PF-T20` and is
 not accepted by `PF-T09`.
