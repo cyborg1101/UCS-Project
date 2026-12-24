@@ -69,3 +69,29 @@ fn cry_04_aead_empty_plaintext_round_trip() {
     let opened = aead_open(&dek, b"", &sealed).expect("open empty");
     assert!(opened.is_empty());
 }
+
+// trace: PF-T15, CRY-04, CRY-07, CFG-06, SAD-15.4
+#[test]
+fn cry_04_dek_secret_bytes_round_trip_and_length_check() {
+    use ums_config::Secret;
+
+    let dek = Dek::from_bytes([0x2a_u8; 32]);
+    assert_eq!(dek.expose_bytes(), &[0x2a_u8; 32]);
+
+    let rebuilt =
+        Dek::from_secret_bytes(Secret::new(vec![0x2a_u8; 32])).expect("32 bytes form a DEK");
+    let sealed = aead_seal(&rebuilt, b"aad", b"payload").expect("seal with rebuilt DEK");
+    assert_eq!(
+        aead_open(&dek, b"aad", &sealed).expect("original DEK opens it"),
+        b"payload"
+    );
+
+    assert!(matches!(
+        Dek::from_secret_bytes(Secret::new(vec![0_u8; 31])),
+        Err(CryptoError::InvalidKey)
+    ));
+    assert!(matches!(
+        Dek::from_secret_bytes(Secret::new(vec![0_u8; 33])),
+        Err(CryptoError::InvalidKey)
+    ));
+}
