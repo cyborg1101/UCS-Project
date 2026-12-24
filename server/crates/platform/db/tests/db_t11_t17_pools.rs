@@ -20,6 +20,12 @@ fn runtime() -> tokio::runtime::Runtime {
         .expect("tokio runtime")
 }
 
+async fn connect_pool(settings: &ums_config::DbSettings, spec: &PoolSpec) -> ModulePool {
+    let result = ModulePool::connect(settings, spec).await;
+    assert!(result.is_ok(), "assertion connect failed: {result:?}");
+    result.expect("checked Ok")
+}
+
 // trace: PF-T06, DB-T11, SAD-13.3
 #[test]
 fn db_t11_interactive_statement_timeout_is_five_seconds() {
@@ -29,9 +35,7 @@ fn db_t11_interactive_statement_timeout_is_five_seconds() {
     let spec = PoolSpec::new(ModuleName::Kernel, 2, TxProfile::Interactive);
     let rt = runtime();
     rt.block_on(async {
-        let pool = ModulePool::connect(&settings, &spec)
-            .await
-            .expect("connect through PgBouncer");
+        let pool = connect_pool(&settings, &spec).await;
         let mut tx = pool
             .begin(TxProfile::Interactive)
             .await
@@ -66,9 +70,7 @@ fn db_t12_pool_exhaustion_fails_after_borrow_timeout_with_503_retry_after() {
     let spec = PoolSpec::new(ModuleName::Kernel, 1, TxProfile::Interactive);
     let rt = runtime();
     rt.block_on(async {
-        let pool = ModulePool::connect(&settings, &spec)
-            .await
-            .expect("connect through PgBouncer");
+        let pool = connect_pool(&settings, &spec).await;
         let _held = pool
             .begin(TxProfile::Interactive)
             .await
@@ -106,9 +108,7 @@ fn db_t17_five_hundred_prepared_statements_through_pgbouncer() {
     let spec = PoolSpec::new(ModuleName::Kernel, 1, TxProfile::Interactive);
     let rt = runtime();
     rt.block_on(async {
-        let pool = ModulePool::connect(&settings, &spec)
-            .await
-            .expect("connect through PgBouncer");
+        let pool = connect_pool(&settings, &spec).await;
         for n in 1..=500_i64 {
             let sql = format!("SELECT {n}");
             let result = pool.query_scalar_i64(&sql).await;
