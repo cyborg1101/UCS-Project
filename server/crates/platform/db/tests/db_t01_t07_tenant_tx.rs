@@ -153,7 +153,8 @@ fn db_t03_without_tenant_setting_force_rls_returns_zero_rows_and_rejects_inserts
 
     let err = app
         .execute(
-            "INSERT INTO kernel.test_rls_item (id, tenant_id) VALUES (gen_random_uuid(), $1::uuid)",
+            "INSERT INTO kernel.test_rls_item (id, tenant_id) \
+             VALUES (gen_random_uuid(), $1::text::uuid)",
             &[&TENANT_AA],
         )
         .expect_err("insert without a tenant must be rejected");
@@ -170,7 +171,8 @@ fn db_t03_without_tenant_setting_force_rls_returns_zero_rows_and_rejects_inserts
     assert_eq!(rows, 0, "empty app.tenant_id must hide every row");
     let err = app
         .execute(
-            "INSERT INTO kernel.test_rls_item (id, tenant_id) VALUES (gen_random_uuid(), $1::uuid)",
+            "INSERT INTO kernel.test_rls_item (id, tenant_id) \
+             VALUES (gen_random_uuid(), $1::text::uuid)",
             &[&TENANT_AA],
         )
         .expect_err("insert with an empty tenant must be rejected");

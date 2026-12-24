@@ -97,8 +97,10 @@ fn dbm_04_kernel_leader_lease_has_force_rls_and_owner_only_functions() {
         let signature = format!("kernel.{name}({args})");
         let allowed: bool = app
             .query_one(
-                "SELECT has_function_privilege('app_kernel', $1::regprocedure, 'EXECUTE')",
-                &[&signature],
+                &format!(
+                    "SELECT has_function_privilege('app_kernel', '{signature}'::regprocedure, 'EXECUTE')"
+                ),
+                &[],
             )
             .expect("app_kernel EXECUTE query")
             .get(0);
