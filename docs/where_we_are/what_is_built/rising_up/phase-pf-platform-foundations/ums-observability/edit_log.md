@@ -5,4 +5,4 @@ Changes made after acceptance (or after the recorded baseline). Pre-acceptance w
 
 | Date | Change | Rationale | Behaviour affected | Verification | Commit / PR |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| 2026-12-25 | Added `ucs_audit_partition_failures_total` (`AUDIT_PARTITION_FAILURES_TOTAL`, in `ALL`, `inc_audit_partition_failure`, `audit_partition_failures_total`, Prometheus exposition) in `server/crates/platform/observability/src/metrics.rs` | `PF-T11` `ums-audit` `AUD-09` needs the canonical alert metric for failed monthly partition pre-creation (SAD §12.5, `DEC-PF-10`) | Additive metric only; `ALL` list and Prometheus output gain one counter | `cargo clippy -p ums-audit --all-targets -- -D warnings` exit 0; `cargo test -p ums-audit --lib` 8 passed; CI run `51846429404` at `dd4b35fe` success (Stage 3) | PF-T11 green commit `a6a30b28` |
