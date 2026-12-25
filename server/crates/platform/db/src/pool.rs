@@ -473,6 +473,22 @@ impl Tx<'_> {
             .map_err(map_sqlx_error)
     }
 
+    /// Run a scalar `bigint` query with text parameters.
+    pub async fn query_scalar_i64_with(
+        &mut self,
+        sql: &str,
+        binds: &[&str],
+    ) -> Result<i64, DbError> {
+        let mut query = sqlx::query_scalar::<_, i64>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
     /// Commit the transaction.
     pub async fn commit(self) -> Result<(), DbError> {
         self.inner.commit().await.map_err(map_sqlx_error)

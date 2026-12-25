@@ -4,9 +4,10 @@
 //! `DEC-PF-05` working value (a): one `{schema}.idempotency_key` table per
 //! schema, Kernel copy first).
 //!
-//! RED phase (PFP-01): the accepted public contract compiles; `claim`,
-//! `complete` and `purge_expired` return `IdemError::Db("not implemented")`
-//! until the PF-T10 green commit lands their SQL and the migration.
+//! `claim`, `complete` and `purge_expired` work on `kernel.idempotency_key`
+//! (migration `V202612251000__expand_kernel_idempotency_key.sql`) inside the
+//! caller's `tenant_tx`; `purge_expired` calls the SECURITY DEFINER
+//! `kernel.purge_expired_idempotency` function with an injected clock.
 #![forbid(unsafe_code)]
 // Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
 // dependencies remain intentional for the platform edges.

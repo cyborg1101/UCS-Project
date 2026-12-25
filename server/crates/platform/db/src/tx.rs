@@ -231,6 +231,22 @@ impl TenantTx {
             .map_err(map_sqlx_error)
     }
 
+    /// Run a nullable scalar `text` query with text parameters.
+    pub async fn query_scalar_text_with(
+        &mut self,
+        sql: &str,
+        binds: &[&str],
+    ) -> Result<Option<String>, DbError> {
+        let mut query = sqlx::query_scalar::<_, Option<String>>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner.inner)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
     /// Take a transaction-scoped advisory lock, waiting for it (SAD §13.2).
     pub async fn advisory_xact_lock(&mut self, key: i64) -> Result<(), DbError> {
         sqlx::query("SELECT pg_advisory_xact_lock($1)")

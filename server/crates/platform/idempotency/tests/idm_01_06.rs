@@ -60,6 +60,37 @@ fn hash(byte: u8) -> [u8; 32] {
     [byte; 32]
 }
 
+async fn claim_round_task(
+    pool: ModulePool,
+    ctx_aa: TxContext,
+    key: IdemKey,
+    response: StoredResponse,
+    effects: Arc<AtomicUsize>,
+) -> Result<u8, DbError> {
+    tenant_tx(&pool, &ctx_aa, async |tx: &mut TenantTx| {
+        let outcome = claim(tx, &key, hash(0x33))
+            .await
+            .map_err(|_| DbError::QueryFailed)?;
+        match outcome {
+            Claim::Fresh(token) => {
+                effects.fetch_add(1, Ordering::SeqCst);
+                complete(tx, token, &response)
+                    .await
+                    .map_err(|_| DbError::QueryFailed)?;
+                Ok(1_u8)
+            }
+            Claim::Replay(stored) => {
+                if stored != response {
+                    return Err(DbError::QueryFailed);
+                }
+                Ok(2_u8)
+            }
+            Claim::Conflict => Err(DbError::QueryFailed),
+        }
+    })
+    .await
+}
+
 // trace: PF-T10, IDM-01, SAD-11.1, DEC-11
 #[test]
 fn idm_01_first_executes_and_second_replays_identical_response_without_reexecuting() {
@@ -219,30 +250,9 @@ fn idm_03_twenty_parallel_requests_one_effect_and_nineteen_replays_twenty_times(
                 let key = key.clone();
                 let response = response.clone();
                 let effects = Arc::clone(&effects);
-                tasks.push(tokio::spawn(async move {
-                    tenant_tx(&pool, &ctx_aa, async |tx: &mut TenantTx| {
-                        let outcome = claim(tx, &key, hash(0x33))
-                            .await
-                            .map_err(|_| DbError::QueryFailed)?;
-                        match outcome {
-                            Claim::Fresh(token) => {
-                                effects.fetch_add(1, Ordering::SeqCst);
-                                complete(tx, token, &response)
-                                    .await
-                                    .map_err(|_| DbError::QueryFailed)?;
-                                Ok(1_u8)
-                            }
-                            Claim::Replay(stored) => {
-                                if stored != response {
-                                    return Err(DbError::QueryFailed);
-                                }
-                                Ok(2_u8)
-                            }
-                            Claim::Conflict => Err(DbError::QueryFailed),
-                        }
-                    })
-                    .await
-                }));
+                tasks.push(tokio::spawn(claim_round_task(
+                    pool, ctx_aa, key, response, effects,
+                )));
             }
             let mut fresh = 0_u32;
             let mut replays = 0_u32;

@@ -155,8 +155,8 @@ ALTER TABLE {schema}.idempotency_key OWNER TO owner_{schema};
 REVOKE ALL ON {schema}.idempotency_key FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON {schema}.idempotency_key TO {app_role};
 
--- purge_expired uses an injected clock and deletes across tenants (SECURITY
--- DEFINER owned by owner_{schema}; the owner_all policy lets it see every row).
+-- purge_expired uses an injected clock and deletes across tenants (an
+-- owner-rights function owned by owner_{schema}; owner_all sees every row).
 CREATE FUNCTION {schema}.purge_expired_idempotency(p_now timestamptz, p_batch integer)
 RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = {schema}, public, pg_temp AS $$
   WITH doomed AS (
