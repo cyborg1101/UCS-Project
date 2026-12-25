@@ -1,12 +1,30 @@
 //! `ums-idempotency` — idempotent command keys inside the transaction.
 //!
-//! Phase 0 scope (SAD v3.2 §10.3, plan NI-05): types, traits, and dependency
-//! edges only. No behaviour, no I/O, no domain rules.
+//! PF-T10 scope (plan §5.9; SAD v3.2 §11.1, §12.3; `DEC-11` 24 h TTL;
+//! `DEC-PF-05` working value (a): one `{schema}.idempotency_key` table per
+//! schema, Kernel copy first).
+//!
+//! RED phase (PFP-01): the accepted public contract compiles; `claim`,
+//! `complete` and `purge_expired` return `IdemError::Db("not implemented")`
+//! until the PF-T10 green commit lands their SQL and the migration.
 #![forbid(unsafe_code)]
-// Phase 0 crates encode SAD §10.3/§10.5 dependency edges with no logic (plan
-// RST-02/RST-03, NI-05); the edges are real and are enforced by `xtask
-// check-arch`, so declared-but-unreferenced dependencies are intentional.
+// Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
+// dependencies remain intentional for the platform edges.
 #![allow(unused_crate_dependencies)]
+
+mod error;
+mod key;
+mod store;
+mod types;
+
+pub use error::IdemError;
+pub use key::{IdemKey, MAX_KEY_LEN};
+pub use store::{claim, complete, purge_expired};
+pub use types::{Claim, ClaimToken, StoredResponse};
+
+/// Default idempotency-key retention in hours (`DEC-11`, approved 2026-12-18:
+/// 24 h; the legacy oracle used 48 h, intentional difference `D-03`).
+pub const DEFAULT_TTL_HOURS: i64 = 24;
 
 /// Structural marker for a capability owned by `ums-idempotency` (no logic in Phase 0).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]

@@ -10,3 +10,11 @@ workspace = true
 [dependencies]
 ums-problem = { version = "0.0.0", path = "../problem"  }
 ums-db = { version = "0.0.0", path = "../db"  }
+chrono = { workspace = true }
+
+[dev-dependencies]
+ums-config = { version = "0.0.0", path = "../config" }
+ums-test-kit = { version = "0.0.0", path = "../test-kit" }
+postgres = "0.19"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+uuid = { workspace = true }

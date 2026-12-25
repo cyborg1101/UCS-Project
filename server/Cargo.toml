@@ -92,6 +92,9 @@ async-trait = "0.1"
 # `default-features = false` avoids the `aws-lc` C/CMake build; the legacy
 # rustls-ring HTTPS client is used instead (`legacy-https-client`).
 aws-sdk-s3 = { version = "1", default-features = false, features = ["sigv4a", "http-1x", "rt-tokio", "legacy-https-client"] }
+# Added by PF-T10 (ums-idempotency, plan §5.9): `DateTime<Utc>` is the injected
+# clock type for `purge_expired` (IDM-06). Already present in Cargo.lock.
+chrono = "0.4"
 
 
 [workspace.lints.rust]

@@ -111,6 +111,83 @@ fn write_crate_pair(
     Ok(())
 }
 
+/// SQL template fragment for `{schema}.idempotency_key` (plan §5.9, §6.1;
+/// `DEC-PF-05` (a); SAD v3.2 §10.9, §11.1, §12.2–12.3).
+///
+/// `{schema}` and `{app_role}` are replaced by the generator (`PF-T19`). The
+/// Kernel copy uses `schema = kernel` and `app_role = app_kernel`.
+pub const IDEMPOTENCY_SQL_TEMPLATE: &str = r#"-- {schema}.idempotency_key (in-transaction idempotency, SAD §11.1; DEC-11 24 h TTL)
+SET LOCAL lock_timeout = '2s';
+
+CREATE TABLE {schema}.idempotency_key (
+  tenant_id       uuid NOT NULL,
+  key             text NOT NULL,
+  request_hash    bytea NOT NULL CHECK (octet_length(request_hash) = 32),
+  status          text NOT NULL CHECK (status IN ('pending', 'completed')),
+  response_status integer,
+  response_body   bytea,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  expires_at      timestamptz NOT NULL,
+  PRIMARY KEY (tenant_id, key),
+  CONSTRAINT idempotency_key_length CHECK (length(key) BETWEEN 1 AND 255),
+  CONSTRAINT idempotency_key_completed CHECK (
+    status = 'pending' OR (response_status IS NOT NULL AND response_body IS NOT NULL)
+  )
+);
+
+ALTER TABLE {schema}.idempotency_key ENABLE ROW LEVEL SECURITY;
+ALTER TABLE {schema}.idempotency_key FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON {schema}.idempotency_key
+  USING (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid))
+  WITH CHECK (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid));
+
+CREATE POLICY owner_all ON {schema}.idempotency_key
+  TO owner_{schema}
+  USING (true)
+  WITH CHECK (true);
+
+CREATE INDEX idempotency_key_expires_at_idx
+  ON {schema}.idempotency_key (tenant_id, expires_at);
+
+ALTER TABLE {schema}.idempotency_key OWNER TO owner_{schema};
+
+REVOKE ALL ON {schema}.idempotency_key FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON {schema}.idempotency_key TO {app_role};
+
+-- purge_expired uses an injected clock and deletes across tenants (SECURITY
+-- DEFINER owned by owner_{schema}; the owner_all policy lets it see every row).
+CREATE FUNCTION {schema}.purge_expired_idempotency(p_now timestamptz, p_batch integer)
+RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = {schema}, public, pg_temp AS $$
+  WITH doomed AS (
+    SELECT tenant_id, key FROM {schema}.idempotency_key
+     WHERE expires_at <= p_now
+     ORDER BY expires_at
+     LIMIT greatest(p_batch, 0)
+     FOR UPDATE SKIP LOCKED
+  ), deleted AS (
+    DELETE FROM {schema}.idempotency_key k
+     USING doomed d
+     WHERE k.tenant_id = d.tenant_id AND k.key = d.key
+    RETURNING 1
+  )
+  SELECT count(*)::integer FROM deleted
+$$;
+ALTER FUNCTION {schema}.purge_expired_idempotency(timestamptz, integer) OWNER TO owner_{schema};
+REVOKE ALL ON FUNCTION {schema}.purge_expired_idempotency(timestamptz, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION {schema}.purge_expired_idempotency(timestamptz, integer) TO {app_role};
+"#;
+
+/// Render the idempotency template for a concrete schema and app role.
+#[must_use]
+pub fn idempotency_sql(schema: &str, app_role: &str) -> String {
+    let owner_role = format!("owner_{schema}");
+    IDEMPOTENCY_SQL_TEMPLATE
+        .replace("{schema}", schema)
+        .replace("{app_role}", app_role)
+        .replace("{owner_schema}", &owner_role)
+}
+
 #[cfg(test)]
 mod tests {
     // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
@@ -118,7 +195,7 @@ mod tests {
     // test asserts that nothing was written, and a panic is how that assertion fails.
     #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-    use super::{new_module, Generation};
+    use super::{idempotency_sql, new_module, Generation};
 
     #[test]
     fn refuses_a_seventeenth_module() {
@@ -129,5 +206,26 @@ mod tests {
             Generation::Refused(why) => assert!(why[0].contains("§10.7")),
             Generation::Written(files) => panic!("unexpectedly wrote {files:?}"),
         }
+    }
+
+    // trace: PF-T10, IDM-01, DBM-04, SAD-11.1, DEC-PF-05
+    #[test]
+    fn idempotency_template_renders_force_rls_tenant_policy_and_purge() {
+        let sql = idempotency_sql("kernel", "app_kernel");
+        assert!(sql.contains("CREATE TABLE kernel.idempotency_key"));
+        assert!(!sql.contains("FOREIGN"));
+        assert!(sql.contains("PRIMARY KEY (tenant_id, key)"));
+        assert!(sql.contains("ENABLE ROW LEVEL SECURITY"));
+        assert!(sql.contains("FORCE ROW LEVEL SECURITY"));
+        assert!(sql.contains("NULLIF(current_setting('app.tenant_id', true), '')::uuid"));
+        assert!(sql.contains("ALTER TABLE kernel.idempotency_key OWNER TO owner_kernel"));
+        assert!(sql.contains(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON kernel.idempotency_key TO app_kernel"
+        ));
+        assert!(sql.contains("GRANT EXECUTE ON FUNCTION kernel.purge_expired_idempotency(timestamptz, integer) TO app_kernel"));
+        assert!(sql.contains("SET search_path = kernel, public, pg_temp"));
+        assert!(!sql.contains("{schema}"));
+        assert!(!sql.contains("{app_role}"));
+        assert!(!sql.contains("{owner_schema}"));
     }
 }
