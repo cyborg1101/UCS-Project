@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-26 | Local Rust build env restored (zig cc wrapper + response-file handling); `ums-audit` local checks now pass | `cargo test -p ums-audit --lib` 8 passed; `cargo clippy -p ums-audit --all-targets -- -D warnings` exit 0; `cargo fmt -p ums-audit -- --check` exit 0 | local verification no longer BLOCKED; CI remains the container-test authority |
 | 2026-12-25 | Post-acceptance independent code review (`ucs-code-reviewer`) and security review (`ucs-security-engineer`) both returned PASS-WITH-FINDINGS; findings recorded ISSUE-AUDIT-07..15; behaviour-neutral fixes M1/N5 applied; K07-T12.1 note narrowed | `properties.md` post-acceptance review block; `Issues.md` ISSUE-AUDIT-07..15; code-review findings M1..M6/N1..N7; security findings F-01..F-05 | component remains `accepted` (no criterion contradicted); follow-ups ISSUE-AUDIT-07..15; next PF-M4 task `PF-T12` |
 | 2026-12-25 | `PF-T11` `ums-audit` **accepted** (`what_is_built`): `AUD-01..09` green in CI; all 17 K-07 rows classified `EQ`; `ISSUE-005` `BAS-05` classification recorded | CI run `51846429404` at `dd4b35fe` **success** (Stage 1/2/4/6/3/5/8; audit 8 unit + 7 `aud_01_09` + 1 `aud_07_anchor` tests); red `c22e1c9d` precedes green `a6a30b28`; local clippy/fmt/no-run/gates clean | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-audit`; open follow-ups ISSUE-AUDIT-01..06; next PF-M4 task `PF-T12` |
 | 2026-12-25 | `PF-T11` green `a6a30b28` CI failed Stage 3 on test-harness issues; fixed in `ec8f878c`, `b92baed6`, `dd4b35fe` | runs `51843273226` (blocking `postgres::Client` inside runtime + `postgres::Error` Display), `51845211047` (`bool::bigint` cast in `canonical()` probe), `51846429404` **success** | none |
@@ -126,3 +127,20 @@
   find `gcc.exe`); container tests BLOCKED on the Windows host (no Docker), verified in CI (`DEC-17`).
 - **Not proven by this round:** review findings that need new container tests (ISSUE-AUDIT-07..15) are not fixed
   here; recorded as open follow-ups.
+
+---
+
+## 2026-12-26 — Local verification environment restored (correction to the review entry)
+
+- **Correction:** the 2026-12-25 review entry recorded `cargo clippy`/`cargo test` as BLOCKED locally (no C
+  compiler/linker). The environment was restored by using the existing local zig-cc wrapper in temp
+  (`ziggcc.cmd`/`zigcc.py`) with `RUSTFLAGS="-L native=<rust gnu self-contained> -L native=C:\Windows\System32
+  -L native=<temp ziglib>"` and the mingw-binutils `dlltool.exe` on `PATH`; the wrapper now passes
+  response files through unless a `.def` input needs rewriting.
+- **Commands run (2026-12-26, commit `aac41de3` + pending local edits):**
+  - `cargo fmt -p ums-audit -- --check` → exit 0.
+  - `cargo clippy -p ums-audit --all-targets -- -D warnings` → exit 0.
+  - `cargo test -p ums-audit --lib` → 8 passed, 0 failed.
+- **Outcome:** `PASS` for the local fmt/clippy/unit checks. Container tests (`aud_01_09`, `aud_07_anchor`) remain
+  BLOCKED on this Windows host (no Docker) and are verified in Linux CI (`DEC-17`).
+- **Not proven by this round:** nothing new; the M1/N5 edits compile and unit tests stay green.
