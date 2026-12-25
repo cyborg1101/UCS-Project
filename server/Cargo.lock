@@ -5094,9 +5094,20 @@ dependencies = [
 name = "ums-audit"
 version = "0.0.0"
 dependencies = [
+ "aws-sdk-s3",
+ "chrono",
+ "postgres",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ums-config",
  "ums-db",
+ "ums-object-store",
  "ums-observability",
  "ums-problem",
+ "ums-test-kit",
+ "uuid",
 ]
 
 [[package]]
@@ -5693,6 +5704,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "js-sys",
+ "serde_core",
  "wasm-bindgen",
 ]
 

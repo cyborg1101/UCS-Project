@@ -1,0 +1,54 @@
+//! Monthly partition pre-creation wrapper (`AUD-09`, plan §5.10; SAD v3.2
+//! §12.5, §15.5).
+//!
+//! `audit.append()` creates the current month's partition on demand through
+//! the migrated `audit.ensure_month_partition(now())`. This wrapper lets a
+//! scheduled job pre-create future months by calling the same function, and
+//! increments the canonical alert metric when creation fails. Scheduling is
+//! `KRN-10`; the executor role is recorded in the PF-T11 handoff.
+
+use std::sync::OnceLock;
+
+use chrono::{DateTime, Utc};
+use ums_db::{ModulePool, TxProfile};
+use ums_observability::metrics::Metrics;
+
+use crate::AuditError;
+
+/// Canonical alert metric name for a failed partition pre-creation
+/// (`DEC-PF-10`, `AUD-09`).
+pub const PARTITION_FAILURES_METRIC: &str = "ucs_audit_partition_failures_total";
+
+static PARTITION_METRICS: OnceLock<Metrics> = OnceLock::new();
+
+/// Process metrics registry carrying the audit partition alert counter.
+#[must_use]
+pub fn partition_failure_metrics() -> &'static Metrics {
+    PARTITION_METRICS.get_or_init(Metrics::new)
+}
+
+/// Result of pre-creating one month's partition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartitionReport {
+    /// Partition table name, e.g. `audit_entry_202702`.
+    pub month: String,
+    /// Whether the partition already existed before the call.
+    pub already_existed: bool,
+}
+
+/// Ensure the monthly partition covering `at` exists by calling the migrated
+/// `audit.ensure_month_partition(p_ts)` function.
+///
+/// # Errors
+/// Returns [`AuditError::Db`] when the database call fails; the failure is
+/// also counted in [`partition_failure_metrics`] (`AUD-09`).
+pub async fn ensure_partition(
+    pool: &ModulePool,
+    at: DateTime<Utc>,
+) -> Result<PartitionReport, AuditError> {
+    let _ = (pool, at, TxProfile::Background);
+    // RED STUB (PF-T11): contract only.
+    Err(AuditError::Db(
+        "audit partition pre-creation is not implemented yet (PF-T11 red)".to_string(),
+    ))
+}
