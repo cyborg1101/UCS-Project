@@ -376,8 +376,9 @@ fn aud_03_chain_pending_links_entries_and_verify_chain_succeeds() {
             .expect("begin canonical probe");
         let same = tx
             .query_scalar_i64(
-                r#"SELECT (audit.canonical('{"a":1,"b":2}'::jsonb)
-                          = audit.canonical('{"b":2,"a":1}'::jsonb))::bigint"#,
+                r#"SELECT CASE WHEN audit.canonical('{"a":1,"b":2}'::jsonb)
+                                 = audit.canonical('{"b":2,"a":1}'::jsonb)
+                              THEN 1::bigint ELSE 0::bigint END"#,
             )
             .await
             .expect("canonical compare");
