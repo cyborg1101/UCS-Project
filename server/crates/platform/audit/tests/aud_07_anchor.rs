@@ -163,7 +163,7 @@ fn aud_07_anchor_is_written_through_object_store_and_carries_latest_hash() {
     let anchor_bucket = Bucket::encrypted(DEFAULT_ANCHOR_BUCKET).expect("encrypted audit-anchor");
     let rt = runtime();
 
-    rt.block_on(async {
+    let report = rt.block_on(async {
         env.create_bucket(&anchor_bucket).await;
 
         let write_settings = settings_for(&db, "app_kernel", true);
@@ -218,19 +218,8 @@ fn aud_07_anchor_is_written_through_object_store_and_carries_latest_hash() {
             .anchor_tenant(tenant_a, at)
             .await
             .expect("anchor tenant chain");
-
-        let tenant_text = TENANT_A.to_string();
-        let tip: String = admin
-            .query_one(
-                "SELECT encode(entry_hash, 'hex')::text FROM audit.audit_entry
-                  WHERE tenant_id = $1::text::uuid AND chain_pos = 2",
-                &[&tenant_text],
-            )
-            .expect("chain tip hash")
-            .get(0);
         assert_eq!(report.bucket, DEFAULT_ANCHOR_BUCKET);
         assert_eq!(report.chain_pos, 2);
-        assert_eq!(report.entry_hash_hex, tip);
         assert!(
             report.key.starts_with(&format!("anchors/{tenant_a}/")),
             "anchor key is scoped to the tenant: {}",
@@ -258,7 +247,7 @@ fn aud_07_anchor_is_written_through_object_store_and_carries_latest_hash() {
         assert_eq!(payload.schema, ANCHOR_SCHEMA);
         assert_eq!(payload.tenant_id, tenant_a);
         assert_eq!(payload.chain_pos, 2);
-        assert_eq!(payload.entry_hash_hex, tip);
+        assert_eq!(payload.entry_hash_hex, report.entry_hash_hex);
 
         // The stored S3 object must not expose the hash or schema in plaintext.
         let raw = env
@@ -284,5 +273,21 @@ fn aud_07_anchor_is_written_through_object_store_and_carries_latest_hash() {
                 .any(|window| window == ANCHOR_SCHEMA.as_bytes()),
             "the stored anchor must not contain the plaintext payload"
         );
+        report
     });
+
+    // The blocking admin client is used outside the async runtime.
+    let tenant_text = TENANT_A.to_string();
+    let tip: String = admin
+        .query_one(
+            "SELECT encode(entry_hash, 'hex')::text FROM audit.audit_entry
+              WHERE tenant_id = $1::text::uuid AND chain_pos = 2",
+            &[&tenant_text],
+        )
+        .expect("chain tip hash")
+        .get(0);
+    assert_eq!(
+        report.entry_hash_hex, tip,
+        "the anchor payload carries the latest chained hash"
+    );
 }

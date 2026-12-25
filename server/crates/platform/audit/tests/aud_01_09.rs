@@ -105,7 +105,10 @@ fn count_rows(admin: &mut postgres::Client, tenant: &str, action: &str) -> i64 {
 }
 
 fn assert_rejected(err: postgres::Error, needles: &[&str]) {
-    let message = err.to_string().to_lowercase();
+    let message = match err.as_db_error() {
+        Some(db) => format!("{}: {}", db.severity(), db.message()).to_lowercase(),
+        None => format!("{err:?}").to_lowercase(),
+    };
     assert!(
         needles.iter().any(|needle| message.contains(needle)),
         "unexpected error (expected one of {needles:?}): {message}"
@@ -123,8 +126,9 @@ fn aud_01_append_is_transactional_captures_context_and_rejects_blank_action() {
     let db = TestDb::fresh_with_pgbouncer().expect("test database with PgBouncer");
     let mut admin = db.client_as("postgres").expect("postgres client");
     let rt = runtime();
+    let resource_id = Uuid::parse_str("00000000-0000-7000-8000-0000000000e1").expect("resource");
 
-    rt.block_on(async {
+    let seq = rt.block_on(async {
         let pool = pool_for(
             &db,
             "app_kernel",
@@ -145,11 +149,6 @@ fn aud_01_append_is_transactional_captures_context_and_rejects_blank_action() {
             })
             .await;
         assert!(rolled_back.is_err(), "the transaction rolls back");
-        assert_eq!(
-            count_rows(&mut admin, TENANT_A, "TEST.ROLLBACK"),
-            0,
-            "a rolled-back append must leave no audit entry"
-        );
 
         // Blank action is rejected before the database is touched.
         let invalid = tenant_tx(&pool, &ctx_a, async |tx: &mut TenantTx| {
@@ -163,8 +162,6 @@ fn aud_01_append_is_transactional_captures_context_and_rejects_blank_action() {
         assert!(invalid, "a blank action must be rejected as InvalidEntry");
 
         // Committed transaction writes the entry and captures context fields.
-        let resource_id =
-            Uuid::parse_str("00000000-0000-7000-8000-0000000000e1").expect("resource");
         let entry = AuditEntry {
             action: "TEST.COMMIT".to_string(),
             resource_type: Some("sample.item".to_string()),
@@ -175,45 +172,53 @@ fn aud_01_append_is_transactional_captures_context_and_rejects_blank_action() {
         };
         let seq = append_one(&pool, &ctx_a, entry).await;
         assert!(seq > 0, "append returns the assigned seq");
-        assert_eq!(
-            count_rows(&mut admin, TENANT_A, "TEST.COMMIT"),
-            1,
-            "the committed append must persist one entry"
-        );
-
-        let row = admin
-            .query_one(
-                "SELECT tenant_id::text AS tenant_id, actor_id::text AS actor_id, actor_role,
-                        action, resource_type, resource_id::text AS resource_id, purpose,
-                        correlation_id, details::text AS details
-                   FROM audit.audit_entry
-                  WHERE seq = $1",
-                &[&seq],
-            )
-            .expect("select audit row");
-        let row_tenant: Option<String> = row.get("tenant_id");
-        let row_actor: Option<String> = row.get("actor_id");
-        let row_actor_role: Option<String> = row.get("actor_role");
-        let row_action: String = row.get("action");
-        let row_resource_type: Option<String> = row.get("resource_type");
-        let row_resource_id: Option<String> = row.get("resource_id");
-        let row_purpose: Option<String> = row.get("purpose");
-        let row_correlation: Option<String> = row.get("correlation_id");
-        let row_details: Option<String> = row.get("details");
-
-        assert_eq!(row_tenant.as_deref(), Some(TENANT_A));
-        assert_eq!(row_actor.as_deref(), Some(ACTOR));
-        assert_eq!(row_actor_role.as_deref(), Some("admin"));
-        assert_eq!(row_action, "TEST.COMMIT");
-        assert_eq!(row_resource_type.as_deref(), Some("sample.item"));
-        let resource_text = resource_id.to_string();
-        assert_eq!(row_resource_id.as_deref(), Some(resource_text.as_str()));
-        assert_eq!(row_purpose.as_deref(), Some("test"));
-        assert_eq!(row_correlation.as_deref(), Some(CORRELATION));
-        let details: serde_json::Value =
-            serde_json::from_str(&row_details.expect("details present")).expect("details json");
-        assert_eq!(details, serde_json::json!({"ok": true}));
+        seq
     });
+
+    // The blocking admin client is used outside the async runtime.
+    assert_eq!(
+        count_rows(&mut admin, TENANT_A, "TEST.ROLLBACK"),
+        0,
+        "a rolled-back append must leave no audit entry"
+    );
+    assert_eq!(
+        count_rows(&mut admin, TENANT_A, "TEST.COMMIT"),
+        1,
+        "the committed append must persist one entry"
+    );
+
+    let row = admin
+        .query_one(
+            "SELECT tenant_id::text AS tenant_id, actor_id::text AS actor_id, actor_role,
+                    action, resource_type, resource_id::text AS resource_id, purpose,
+                    correlation_id, details::text AS details
+               FROM audit.audit_entry
+              WHERE seq = $1",
+            &[&seq],
+        )
+        .expect("select audit row");
+    let row_tenant: Option<String> = row.get("tenant_id");
+    let row_actor: Option<String> = row.get("actor_id");
+    let row_actor_role: Option<String> = row.get("actor_role");
+    let row_action: String = row.get("action");
+    let row_resource_type: Option<String> = row.get("resource_type");
+    let row_resource_id: Option<String> = row.get("resource_id");
+    let row_purpose: Option<String> = row.get("purpose");
+    let row_correlation: Option<String> = row.get("correlation_id");
+    let row_details: Option<String> = row.get("details");
+
+    assert_eq!(row_tenant.as_deref(), Some(TENANT_A));
+    assert_eq!(row_actor.as_deref(), Some(ACTOR));
+    assert_eq!(row_actor_role.as_deref(), Some("admin"));
+    assert_eq!(row_action, "TEST.COMMIT");
+    assert_eq!(row_resource_type.as_deref(), Some("sample.item"));
+    let resource_text = resource_id.to_string();
+    assert_eq!(row_resource_id.as_deref(), Some(resource_text.as_str()));
+    assert_eq!(row_purpose.as_deref(), Some("test"));
+    assert_eq!(row_correlation.as_deref(), Some(CORRELATION));
+    let details: serde_json::Value =
+        serde_json::from_str(&row_details.expect("details present")).expect("details json");
+    assert_eq!(details, serde_json::json!({"ok": true}));
 }
 
 // trace: PF-T11, AUD-02, K07-T03, K07-T04, K07-T05, SAD-15.5, SAD-12.2
@@ -364,32 +369,6 @@ fn aud_03_chain_pending_links_entries_and_verify_chain_succeeds() {
             "segment 2..=3 anchors on position 1: {segment:?}"
         );
 
-        // Dense per-tenant positions and a stored hash per chained row.
-        let tenant_text = TENANT_A.to_string();
-        let positions: Vec<i64> = admin
-            .query(
-                "SELECT chain_pos FROM audit.audit_entry
-                  WHERE tenant_id = $1::text::uuid AND chain_pos IS NOT NULL
-                  ORDER BY chain_pos",
-                &[&tenant_text],
-            )
-            .expect("positions")
-            .into_iter()
-            .map(|row| row.get(0))
-            .collect();
-        assert_eq!(positions, vec![1, 2, 3], "chain_pos is dense 1..N");
-
-        let hashed: i64 = admin
-            .query_one(
-                "SELECT count(*)::bigint FROM audit.audit_entry
-                  WHERE tenant_id = $1::text::uuid AND chain_pos IS NOT NULL
-                    AND entry_hash IS NOT NULL",
-                &[&tenant_text],
-            )
-            .expect("hashed count")
-            .get(0);
-        assert_eq!(hashed, 3, "every chained entry carries entry_hash");
-
         // canonical() is key-order independent (K07-T11).
         let mut tx = chainer_pool
             .begin(TxProfile::Background)
@@ -405,6 +384,32 @@ fn aud_03_chain_pending_links_entries_and_verify_chain_succeeds() {
         tx.rollback().await.expect("rollback canonical probe");
         assert_eq!(same, 1, "canonical() must be key-order independent");
     });
+
+    // Dense per-tenant positions and a stored hash per chained row.
+    let tenant_text = TENANT_A.to_string();
+    let positions: Vec<i64> = admin
+        .query(
+            "SELECT chain_pos FROM audit.audit_entry
+              WHERE tenant_id = $1::text::uuid AND chain_pos IS NOT NULL
+              ORDER BY chain_pos",
+            &[&tenant_text],
+        )
+        .expect("positions")
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect();
+    assert_eq!(positions, vec![1, 2, 3], "chain_pos is dense 1..N");
+
+    let hashed: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM audit.audit_entry
+              WHERE tenant_id = $1::text::uuid AND chain_pos IS NOT NULL
+                AND entry_hash IS NOT NULL",
+            &[&tenant_text],
+        )
+        .expect("hashed count")
+        .get(0);
+    assert_eq!(hashed, 3, "every chained entry carries entry_hash");
 }
 
 // trace: PF-T11, AUD-04, K07-T10, SAD-15.5
@@ -415,7 +420,8 @@ fn aud_04_tampering_with_a_chained_entry_is_detected_and_position_reported() {
     let mut admin = db.client_as("postgres").expect("postgres client");
     let rt = runtime();
 
-    rt.block_on(async {
+    let tenant_a = tenant_id(TENANT_A);
+    let chainer_pool = rt.block_on(async {
         let write_pool = pool_for(
             &db,
             "app_kernel",
@@ -435,7 +441,6 @@ fn aud_04_tampering_with_a_chained_entry_is_detected_and_position_reported() {
         )
         .await;
         let ctx_a = ctx(TENANT_A, None);
-        let tenant_a = tenant_id(TENANT_A);
 
         for action in ["TEST.T1", "TEST.T2", "TEST.T3"] {
             append_one(&write_pool, &ctx_a, AuditEntry::new(action)).await;
@@ -448,24 +453,27 @@ fn aud_04_tampering_with_a_chained_entry_is_detected_and_position_reported() {
             .await
             .expect("verify healthy");
         assert!(healthy.is_ok(), "chain is healthy before tampering");
+        chainer_pool
+    });
 
-        // Simulate a superuser breach: transaction-local replica mode bypasses
-        // the origin-only mutation triggers, then alter one chained row.
-        let tenant_text = TENANT_A.to_string();
-        let mut tamper = admin.transaction().expect("tamper transaction");
-        tamper
-            .batch_execute("SET LOCAL session_replication_role = replica")
-            .expect("enter replica role for this transaction");
-        let updated = tamper
-            .execute(
-                "UPDATE audit.audit_entry SET action = 'TAMPERED'
-                  WHERE tenant_id = $1::text::uuid AND chain_pos = 2",
-                &[&tenant_text],
-            )
-            .expect("superuser tamper");
-        tamper.commit().expect("commit tamper");
-        assert_eq!(updated, 1, "tamper touches exactly one chained row");
+    // Simulate a superuser breach: transaction-local replica mode bypasses
+    // the origin-only mutation triggers, then alter one chained row.
+    let tenant_text = TENANT_A.to_string();
+    let mut tamper = admin.transaction().expect("tamper transaction");
+    tamper
+        .batch_execute("SET LOCAL session_replication_role = replica")
+        .expect("enter replica role for this transaction");
+    let updated = tamper
+        .execute(
+            "UPDATE audit.audit_entry SET action = 'TAMPERED'
+              WHERE tenant_id = $1::text::uuid AND chain_pos = 2",
+            &[&tenant_text],
+        )
+        .expect("superuser tamper");
+    tamper.commit().expect("commit tamper");
+    assert_eq!(updated, 1, "tamper touches exactly one chained row");
 
+    rt.block_on(async {
         let tampered = verify_chain(&chainer_pool, Some(tenant_a), None, None)
             .await
             .expect("verify tampered");
@@ -642,27 +650,27 @@ fn aud_05_two_chainer_instances_one_active_one_idle_and_concurrent_chain_pending
             .await
             .expect("verify after concurrent sealing");
         assert!(verified.is_ok(), "the chain stays valid: {verified:?}");
-
-        let tenant_text = TENANT_A.to_string();
-        let pending: i64 = admin
-            .query_one(
-                "SELECT count(*)::bigint FROM audit.audit_entry
-                  WHERE tenant_id = $1::text::uuid AND chain_pos IS NULL",
-                &[&tenant_text],
-            )
-            .expect("pending count")
-            .get(0);
-        assert_eq!(pending, 0, "no pending entries remain");
-        let max_position: Option<i64> = admin
-            .query_one(
-                "SELECT max(chain_pos)::bigint FROM audit.audit_entry
-                  WHERE tenant_id = $1::text::uuid",
-                &[&tenant_text],
-            )
-            .expect("max chain position")
-            .get(0);
-        assert_eq!(max_position, Some(8), "the chain is dense 1..=8");
     });
+
+    let tenant_text = TENANT_A.to_string();
+    let pending: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM audit.audit_entry
+              WHERE tenant_id = $1::text::uuid AND chain_pos IS NULL",
+            &[&tenant_text],
+        )
+        .expect("pending count")
+        .get(0);
+    assert_eq!(pending, 0, "no pending entries remain");
+    let max_position: Option<i64> = admin
+        .query_one(
+            "SELECT max(chain_pos)::bigint FROM audit.audit_entry
+              WHERE tenant_id = $1::text::uuid",
+            &[&tenant_text],
+        )
+        .expect("max chain position")
+        .get(0);
+    assert_eq!(max_position, Some(8), "the chain is dense 1..=8");
 }
 
 // trace: PF-T11, AUD-08, ISSUE-005, SAD-15.5, SAD-12.2
@@ -732,7 +740,7 @@ fn aud_09_future_month_partition_is_precreated_and_failure_raises_alert_metric()
     let mut admin = db.client_as("postgres").expect("postgres client");
     let rt = runtime();
 
-    rt.block_on(async {
+    let month = rt.block_on(async {
         let migrator_pool = pool_for(
             &db,
             "migrator",
@@ -773,31 +781,6 @@ fn aud_09_future_month_partition_is_precreated_and_failure_raises_alert_metric()
             "re-running reports the partition exists"
         );
 
-        let partition_count: i64 = admin
-            .query_one(
-                "SELECT count(*)::bigint
-                   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                  WHERE n.nspname = 'audit' AND c.relname = $1",
-                &[&month],
-            )
-            .expect("partition exists")
-            .get(0);
-        assert_eq!(partition_count, 1, "the future month partition exists");
-
-        let guard_count: i64 = admin
-            .query_one(
-                "SELECT count(*)::bigint
-                   FROM pg_trigger t
-                   JOIN pg_class c ON c.oid = t.tgrelid
-                   JOIN pg_namespace n ON n.oid = c.relnamespace
-                  WHERE n.nspname = 'audit' AND c.relname = $1
-                    AND t.tgname = 'audit_entry_no_truncate' AND NOT t.tgisinternal",
-                &[&month],
-            )
-            .expect("partition guard")
-            .get(0);
-        assert_eq!(guard_count, 1, "a new partition is TRUNCATE-guarded");
-
         // A role without EXECUTE fails; the failure must raise the alert metric.
         let before = partition_failure_metrics().render_prometheus();
         let failing_month = now + ChronoDuration::days(135);
@@ -815,5 +798,31 @@ fn aud_09_future_month_partition_is_precreated_and_failure_raises_alert_metric()
             before, after,
             "a failed partition pre-creation must increment the alert metric"
         );
+        month
     });
+
+    let partition_count: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint
+               FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'audit' AND c.relname = $1",
+            &[&month],
+        )
+        .expect("partition exists")
+        .get(0);
+    assert_eq!(partition_count, 1, "the future month partition exists");
+
+    let guard_count: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint
+               FROM pg_trigger t
+               JOIN pg_class c ON c.oid = t.tgrelid
+               JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'audit' AND c.relname = $1
+                AND t.tgname = 'audit_entry_no_truncate' AND NOT t.tgisinternal",
+            &[&month],
+        )
+        .expect("partition guard")
+        .get(0);
+    assert_eq!(guard_count, 1, "a new partition is TRUNCATE-guarded");
 }
