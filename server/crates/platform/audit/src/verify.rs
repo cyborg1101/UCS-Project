@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use ums_db::ModulePool;
+use ums_db::{ModulePool, TxProfile};
 use uuid::Uuid;
 
 use crate::AuditError;
@@ -105,11 +105,38 @@ pub async fn verify_chain(
     from: Option<i64>,
     to: Option<i64>,
 ) -> Result<ChainReport, AuditError> {
-    let _ = (pool, tenant, from, to);
-    // RED STUB (PF-T11): contract only; green executes audit.verify_chain(...).
-    Err(AuditError::Db(
-        "audit.verify_chain is not implemented yet (PF-T11 red)".to_string(),
-    ))
+    let tenant_text = tenant.map(|id| id.to_string()).unwrap_or_default();
+    let from_text = from.map(|value| value.to_string()).unwrap_or_default();
+    let to_text = to.map(|value| value.to_string()).unwrap_or_default();
+    let mut tx = pool
+        .begin(TxProfile::Background)
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+    let raw = tx
+        .query_scalar_text_with(
+            "SELECT audit.verify_chain(NULLIF($1::text, '')::uuid, \
+             NULLIF($2::text, '')::bigint, NULLIF($3::text, '')::bigint)",
+            &[tenant_text.as_str(), from_text.as_str(), to_text.as_str()],
+        )
+        .await;
+    match raw {
+        Ok(Some(verdict)) => {
+            tx.commit()
+                .await
+                .map_err(|err| AuditError::Db(err.to_string()))?;
+            ChainReport::parse(tenant, from, to, &verdict)
+        }
+        Ok(None) => {
+            let _ = tx.rollback().await;
+            Err(AuditError::Db(
+                "audit.verify_chain returned no verdict".to_string(),
+            ))
+        }
+        Err(err) => {
+            let _ = tx.rollback().await;
+            Err(AuditError::Db(err.to_string()))
+        }
+    }
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@
 
 use std::sync::OnceLock;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use ums_db::{ModulePool, TxProfile};
 use ums_observability::metrics::Metrics;
 
@@ -46,9 +46,64 @@ pub async fn ensure_partition(
     pool: &ModulePool,
     at: DateTime<Utc>,
 ) -> Result<PartitionReport, AuditError> {
-    let _ = (pool, at, TxProfile::Background);
-    // RED STUB (PF-T11): contract only.
-    Err(AuditError::Db(
-        "audit partition pre-creation is not implemented yet (PF-T11 red)".to_string(),
-    ))
+    match precreate(pool, at).await {
+        Ok(report) => Ok(report),
+        Err(error) => {
+            partition_failure_metrics().inc_audit_partition_failure();
+            Err(error)
+        }
+    }
+}
+
+async fn precreate(pool: &ModulePool, at: DateTime<Utc>) -> Result<PartitionReport, AuditError> {
+    let ts = at.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+    let mut tx = pool
+        .begin(TxProfile::Background)
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+    let step: Result<(String, bool), AuditError> = async {
+        let suffix = tx
+            .query_scalar_text_with(
+                "SELECT to_char(date_trunc('month', $1::text::timestamptz), 'YYYYMM')",
+                &[ts.as_str()],
+            )
+            .await
+            .map_err(|err| AuditError::Db(err.to_string()))?
+            .ok_or_else(|| {
+                AuditError::Db("database returned no month for partition".to_string())
+            })?;
+        let month = format!("audit_entry_{suffix}");
+        let existing = tx
+            .query_scalar_i64_with(
+                "SELECT count(*)::bigint FROM pg_class c \
+                 JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE n.nspname = 'audit' AND c.relname = $1::text",
+                &[month.as_str()],
+            )
+            .await
+            .map_err(|err| AuditError::Db(err.to_string()))?;
+        tx.execute_with(
+            "SELECT audit.ensure_month_partition($1::text::timestamptz)",
+            &[ts.as_str()],
+        )
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+        Ok((month, existing > 0))
+    }
+    .await;
+    match step {
+        Ok((month, already_existed)) => {
+            tx.commit()
+                .await
+                .map_err(|err| AuditError::Db(err.to_string()))?;
+            Ok(PartitionReport {
+                month,
+                already_existed,
+            })
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
 }

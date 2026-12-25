@@ -102,11 +102,31 @@ impl AuditEntry {
 /// [`AuditError::Db`] when the database call fails.
 pub async fn append(tx: &mut TenantTx, entry: &AuditEntry) -> Result<i64, AuditError> {
     entry.validate()?;
-    // RED STUB (PF-T11): contract only; green executes audit.append(...).
-    let _ = tx;
-    Err(AuditError::Db(
-        "audit.append is not implemented yet (PF-T11 red)".to_string(),
-    ))
+    let resource_id = entry
+        .resource_id
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+    let details = entry
+        .details
+        .as_ref()
+        .map(serde_json::Value::to_string)
+        .unwrap_or_default();
+    let seq = tx
+        .query_scalar_i64_with(
+            "SELECT audit.append($1, NULLIF($2::text, ''), NULLIF($3::text, '')::uuid, \
+             NULLIF($4::text, ''), NULLIF($5::text, '')::jsonb, NULLIF($6::text, ''))",
+            &[
+                entry.action.as_str(),
+                entry.resource_type.as_deref().unwrap_or(""),
+                resource_id.as_str(),
+                entry.purpose.as_deref().unwrap_or(""),
+                details.as_str(),
+                entry.actor_role.as_deref().unwrap_or(""),
+            ],
+        )
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+    Ok(seq)
 }
 
 #[cfg(test)]

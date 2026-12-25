@@ -489,6 +489,35 @@ impl Tx<'_> {
             .map_err(map_sqlx_error)
     }
 
+    /// Execute a statement with text parameters.
+    pub async fn execute_with(&mut self, sql: &str, binds: &[&str]) -> Result<u64, DbError> {
+        let mut query = sqlx::query(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .execute(&mut *self.inner)
+            .await
+            .map(|result| result.rows_affected())
+            .map_err(map_sqlx_error)
+    }
+
+    /// Run a nullable scalar `text` query with text parameters.
+    pub async fn query_scalar_text_with(
+        &mut self,
+        sql: &str,
+        binds: &[&str],
+    ) -> Result<Option<String>, DbError> {
+        let mut query = sqlx::query_scalar::<_, Option<String>>(sql);
+        for value in binds {
+            query = query.bind(*value);
+        }
+        query
+            .fetch_one(&mut *self.inner)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
     /// Commit the transaction.
     pub async fn commit(self) -> Result<(), DbError> {
         self.inner.commit().await.map_err(map_sqlx_error)

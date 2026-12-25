@@ -24,6 +24,8 @@ pub const CAPTURED_PANICS_TOTAL: &str = "ucs_captured_panics_total";
 pub const P05_VIOLATIONS_TOTAL: &str = "ucs_p05_violations_total";
 /// OpenBao-dependent operations rejected during an outage counter.
 pub const OPENBAO_REJECTED_OPERATIONS_TOTAL: &str = "ucs_openbao_rejected_operations_total";
+/// Failed audit monthly partition pre-creations (`AUD-09`, SAD §12.5).
+pub const AUDIT_PARTITION_FAILURES_TOTAL: &str = "ucs_audit_partition_failures_total";
 
 /// Every minimum metric name; the single list `OBS-03` asserts.
 pub const ALL: &[&str] = &[
@@ -37,6 +39,7 @@ pub const ALL: &[&str] = &[
     CAPTURED_PANICS_TOTAL,
     P05_VIOLATIONS_TOTAL,
     OPENBAO_REJECTED_OPERATIONS_TOTAL,
+    AUDIT_PARTITION_FAILURES_TOTAL,
 ];
 
 /// Process metrics registry.
@@ -45,6 +48,7 @@ pub struct Metrics {
     captured_panics: AtomicU64,
     p05_violations: AtomicU64,
     openbao_rejected: AtomicU64,
+    audit_partition_failures: AtomicU64,
 }
 
 impl Metrics {
@@ -73,6 +77,18 @@ impl Metrics {
     /// Increment the OpenBao-rejected-operations counter.
     pub fn inc_openbao_rejected(&self) {
         self.openbao_rejected.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Increment the audit partition failure counter (`AUD-09`).
+    pub fn inc_audit_partition_failure(&self) {
+        self.audit_partition_failures
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Current audit partition failure count.
+    #[must_use]
+    pub fn audit_partition_failures_total(&self) -> u64 {
+        self.audit_partition_failures.load(Ordering::Relaxed)
     }
 
     /// Render the Prometheus text exposition for `/metrics`.
@@ -154,6 +170,17 @@ impl Metrics {
             out,
             "{OPENBAO_REJECTED_OPERATIONS_TOTAL} {}",
             self.openbao_rejected.load(Ordering::Relaxed)
+        );
+
+        let _ = writeln!(
+            out,
+            "# HELP {AUDIT_PARTITION_FAILURES_TOTAL} Audit monthly partition pre-creation failures"
+        );
+        let _ = writeln!(out, "# TYPE {AUDIT_PARTITION_FAILURES_TOTAL} counter");
+        let _ = writeln!(
+            out,
+            "{AUDIT_PARTITION_FAILURES_TOTAL} {}",
+            self.audit_partition_failures.load(Ordering::Relaxed)
         );
         out
     }

@@ -11,7 +11,7 @@ use std::fmt;
 use std::time::Duration;
 
 use ums_db::lease::{HolderId, Lease, LeaseName};
-use ums_db::ModulePool;
+use ums_db::{ModulePool, TxProfile};
 use uuid::Uuid;
 
 use crate::AuditError;
@@ -48,6 +48,16 @@ pub enum ChainerOutcome {
         /// Fencing epoch of the held lease.
         epoch: i64,
     },
+}
+
+/// Result of the lease step of a chainer tick.
+enum LeaseCheck {
+    /// Another holder owns a live lease.
+    Idle,
+    /// This instance holds the lease with this fencing epoch.
+    Active(i64),
+    /// A previously held lease could not be renewed (fenced out).
+    Lost,
 }
 
 /// Epoch-fenced audit chainer.
@@ -129,23 +139,52 @@ impl Chainer {
         self.lease.is_some()
     }
 
+    async fn check_lease(&mut self) -> Result<LeaseCheck, AuditError> {
+        if let Some(lease) = self.lease.as_mut() {
+            match ums_db::lease::renew(lease).await {
+                Ok(()) => return Ok(LeaseCheck::Active(lease.epoch())),
+                Err(err) => {
+                    tracing::warn!(error = %err, "audit chainer lease renewal failed");
+                    self.lease = None;
+                    return Ok(LeaseCheck::Lost);
+                }
+            }
+        }
+        match ums_db::lease::acquire(
+            &self.lease_pool,
+            &self.lease_name,
+            &self.holder,
+            self.lease_ttl,
+        )
+        .await
+        {
+            Ok(Some(lease)) => {
+                let epoch = lease.epoch();
+                self.lease = Some(lease);
+                Ok(LeaseCheck::Active(epoch))
+            }
+            Ok(None) => Ok(LeaseCheck::Idle),
+            Err(err) => Err(AuditError::Db(err.to_string())),
+        }
+    }
+
     /// Run one tick for the owner chain (`None`) or one tenant's chain.
     ///
     /// # Errors
     /// Returns [`AuditError::Db`] on a lease or database failure.
     pub async fn run_once(&mut self, tenant: Option<Uuid>) -> Result<ChainerOutcome, AuditError> {
-        let _ = (
-            &self.lease_pool,
-            &self.chainer_pool,
-            self.lease_ttl,
-            self.batch,
-            tenant,
-        );
-        // RED STUB (PF-T11): contract only; green acquires/renews the lease
-        // and executes audit.chain_pending(...) on the chainer pool.
-        Err(AuditError::Db(
-            "audit chainer is not implemented yet (PF-T11 red)".to_string(),
-        ))
+        match self.check_lease().await? {
+            LeaseCheck::Idle => Ok(ChainerOutcome::NotLeader),
+            LeaseCheck::Lost => Ok(ChainerOutcome::LeaseLost),
+            LeaseCheck::Active(epoch) => {
+                let sealed = chain_pending(&self.chainer_pool, tenant, self.batch).await?;
+                Ok(ChainerOutcome::Linked {
+                    sealed,
+                    failed: 0,
+                    epoch,
+                })
+            }
+        }
     }
 
     /// Run one tick over every listed tenant chain.
@@ -156,11 +195,32 @@ impl Chainer {
     /// # Errors
     /// Returns [`AuditError::Db`] on a lease failure.
     pub async fn run_tenants(&mut self, tenants: &[Uuid]) -> Result<ChainerOutcome, AuditError> {
-        let _ = tenants;
-        // RED STUB (PF-T11): contract only.
-        Err(AuditError::Db(
-            "audit chainer is not implemented yet (PF-T11 red)".to_string(),
-        ))
+        match self.check_lease().await? {
+            LeaseCheck::Idle => Ok(ChainerOutcome::NotLeader),
+            LeaseCheck::Lost => Ok(ChainerOutcome::LeaseLost),
+            LeaseCheck::Active(epoch) => {
+                let mut sealed = 0_u64;
+                let mut failed = 0_u32;
+                for tenant in tenants {
+                    match chain_pending(&self.chainer_pool, Some(*tenant), self.batch).await {
+                        Ok(count) => sealed = sealed.saturating_add(count),
+                        Err(err) => {
+                            failed = failed.saturating_add(1);
+                            tracing::warn!(
+                                tenant = %tenant,
+                                error = %err,
+                                "audit chain failed for tenant"
+                            );
+                        }
+                    }
+                }
+                Ok(ChainerOutcome::Linked {
+                    sealed,
+                    failed,
+                    epoch,
+                })
+            }
+        }
     }
 
     /// Release the held lease (graceful shutdown).
@@ -168,8 +228,11 @@ impl Chainer {
     /// # Errors
     /// Returns [`AuditError::Db`] when the release call fails.
     pub async fn release_lease(&mut self) -> Result<(), AuditError> {
-        self.lease.take();
-        // RED STUB (PF-T11): contract only.
+        if let Some(lease) = self.lease.take() {
+            ums_db::lease::release(lease)
+                .await
+                .map_err(|err| AuditError::Db(err.to_string()))?;
+        }
         Ok(())
     }
 }
@@ -190,11 +253,30 @@ pub async fn chain_pending(
             "chain batch must be positive".to_string(),
         ));
     }
-    let _ = (pool, tenant);
-    // RED STUB (PF-T11): contract only.
-    Err(AuditError::Db(
-        "audit.chain_pending is not implemented yet (PF-T11 red)".to_string(),
-    ))
+    let tenant_text = tenant.map(|id| id.to_string()).unwrap_or_default();
+    let batch_text = batch.to_string();
+    let mut tx = pool
+        .begin(TxProfile::Background)
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+    let result = tx
+        .query_scalar_i64_with(
+            "SELECT audit.chain_pending(NULLIF($1::text, '')::uuid, $2::text::int)::bigint",
+            &[tenant_text.as_str(), batch_text.as_str()],
+        )
+        .await;
+    match result {
+        Ok(sealed) => {
+            tx.commit()
+                .await
+                .map_err(|err| AuditError::Db(err.to_string()))?;
+            Ok(u64::try_from(sealed).unwrap_or(0))
+        }
+        Err(err) => {
+            let _ = tx.rollback().await;
+            Err(AuditError::Db(err.to_string()))
+        }
+    }
 }
 
 #[cfg(test)]

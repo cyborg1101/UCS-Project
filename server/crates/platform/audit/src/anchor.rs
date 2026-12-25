@@ -12,8 +12,9 @@ use std::time::Duration;
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
-use ums_db::ModulePool;
-use ums_object_store::{Bucket, KeyWrapper, ObjectStore};
+use ums_db::{tenant_tx, ModulePool, TenantTx, TxContext, TxProfile};
+use ums_object_store::{seal_object, Bucket, Key, KeyWrapper, ObjectStore, StoreError};
+use ums_problem::CorrelationId;
 use uuid::Uuid;
 
 use crate::AuditError;
@@ -127,10 +128,59 @@ impl Anchorer {
         tenant: Uuid,
         at: DateTime<Utc>,
     ) -> Result<AnchorReport, AuditError> {
-        let _ = (&self.reader_pool, &self.store, &self.wrapper, tenant, at);
-        // RED STUB (PF-T11): contract only.
-        Err(AuditError::Db(
-            "audit anchorer is not implemented yet (PF-T11 red)".to_string(),
-        ))
+        let tenant_text = tenant.to_string();
+        let ctx = TxContext {
+            tenant_id: tenant,
+            user_id: None,
+            correlation_id: CorrelationId::generate(),
+            profile: TxProfile::Background,
+        };
+        let tip = tenant_tx(&self.reader_pool, &ctx, async |tx: &mut TenantTx| {
+            tx.query_scalar_text_with(
+                "SELECT chain_pos::text || ':' || encode(entry_hash, 'hex') \
+                   FROM audit.audit_entry \
+                  WHERE tenant_id = $1::text::uuid AND chain_pos IS NOT NULL \
+                  ORDER BY chain_pos DESC LIMIT 1",
+                &[tenant_text.as_str()],
+            )
+            .await
+        })
+        .await
+        .map_err(|err| AuditError::Db(err.to_string()))?;
+        let tip = tip.ok_or_else(|| {
+            AuditError::InvalidEntry(format!("tenant {tenant} has no chained audit entry yet"))
+        })?;
+        let (pos_text, hash_hex) = tip.split_once(':').ok_or_else(|| {
+            AuditError::Db("audit chain tip is not in '<pos>:<hash>' form".to_string())
+        })?;
+        let chain_pos = pos_text.parse::<i64>().map_err(|_| {
+            AuditError::Db(format!(
+                "audit chain tip has a malformed position: {pos_text}"
+            ))
+        })?;
+        let payload = AnchorPayload {
+            schema: ANCHOR_SCHEMA.to_string(),
+            tenant_id: tenant,
+            chain_pos,
+            entry_hash_hex: hash_hex.to_string(),
+            anchored_at: at.to_rfc3339_opts(SecondsFormat::Secs, true),
+        };
+        let plaintext = serde_json::to_vec(&payload).map_err(|err| {
+            AuditError::Store(StoreError::Backend(format!(
+                "anchor payload serialization failed: {err}"
+            )))
+        })?;
+        let key_text = Self::anchor_key(&tenant, at);
+        let key = Key::new(&key_text)?;
+        let aad = Self::anchor_aad(&tenant, &self.bucket, &key_text);
+        let sealed = seal_object(self.wrapper.as_ref(), &tenant, &plaintext, &aad).await?;
+        self.store.put(&self.bucket, &key, &sealed).await?;
+        Ok(AnchorReport {
+            bucket: self.bucket.name().to_string(),
+            key: key_text,
+            chain_pos,
+            entry_hash_hex: hash_hex.to_string(),
+            payload_bytes: plaintext.len(),
+        })
     }
 }
