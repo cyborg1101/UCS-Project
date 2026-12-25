@@ -16,8 +16,10 @@ use ums_observability::metrics::Metrics;
 use crate::AuditError;
 
 /// Canonical alert metric name for a failed partition pre-creation
-/// (`DEC-PF-10`, `AUD-09`).
-pub const PARTITION_FAILURES_METRIC: &str = "ucs_audit_partition_failures_total";
+/// (`DEC-PF-10`, `AUD-09`), re-exported from the single constants module in
+/// `ums-observability` (code-review finding M1).
+pub const PARTITION_FAILURES_METRIC: &str =
+    ums_observability::metrics::AUDIT_PARTITION_FAILURES_TOTAL;
 
 static PARTITION_METRICS: OnceLock<Metrics> = OnceLock::new();
 

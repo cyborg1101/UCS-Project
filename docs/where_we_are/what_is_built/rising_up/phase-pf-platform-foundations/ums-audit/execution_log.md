@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-25 | Post-acceptance independent code review (`ucs-code-reviewer`) and security review (`ucs-security-engineer`) both returned PASS-WITH-FINDINGS; findings recorded ISSUE-AUDIT-07..15; behaviour-neutral fixes M1/N5 applied; K07-T12.1 note narrowed | `properties.md` post-acceptance review block; `Issues.md` ISSUE-AUDIT-07..15; code-review findings M1..M6/N1..N7; security findings F-01..F-05 | component remains `accepted` (no criterion contradicted); follow-ups ISSUE-AUDIT-07..15; next PF-M4 task `PF-T12` |
 | 2026-12-25 | `PF-T11` `ums-audit` **accepted** (`what_is_built`): `AUD-01..09` green in CI; all 17 K-07 rows classified `EQ`; `ISSUE-005` `BAS-05` classification recorded | CI run `51846429404` at `dd4b35fe` **success** (Stage 1/2/4/6/3/5/8; audit 8 unit + 7 `aud_01_09` + 1 `aud_07_anchor` tests); red `c22e1c9d` precedes green `a6a30b28`; local clippy/fmt/no-run/gates clean | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-audit`; open follow-ups ISSUE-AUDIT-01..06; next PF-M4 task `PF-T12` |
 | 2026-12-25 | `PF-T11` green `a6a30b28` CI failed Stage 3 on test-harness issues; fixed in `ec8f878c`, `b92baed6`, `dd4b35fe` | runs `51843273226` (blocking `postgres::Client` inside runtime + `postgres::Error` Display), `51845211047` (`bool::bigint` cast in `canonical()` probe), `51846429404` **success** | none |
 | 2026-12-25 | `PF-T11` red `c22e1c9d` and green `a6a30b28` written and pushed | red CI run `51841713539` Stage 3 failure on the 7 `aud_01_09` tests (mixed stub + harness failures); green implementation adds `entry.rs`, `chainer.rs`, `verify.rs`, `partition.rs`, `anchor.rs`, `ums-db` `Tx` text-bind helpers, `ums-observability` partition-failure metric | local clippy/gates/test harness fixes, then CI |
@@ -95,3 +96,33 @@
   `docs/how_to_build/policies/component-acceptance.md`; AC-1..AC-10 verified; folder moved to
   `docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-audit/`. Open follow-ups
   ISSUE-AUDIT-01..06.
+
+---
+
+## 2026-12-25 — Post-acceptance independent reviews (code + security)
+
+- **Commit at start:** `3f50d540` (branch `main`). Read-only reviews of the `c22e1c9d..dd4b35fe` diff and the
+  acceptance docs commit `3f50d540`.
+- **Code review (`ucs-code-reviewer`, read-only):** **PASS-WITH-FINDINGS** — no blocker/major; minor findings
+  M1..M6, nits N1..N7. M1 canonical metric constant duplicated; M2 `LeaseLost` branch untested; M3 `AUD-05`
+  nightly x20 not implemented/disclosed; M4 `K07-T12.1` parity row overstated; M5 acceptance block omitted the
+  independent-review disclosure; M6 missing `(tenant_id, chain_pos)` index; N1 `aud_02` no owner/superuser DELETE;
+  N2 `aud_09` metric assertion partly tautological; N3 `Fenced` wording; N4 `::bigint` wording; N5 stale RED-phase
+  comment; N6 anchor no-chained-entry classified `InvalidEntry`; N7 second-precision anchor key.
+- **Security review (`ucs-security-engineer`, read-only):** **PASS-WITH-FINDINGS** — 2 Medium (F-01 X-29
+  validation only on top-level fields; F-02 partition pre-creation requires a `migrator` pool), 3 Low (F-03
+  partition-failure metric is a private `Metrics` instance; F-04 anchor unconditional overwrite/key precision;
+  F-05 cross-tenant verify surface / owner-chain RLS policy / `audit_reader` placement), plus residual risks.
+- **Corrections to earlier entries (append-only rule):** the green entry above says fenced renewal returns
+  `Fenced`; the actual enum variant is `ChainerOutcome::LeaseLost` (N3). The SQL shown there as
+  `SELECT audit.append(...)::bigint` has no `::bigint` cast in `entry.rs` (N4).
+- **Changes made:** `partition.rs` re-exports `ums_observability::metrics::AUDIT_PARTITION_FAILURES_TOTAL` (M1);
+  `lib.rs` stale RED-phase comment replaced with delivered statement (N5); `parity-matrix.md` `K07-T12.1` note
+  narrowed (M4/ISSUE-AUDIT-08); `Issues.md` ISSUE-AUDIT-07..15 added; `properties.md` AC-6/AC-9 scope notes and
+  post-acceptance review block added (M5); `edit_log.md` rows added. Behaviour-neutral: no acceptance criterion
+  contradicted; component remains `accepted`.
+- **Commands run:** `cargo fmt -p ums-audit -- --check` exit 0; `cargo clippy -p ums-audit --all-targets -- -D
+  warnings` and `cargo test -p ums-audit --lib` **BLOCKED** locally (host has no C compiler/linker: `cc-rs` cannot
+  find `gcc.exe`); container tests BLOCKED on the Windows host (no Docker), verified in CI (`DEC-17`).
+- **Not proven by this round:** review findings that need new container tests (ISSUE-AUDIT-07..15) are not fixed
+  here; recorded as open follow-ups.

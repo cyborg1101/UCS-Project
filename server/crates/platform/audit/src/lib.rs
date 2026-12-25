@@ -6,8 +6,8 @@
 //! `V202612061100`; `db/hardening/0001`, `0002`). This crate adds only the
 //! Rust library, the chainer and the anchorer.
 //!
-//! RED phase: public contracts and compiling stubs only; green implements the
-//! behaviour against the migrated SQL.
+//! Delivered in `PF-T11` (red `c22e1c9d`, green `a6a30b28`; accepted at
+//! `dd4b35fe`).
 #![forbid(unsafe_code)]
 // Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
 // dependencies remain intentional for the platform edges.
