@@ -7,6 +7,9 @@ permissions:
     resource: "*"
     effect: deny
   - action: shell
+    resource: "*"
+    effect: ask
+  - action: shell
     resource: "git add*"
     effect: deny
   - action: shell
