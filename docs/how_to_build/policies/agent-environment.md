@@ -24,7 +24,7 @@ It is not a replacement for the BRD, SAD, implementation plans, tests, or produc
 | Repository rules | `AGENTS.md` | Global constraints, source precedence, security rules and Definition of Done. |
 | OpenCode config | `opencode.json` | Default primary agent, experimental settings and ordered project-level permission rules (V2 schema). |
 | Primary orchestrator | `.opencode/agents/ucs-orchestrator.md` | Task decomposition, specialist routing, integration and evidence-based completion. |
-| Specialist agents | `.opencode/agents/` | Requirements, architecture, backend, frontend, database, QA, security, review, DevOps/docs. |
+| Specialist agents | `.opencode/agents/` | Active: implementer, QA, security, review. Requirements, architecture, frontend, database and DevOps/docs are disabled. |
 | Skills | `.opencode/skills/` | On-demand engineering procedures. They do not own product scope. |
 | Commands | `.opencode/commands/` | Repeatable entry points such as feature, bugfix, security audit and verification. |
 | Workflows | `.opencode/workflows/` | Ordered multi-role task procedures and stop conditions. |
@@ -35,6 +35,7 @@ It is not a replacement for the BRD, SAD, implementation plans, tests, or produc
 
 ## Recommended usage
 
+- Make a small low-risk change with `/ucs-quick <task>`.
 - Start a new feature with `/ucs-feature <feature>`.
 - Ask for a plan only with `/ucs-module-task <module/task>`.
 - Fix a defect with `/ucs-bugfix <reproduction or issue>`.
@@ -46,14 +47,9 @@ It is not a replacement for the BRD, SAD, implementation plans, tests, or produc
 
 ## Operating model
 
-1. The Orchestrator starts with the project-context Skill and the exact authoritative documents relevant to the task.
-2. Requirements Analyst produces a traceable requirement brief for non-trivial product behavior.
-3. Architect identifies ownership, dependencies, contracts, decision status and migration impact.
-4. QA defines observable acceptance tests before implementation.
-5. The relevant engineer implements one bounded task at a time.
-6. Security Engineer and Code Reviewer independently review applicable changes.
-7. QA/Orchestrator performs implementation verification against acceptance criteria and test evidence.
-8. DevOps/Documentation updates only the records that are supported by verified behavior.
+1. The Orchestrator picks a track. Light: it changes, tests and reports on its own.
+2. Full: `.opencode/workflows/full-track.md` (brief, failing test, implementation, gates, review, verification, records).
+3. Security-sensitive boundaries always get a Security Engineer review.
 
 ## Permission model (OpenCode V2 native)
 

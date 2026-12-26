@@ -82,7 +82,7 @@ Critical path (plan §9.4): `T00 → T23 (SP-01) → T02 → T03 → T06 → T07
 | `cargo xtask vectors --root ..`; `python tools/dev/prove_gates.py` (local) | **PASS** — 6 implemented families / 68 cases; `ENF-01: 39/39 proofs hold` |
 | Default MSVC `cargo` on this Windows host | **BLOCKED** — no MSVC linker (`linker link.exe not found`); `DEC-17` verification environment is Linux GitHub Actions `ubuntu-latest` |
 | `just --version` | **BLOCKED** — `just` is not installed on this host; run the equivalent `cargo xtask ...` commands directly |
-| Full `just check` / CI / Nightly on this head | **NOT RUN** locally (no `just`); recorded green CI runs include `50929490606`@`7d6cea7b`, `51054387756`@`b9c550c1`, `51060418936`@`8e350d7b`, `51061931286`@`2d95b495`, `51063284255`@`6ab7b14f`, `51117278097`@`8d38a2bb`, `51149847245`@`ac8d2e3c`, `51460039925`@`cab822af` and `51466146984`@`458de62a` (Stage 1/2/3/5/8 all green; recorded in `.opencode/context/repository-map.md`) |
+| Full `just check` / CI / Nightly on this head | **NOT RUN** locally (no `just`); recorded green CI runs include `50929490606`@`7d6cea7b`, `51054387756`@`b9c550c1`, `51060418936`@`8e350d7b`, `51061931286`@`2d95b495`, `51063284255`@`6ab7b14f`, `51117278097`@`8d38a2bb`, `51149847245`@`ac8d2e3c`, `51460039925`@`cab822af` and `51466146984`@`458de62a` (Stage 1/2/3/5/8 all green) |
 | CI run `51457156111` at `7cd5155c` | **FAILURE** (recorded, expected intermediate) — Stage 2/4/6 exit 50 because `cbor-deterministic`/`cose-sign1` were marked implemented before `xtask vectors` gained its evaluator; fixed at `cab822af` |
 
 Re-run the gates before relying on any earlier result. **A green CI run of an older commit is not
