@@ -5381,10 +5381,19 @@ dependencies = [
 name = "ums-messaging"
 version = "0.0.0"
 dependencies = [
+ "chrono",
+ "postgres",
+ "serde",
+ "serde_json",
+ "tokio",
+ "ums-cache",
+ "ums-config",
  "ums-crypto",
  "ums-db",
  "ums-observability",
  "ums-problem",
+ "ums-test-kit",
+ "uuid",
 ]
 
 [[package]]
@@ -5581,7 +5590,15 @@ dependencies = [
 name = "ums-system-tests"
 version = "0.0.0"
 dependencies = [
+ "chrono",
+ "postgres",
+ "serde_json",
+ "tokio",
+ "ums-config",
+ "ums-db",
+ "ums-messaging",
  "ums-test-kit",
+ "uuid",
 ]
 
 [[package]]

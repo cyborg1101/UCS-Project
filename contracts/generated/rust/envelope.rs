@@ -6,8 +6,13 @@
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-/// The event envelope (SAD v3.2 §17.3). Eight mandatory fields, no more.
+/// UTC timestamp type used by the generated envelope (SAD v3.2 §12.4).
+pub type Timestamp = chrono::DateTime<chrono::Utc>;
+
+/// The event envelope (SAD v3.2 §17.3 plus the CF-PF-11 aggregate-ordering fields).
+/// The eight §17.3 fields are mandatory; aggregate_id/aggregate_seq are optional and nullable.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Envelope {
     /// UUIDv7 of the event (SAD §12.4: the internal key is UUIDv7).
@@ -26,6 +31,10 @@ pub struct Envelope {
     pub producer: String,
     /// The event payload, shaped by contracts/events/{module}/{event_name}.v{n}.schema.json.
     pub payload: serde_json::Value,
+    /// Optional aggregate identifier for per-aggregate ordering (CF-PF-11, SAD §17.4 G3). Nullable and absent in old eight-field envelopes (MSG-T06).
+    pub aggregate_id: Option<Uuid>,
+    /// Optional monotonic sequence within the aggregate (CF-PF-11, SAD §17.4 G3, §17.5 E-09). Nullable and absent in old eight-field envelopes (MSG-T06).
+    pub aggregate_seq: Option<i64>,
 }
 
 /// The producer enum: the sixteen module schemas of SAD v3.2 §6.1.
@@ -60,4 +69,10 @@ pub const ENVELOPE_FIELDS: [&str; 8] = [
     "correlation_id",
     "producer",
     "payload",
+];
+
+/// The optional aggregate-ordering envelope fields of CF-PF-11.
+pub const ENVELOPE_OPTIONAL_FIELDS: [&str; 2] = [
+    "aggregate_id",
+    "aggregate_seq",
 ];

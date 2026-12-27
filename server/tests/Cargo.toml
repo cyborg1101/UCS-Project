@@ -9,6 +9,14 @@ description = "Cross-module test crate (SAD v3.2 §10.2). Not published."
 workspace = true
 
 [dependencies]
+ums-config = { version = "0.0.0", path = "../crates/platform/config" }
+ums-db = { version = "0.0.0", path = "../crates/platform/db" }
+ums-messaging = { version = "0.0.0", path = "../crates/platform/messaging" }
+chrono = { workspace = true }
+serde_json = { workspace = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+uuid = { workspace = true }
 
 [dev-dependencies]
 ums-test-kit = { version = "0.0.0", path = "../crates/platform/test-kit" }
+postgres = "0.19"

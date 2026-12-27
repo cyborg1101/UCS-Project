@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ucs.local/contracts/events/envelope.schema.json",
   "title": "UCS event envelope",
-  "description": "The Envelope of SAD v3.2 §17.3. It carries exactly the eight fields §17.3 names, in that order. This file is the single source of truth for the envelope shape; every event payload schema in contracts/events/{module}/ wraps its payload in this envelope and does not restate these fields.",
-  "x-owner-task": "CON-02",
-  "x-source": "SAD v3.2 §17.3 (\"The Envelope carries the fields: event_id, event_type, schema_version, tenant_id, occurred_at, correlation_id, producer, and payload\")",
-  "x-decision": "DEC-09",
-  "x-decision-status": "PENDING-CONFIRM",
-  "x-decision-note": "DEC-09 has no signed owner approval yet; the working value is SAD §17.3's eight fields. R-M5-01 is RESOLVED and needs no envelope change: §17.2 states ordering is by log_seq, and log_seq is assigned by the log at append time, so it can never be a producer-side wire field; §17.4 G3 (ordering per aggregate) and §17.5 E-09 (aggregate_seq ahead) are therefore satisfied by columns on messaging.event_log, exactly as the legacy table already had them. The legacy Zod envelope was wrong only in putting aggregate_type/aggregate_id/aggregate_seq on the wire. Those, plus event_version, metadata and causation_id, stay excluded because §17.3 does not name them. DEC-09 still requires the owner's signature to close formally; see docs/where_we_are/remediation/reports/m5-exit-audit.md §2-3.",
+  "description": "The Envelope of SAD v3.2 §17.3. It carries the eight fields §17.3 names, in that order, plus the two nullable optional aggregate-ordering fields of CF-PF-11 (aggregate_id, aggregate_seq) introduced by the envelope v2 wire shape. The eight §17.3 fields remain mandatory, so an old eight-field envelope is still valid (MSG-T06). This file is the single source of truth for the envelope shape; every event payload schema in contracts/events/{module}/ wraps its payload in this envelope and does not restate these fields.",
+  "x-owner-task": "CON-02, PF-T12",
+  "x-envelope-version": 2,
+  "x-source": "SAD v3.2 §17.3 (\"The Envelope carries the fields: event_id, event_type, schema_version, tenant_id, occurred_at, correlation_id, producer, and payload\") plus CF-PF-11 (resolved 2026-12-18): nullable aggregate_id/aggregate_seq in a new schema_version",
+  "x-decision": "DEC-09, CF-PF-11",
+  "x-decision-status": "APPROVED",
+  "x-decision-note": "DEC-09 is approved (2026-12-16): the eight §17.3 fields are mandatory and stay the required set. CF-PF-11 is resolved (owner decision 2026-12-18, pf-decisions-log.md): add nullable aggregate_id and aggregate_seq as optional properties in the new envelope schema version, keeping old eight-field envelopes valid. event_version, metadata and causation_id stay excluded (PF §11 D-04, 2026-12-18). The Kernel aggregate-ordering columns remain kernel.aggregate_sequence/messaging.event_log details.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -77,6 +78,22 @@
     "payload": {
       "type": "object",
       "description": "The event payload, shaped by contracts/events/{module}/{event_name}.v{n}.schema.json."
+    },
+    "aggregate_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Optional aggregate identifier for per-aggregate ordering (CF-PF-11, SAD §17.4 G3). Nullable and absent in old eight-field envelopes (MSG-T06)."
+    },
+    "aggregate_seq": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "Optional monotonic sequence within the aggregate (CF-PF-11, SAD §17.4 G3, §17.5 E-09). Nullable and absent in old eight-field envelopes (MSG-T06)."
     }
   }
 }

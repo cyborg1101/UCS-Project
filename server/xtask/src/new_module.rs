@@ -188,6 +188,22 @@ pub fn idempotency_sql(schema: &str, app_role: &str) -> String {
         .replace("{owner_schema}", &owner_role)
 }
 
+/// SQL template fragment for `{schema}.outbox` (PF-T12, plan §5.11.1/§5.11.2).
+/// Single source shared with `ums-messaging::OUTBOX_SQL_TEMPLATE`; the Kernel
+/// copy already exists as `kernel.outbox` (V202612061040) and is not recreated.
+pub const OUTBOX_SQL_TEMPLATE: &str =
+    include_str!("../../crates/platform/messaging/sql/outbox.sql");
+
+/// Render the outbox template for a concrete schema and app role.
+#[must_use]
+pub fn outbox_sql(schema: &str, app_role: &str) -> String {
+    let owner_role = format!("owner_{schema}");
+    OUTBOX_SQL_TEMPLATE
+        .replace("{schema}", schema)
+        .replace("{app_role}", app_role)
+        .replace("{owner_schema}", &owner_role)
+}
+
 #[cfg(test)]
 mod tests {
     // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
@@ -195,7 +211,7 @@ mod tests {
     // test asserts that nothing was written, and a panic is how that assertion fails.
     #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-    use super::{idempotency_sql, new_module, Generation};
+    use super::{idempotency_sql, new_module, outbox_sql, Generation};
 
     #[test]
     fn refuses_a_seventeenth_module() {
@@ -224,6 +240,26 @@ mod tests {
         ));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION kernel.purge_expired_idempotency(timestamptz, integer) TO app_kernel"));
         assert!(sql.contains("SET search_path = kernel, public, pg_temp"));
+        assert!(!sql.contains("{schema}"));
+        assert!(!sql.contains("{app_role}"));
+        assert!(!sql.contains("{owner_schema}"));
+    }
+
+    // trace: PF-T12, MSG-T01, MSG-T03, MSG-T08, SAD-17.2, SAD-12.2
+    #[test]
+    fn outbox_template_renders_force_rls_tenant_policy_and_relay_functions() {
+        let sql = outbox_sql("tenancy", "app_tenancy");
+        assert!(sql.contains("CREATE TABLE tenancy.outbox"));
+        assert!(sql.contains("ENABLE ROW LEVEL SECURITY"));
+        assert!(sql.contains("FORCE ROW LEVEL SECURITY"));
+        assert!(sql.contains("NULLIF(current_setting('app.tenant_id', true), '')::uuid"));
+        assert!(sql.contains("ALTER TABLE tenancy.outbox OWNER TO owner_tenancy"));
+        assert!(
+            sql.contains("GRANT SELECT, INSERT, UPDATE, DELETE ON tenancy.outbox TO app_tenancy")
+        );
+        assert!(sql.contains("search_path = tenancy, public, pg_temp"));
+        assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_fetch(int) TO app_relay"));
+        assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_ack(uuid[]) TO app_relay"));
         assert!(!sql.contains("{schema}"));
         assert!(!sql.contains("{app_role}"));
         assert!(!sql.contains("{owner_schema}"));

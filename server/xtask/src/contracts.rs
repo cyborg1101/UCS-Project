@@ -37,6 +37,12 @@ pub const ENVELOPE_FIELDS: [&str; 8] = [
     "payload",
 ];
 
+/// The two optional envelope fields added by `CF-PF-11` (resolved 2026-12-18):
+/// nullable `aggregate_id` and `aggregate_seq` in the new envelope schema
+/// version. They stay optional so old eight-field envelopes remain valid
+/// (`MSG-T06`).
+pub const ENVELOPE_OPTIONAL_FIELDS: [&str; 2] = ["aggregate_id", "aggregate_seq"];
+
 /// The sixteen module schema names of SAD v3.2 §6.1 (the envelope's `producer`
 /// enum and the error-code prefix table are both derived from this list).
 pub const MODULE_SCHEMAS: [&str; 16] = [
@@ -154,7 +160,8 @@ pub fn validate(root: &Path) -> Vec<Violation> {
     violations
 }
 
-/// §17.3 fixes the envelope's field set exactly.
+/// §17.3 fixes the envelope's required field set; CF-PF-11 adds two nullable
+/// optional aggregate-ordering fields in the new envelope schema version.
 fn validate_envelope(contracts: &Path) -> Vec<Violation> {
     let path = contracts.join("events/envelope.schema.json");
     let mut violations = Vec::new();
@@ -168,14 +175,20 @@ fn validate_envelope(contracts: &Path) -> Vec<Violation> {
         .and_then(Value::as_object)
         .map(|props| props.keys().cloned().collect())
         .unwrap_or_default();
-    let mut expected: Vec<String> = ENVELOPE_FIELDS.iter().map(|s| (*s).to_string()).collect();
+    let mut expected: Vec<String> = ENVELOPE_FIELDS
+        .iter()
+        .chain(ENVELOPE_OPTIONAL_FIELDS.iter())
+        .map(|s| (*s).to_string())
+        .collect();
     let mut actual = declared.clone();
     expected.sort();
     actual.sort();
     if expected != actual {
         violations.push(Violation::new(
             "CONTRACT-ENVELOPE-FIELDS",
-            format!("envelope fields are {actual:?}; SAD §17.3 fixes exactly {expected:?}"),
+            format!(
+                "envelope fields are {actual:?}; SAD §17.3 plus CF-PF-11 fix exactly {expected:?}"
+            ),
         ));
     }
 
@@ -191,11 +204,35 @@ fn validate_envelope(contracts: &Path) -> Vec<Violation> {
         .unwrap_or_default();
     let mut required_sorted = required.clone();
     required_sorted.sort();
-    if required_sorted != expected {
+    let mut expected_required: Vec<String> =
+        ENVELOPE_FIELDS.iter().map(|s| (*s).to_string()).collect();
+    expected_required.sort();
+    if required_sorted != expected_required {
         violations.push(Violation::new(
             "CONTRACT-ENVELOPE-REQUIRED",
-            format!("every envelope field is mandatory in §17.3; required is {required:?}"),
+            format!("the eight §17.3 envelope fields are mandatory; required is {required:?}"),
         ));
+    }
+
+    // CF-PF-11: the aggregate-ordering fields are optional and nullable.
+    for field in ENVELOPE_OPTIONAL_FIELDS {
+        let prop = doc.get("properties").and_then(|p| p.get(field));
+        let nullable = prop
+            .and_then(|p| p.get("type"))
+            .and_then(Value::as_array)
+            .is_some_and(|types| types.iter().any(|t| t.as_str() == Some("null")));
+        if !nullable {
+            violations.push(Violation::new(
+                "CONTRACT-ENVELOPE-NULLABLE",
+                format!("CF-PF-11 requires envelope field `{field}` to be nullable"),
+            ));
+        }
+        if required_sorted.iter().any(|r| r == field) {
+            violations.push(Violation::new(
+                "CONTRACT-ENVELOPE-OPTIONAL",
+                format!("CF-PF-11 requires envelope field `{field}` to stay optional"),
+            ));
+        }
     }
 
     let producer_values: Vec<String> = doc
@@ -967,8 +1004,15 @@ fn header(source: &str) -> String {
 
 fn render_envelope_rs(envelope: &Value) -> Result<String, Violation> {
     let mut out = header("contracts/events/envelope.schema.json");
-    out.push_str("use serde::{Deserialize, Serialize};\n\n");
-    out.push_str("/// The event envelope (SAD v3.2 §17.3). Eight mandatory fields, no more.\n");
+    out.push_str("use serde::{Deserialize, Serialize};\nuse uuid::Uuid;\n\n");
+    out.push_str("/// UTC timestamp type used by the generated envelope (SAD v3.2 §12.4).\n");
+    out.push_str("pub type Timestamp = chrono::DateTime<chrono::Utc>;\n\n");
+    out.push_str(
+        "/// The event envelope (SAD v3.2 §17.3 plus the CF-PF-11 aggregate-ordering fields).\n",
+    );
+    out.push_str(
+        "/// The eight §17.3 fields are mandatory; aggregate_id/aggregate_seq are optional and nullable.\n",
+    );
     out.push_str("#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]\n");
     out.push_str("pub struct Envelope {\n");
     for field in ENVELOPE_FIELDS {
@@ -979,6 +1023,23 @@ fn render_envelope_rs(envelope: &Value) -> Result<String, Violation> {
             ));
         };
         let ty = rust_type_for(prop, true);
+        out.push_str(&format!(
+            "    /// {}\n    pub {field}: {ty},\n",
+            doc_line(
+                prop.get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+            )
+        ));
+    }
+    for field in ENVELOPE_OPTIONAL_FIELDS {
+        let Some(prop) = envelope.get("properties").and_then(|p| p.get(field)) else {
+            return Err(Violation::new(
+                "GEN-ENVELOPE",
+                format!("envelope schema has no `{field}` property"),
+            ));
+        };
+        let ty = rust_type_for(prop, false);
         out.push_str(&format!(
             "    /// {}\n    pub {field}: {ty},\n",
             doc_line(
@@ -1002,6 +1063,12 @@ fn render_envelope_rs(envelope: &Value) -> Result<String, Violation> {
     for field in ENVELOPE_FIELDS {
         out.push_str(&format!("    \"{field}\",\n"));
     }
+    out.push_str("];\n\n");
+    out.push_str("/// The optional aggregate-ordering envelope fields of CF-PF-11.\n");
+    out.push_str("pub const ENVELOPE_OPTIONAL_FIELDS: [&str; 2] = [\n");
+    for field in ENVELOPE_OPTIONAL_FIELDS {
+        out.push_str(&format!("    \"{field}\",\n"));
+    }
     out.push_str("];\n");
     Ok(out)
 }
@@ -1023,7 +1090,15 @@ fn doc_line(text: &str) -> String {
 }
 
 fn rust_type_for(property: &Value, required: bool) -> String {
-    let base = match property.get("type").and_then(Value::as_str) {
+    let kind = match property.get("type") {
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|t| *t != "null"),
+        _ => None,
+    };
+    let base = match kind {
         Some("string") => match property.get("format").and_then(Value::as_str) {
             Some("uuid") => "Uuid".to_string(),
             Some("date-time") | Some("date-time-utc") => "Timestamp".to_string(),
@@ -1321,7 +1396,9 @@ fn render_openapi(
 
 #[cfg(test)]
 mod tests {
-    use super::{pascal, snake, ENVELOPE_FIELDS, MODULE_SCHEMAS, VECTOR_FAMILIES};
+    use super::{
+        pascal, snake, ENVELOPE_FIELDS, ENVELOPE_OPTIONAL_FIELDS, MODULE_SCHEMAS, VECTOR_FAMILIES,
+    };
     use serde_json::json;
 
     #[test]
@@ -1339,6 +1416,12 @@ mod tests {
                 "payload"
             ]
         );
+    }
+
+    // trace: PF-T12, MSG-T02, MSG-T06, CF-PF-11, SAD-17.3
+    #[test]
+    fn envelope_optional_aggregate_fields_are_the_cf_pf_11_pair() {
+        assert_eq!(ENVELOPE_OPTIONAL_FIELDS, ["aggregate_id", "aggregate_seq"]);
     }
 
     #[test]

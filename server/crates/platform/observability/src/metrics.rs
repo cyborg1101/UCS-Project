@@ -26,6 +26,8 @@ pub const P05_VIOLATIONS_TOTAL: &str = "ucs_p05_violations_total";
 pub const OPENBAO_REJECTED_OPERATIONS_TOTAL: &str = "ucs_openbao_rejected_operations_total";
 /// Failed audit monthly partition pre-creations (`AUD-09`, SAD §12.5).
 pub const AUDIT_PARTITION_FAILURES_TOTAL: &str = "ucs_audit_partition_failures_total";
+/// Failed messaging event-log monthly partition pre-creations (`MSG-T09`, SAD §12.5).
+pub const MESSAGING_PARTITION_FAILURES_TOTAL: &str = "ucs_messaging_partition_failures_total";
 
 /// Every minimum metric name; the single list `OBS-03` asserts.
 pub const ALL: &[&str] = &[
@@ -40,6 +42,7 @@ pub const ALL: &[&str] = &[
     P05_VIOLATIONS_TOTAL,
     OPENBAO_REJECTED_OPERATIONS_TOTAL,
     AUDIT_PARTITION_FAILURES_TOTAL,
+    MESSAGING_PARTITION_FAILURES_TOTAL,
 ];
 
 /// Process metrics registry.
@@ -49,6 +52,7 @@ pub struct Metrics {
     p05_violations: AtomicU64,
     openbao_rejected: AtomicU64,
     audit_partition_failures: AtomicU64,
+    messaging_partition_failures: AtomicU64,
 }
 
 impl Metrics {
@@ -89,6 +93,18 @@ impl Metrics {
     #[must_use]
     pub fn audit_partition_failures_total(&self) -> u64 {
         self.audit_partition_failures.load(Ordering::Relaxed)
+    }
+
+    /// Increment the messaging event-log partition failure counter (`MSG-T09`).
+    pub fn inc_messaging_partition_failure(&self) {
+        self.messaging_partition_failures
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Current messaging partition failure count.
+    #[must_use]
+    pub fn messaging_partition_failures_total(&self) -> u64 {
+        self.messaging_partition_failures.load(Ordering::Relaxed)
     }
 
     /// Render the Prometheus text exposition for `/metrics`.
@@ -181,6 +197,17 @@ impl Metrics {
             out,
             "{AUDIT_PARTITION_FAILURES_TOTAL} {}",
             self.audit_partition_failures.load(Ordering::Relaxed)
+        );
+
+        let _ = writeln!(
+            out,
+            "# HELP {MESSAGING_PARTITION_FAILURES_TOTAL} Messaging event-log monthly partition pre-creation failures"
+        );
+        let _ = writeln!(out, "# TYPE {MESSAGING_PARTITION_FAILURES_TOTAL} counter");
+        let _ = writeln!(
+            out,
+            "{MESSAGING_PARTITION_FAILURES_TOTAL} {}",
+            self.messaging_partition_failures.load(Ordering::Relaxed)
         );
         out
     }

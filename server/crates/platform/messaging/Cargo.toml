@@ -7,8 +7,25 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = []
+# DEC-PF-13: failpoints for MSG-E01/E02, enabled in test builds only; the
+# release build must not enable this feature (CI checks the release profile).
+failpoints = []
+
 [dependencies]
 ums-problem = { version = "0.0.0", path = "../problem"  }
 ums-db = { version = "0.0.0", path = "../db"  }
 ums-observability = { version = "0.0.0", path = "../observability"  }
 ums-crypto = { version = "0.0.0", path = "../crypto"  }
+ums-cache = { version = "0.0.0", path = "../cache"  }
+chrono = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true, features = ["serde"] }
+
+[dev-dependencies]
+ums-config = { version = "0.0.0", path = "../config" }
+ums-test-kit = { version = "0.0.0", path = "../test-kit" }
+postgres = "0.19"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }

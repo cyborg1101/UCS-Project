@@ -111,7 +111,9 @@ test: rust-test web-test mobile-check
     @echo "just test: PASS"
 
 rust-test:
-    cd {{server}} && cargo test --workspace
+    # DEC-PF-13: the `failpoints` feature is enabled in test builds only
+    # (MSG-E01/E02); the release tree must not enable it (CI checks).
+    cd {{server}} && cargo test --workspace --features ums-messaging/failpoints
 
 web-test:
     cd {{web}} && pnpm -s test && pnpm -s prove:boundaries
