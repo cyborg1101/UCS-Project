@@ -29,6 +29,16 @@ impl TestIssuer {
         }
     }
 
+    /// A second deterministic test issuer keyed by `seed` (e.g. for rotation
+    /// or thumbprint-mismatch tests). Seed `1` equals [`TestIssuer::new`].
+    #[must_use]
+    pub fn with_seed(kid: impl Into<String>, seed: u8) -> Self {
+        Self {
+            kid: kid.into(),
+            signing_key: signing_key_from_seed(seed),
+        }
+    }
+
     /// The key id written into the JWS header.
     #[must_use]
     pub fn kid(&self) -> &str {
@@ -48,6 +58,24 @@ impl TestIssuer {
             "alg": "ES256",
             "use": "sig",
         })
+    }
+
+    /// The public JWK embedded in a DPoP proof header (`kty`, `crv`, `x`, `y`).
+    #[must_use]
+    pub fn dpop_jwk(&self) -> Value {
+        let (x, y) = self.coordinates();
+        json!({
+            "kty": "EC",
+            "crv": "P-256",
+            "x": x,
+            "y": y,
+        })
+    }
+
+    /// RFC 9449 `ath`: base64url(SHA-256(access token)).
+    #[must_use]
+    pub fn ath(access_token: &str) -> String {
+        b64(&Sha256::digest(access_token.as_bytes()))
     }
 
     /// The RFC 7638 JWK thumbprint (`cnf.jkt`).
@@ -79,16 +107,24 @@ impl TestIssuer {
         jti: &str,
         nonce: Option<&str>,
     ) -> TestKitResult<String> {
-        let (x, y) = self.coordinates();
+        self.sign_dpop_proof(htm, htu, iat, jti, nonce, None)
+    }
+
+    /// Sign a full DPoP proof, optionally binding the access token with `ath`
+    /// (RFC 9449 §4.2) and a Nonce.
+    pub fn sign_dpop_proof(
+        &self,
+        htm: &str,
+        htu: &str,
+        iat: i64,
+        jti: &str,
+        nonce: Option<&str>,
+        ath: Option<&str>,
+    ) -> TestKitResult<String> {
         let header = json!({
             "typ": "dpop+jwt",
             "alg": "ES256",
-            "jwk": {
-                "kty": "EC",
-                "crv": "P-256",
-                "x": x,
-                "y": y,
-            },
+            "jwk": self.dpop_jwk(),
         });
         let mut claims = json!({
             "htm": htm,
@@ -99,7 +135,15 @@ impl TestIssuer {
         if let Some(nonce) = nonce {
             claims["nonce"] = json!(nonce);
         }
-        self.sign_parts(&header, &claims)
+        if let Some(ath) = ath {
+            claims["ath"] = json!(ath);
+        }
+        self.sign_jws(&header, &claims)
+    }
+
+    /// Sign an arbitrary JWS header and claims with the issuer's key.
+    pub fn sign_jws(&self, header: &Value, claims: &Value) -> TestKitResult<String> {
+        self.sign_parts(header, claims)
     }
 
     /// Return `token` with a corrupted JWS signature.
@@ -155,14 +199,19 @@ impl TestIssuer {
 
 /// A fixed, public test signing key (scalar 0x0101..01 is a valid P-256 scalar).
 fn default_signing_key() -> SigningKey {
-    let mut seed = 1_u8;
+    signing_key_from_seed(1)
+}
+
+/// The first valid P-256 scalar of the form `[seed; 32]` starting at `seed`.
+fn signing_key_from_seed(seed: u8) -> SigningKey {
+    let mut candidate = if seed == 0 { 1 } else { seed };
     loop {
-        if let Ok(key) = SigningKey::from_slice(&[seed; 32]) {
+        if let Ok(key) = SigningKey::from_slice(&[candidate; 32]) {
             return key;
         }
-        seed = seed.wrapping_add(1);
-        if seed == 0 {
-            seed = 1;
+        candidate = candidate.wrapping_add(1);
+        if candidate == 0 {
+            candidate = 1;
         }
     }
 }

@@ -77,7 +77,9 @@ pub mod clock {
 pub mod containers;
 pub mod db;
 pub mod environment;
+pub mod identity;
 pub mod issuer;
+pub mod jose;
 pub mod openbao;
 pub mod seaweedfs;
 pub mod tenants;
