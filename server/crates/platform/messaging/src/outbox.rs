@@ -28,8 +28,8 @@ pub fn outbox_sql(schema: &str, app_role: &str) -> String {
 }
 
 /// Validate an envelope before it reaches the outbox (`MSG-T02`).
-fn validate_envelope(tx: &TenantTx, ev: &Envelope) -> Result<(), MsgError> {
-    if ev.tenant_id != tx.tenant_id() {
+fn validate_envelope(tenant_id: uuid::Uuid, ev: &Envelope) -> Result<(), MsgError> {
+    if ev.tenant_id != tenant_id {
         return Err(MsgError::InvalidEnvelope(
             "envelope tenant_id does not match the transaction tenant".to_string(),
         ));
@@ -105,7 +105,7 @@ pub async fn outbox_write(
     schema: &SchemaName,
     ev: &Envelope,
 ) -> Result<(), MsgError> {
-    validate_envelope(tx, ev)?;
+    validate_envelope(tx.tenant_id(), ev)?;
     let event_id = ev.event_id.to_string();
     let tenant_id = ev.tenant_id.to_string();
     let aggregate_id = ev.aggregate_id.map(|id| id.to_string()).unwrap_or_default();
@@ -172,7 +172,75 @@ pub async fn outbox_lag(pool: &ModulePool, schema: &SchemaName) -> Result<Durati
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{outbox_sql, OUTBOX_SQL_TEMPLATE};
+    use chrono::{TimeZone, Utc};
+    use serde_json::json;
+    use uuid::Uuid;
+
+    use super::{outbox_sql, validate_envelope, OUTBOX_SQL_TEMPLATE};
+    use crate::Envelope;
+
+    fn valid_envelope() -> Envelope {
+        Envelope {
+            event_id: Uuid::parse_str("0193e4f0-0000-7000-8000-000000000001").expect("event id"),
+            event_type: "tenancy.tenant_created".to_string(),
+            schema_version: 1,
+            tenant_id: Uuid::parse_str("11111111-1111-4111-8111-111111111111").expect("tenant id"),
+            occurred_at: Utc
+                .with_ymd_and_hms(2026, 12, 25, 12, 0, 0)
+                .single()
+                .expect("instant"),
+            correlation_id: "01JGZ0000000000000000000AB".to_string(),
+            producer: "tenancy".to_string(),
+            payload: json!({"tenantId": "11111111-1111-4111-8111-111111111111"}),
+            aggregate_id: None,
+            aggregate_seq: None,
+        }
+    }
+
+    // trace: PF-T12, MSG-T02, K08-T02, SAD-17.3
+    #[test]
+    fn accepts_a_well_formed_envelope() {
+        let ev = valid_envelope();
+        assert!(validate_envelope(ev.tenant_id, &ev).is_ok());
+    }
+
+    // trace: PF-T12, MSG-T02, K08-T02, SAD-17.3, ISSUE-011
+    #[test]
+    fn rejects_malformed_envelope_fields_before_any_sql() {
+        let tenant = Uuid::parse_str("11111111-1111-4111-8111-111111111111").expect("tenant");
+        let other_tenant = Uuid::parse_str("22222222-2222-4222-8222-222222222222").expect("tenant");
+        let base = valid_envelope();
+
+        let mut wrong_tenant = base.clone();
+        wrong_tenant.tenant_id = other_tenant;
+        assert!(validate_envelope(tenant, &wrong_tenant).is_err());
+
+        let mut bad_producer = base.clone();
+        bad_producer.producer = "not_a_module".to_string();
+        assert!(validate_envelope(tenant, &bad_producer).is_err());
+
+        let mut bad_prefix = base.clone();
+        bad_prefix.event_type = "kernel.tenant_created".to_string();
+        assert!(validate_envelope(tenant, &bad_prefix).is_err());
+
+        let mut bad_event_type = base.clone();
+        bad_event_type.event_type = "tenancy.Tenant Created".to_string();
+        assert!(validate_envelope(tenant, &bad_event_type).is_err());
+
+        let mut bad_correlation = base.clone();
+        bad_correlation.correlation_id = "not-a-ulid".to_string();
+        assert!(validate_envelope(tenant, &bad_correlation).is_err());
+
+        let mut seq_without_id = base.clone();
+        seq_without_id.aggregate_seq = Some(3);
+        assert!(validate_envelope(tenant, &seq_without_id).is_err());
+
+        let mut zero_seq = base;
+        zero_seq.aggregate_id =
+            Some(Uuid::parse_str("0193e4f0-0000-7000-8000-0000000000aa").expect("agg"));
+        zero_seq.aggregate_seq = Some(0);
+        assert!(validate_envelope(tenant, &zero_seq).is_err());
+    }
 
     // trace: PF-T12, MSG-T03, MSG-T08, SAD-12.2
     #[test]
