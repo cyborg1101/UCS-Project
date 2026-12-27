@@ -84,6 +84,7 @@ fn seed_outbox(admin: &mut postgres::Client, id: Uuid, event_type: &str) {
         .expect("seed outbox row");
 }
 
+#[cfg(feature = "failpoints")]
 fn outbox_count(admin: &mut postgres::Client, published: bool) -> i64 {
     let sql = if published {
         "SELECT count(*)::bigint FROM tenancy.outbox WHERE published_at IS NOT NULL"
@@ -93,6 +94,7 @@ fn outbox_count(admin: &mut postgres::Client, published: bool) -> i64 {
     admin.query_one(sql, &[]).expect("count outbox").get(0)
 }
 
+#[cfg(feature = "failpoints")]
 fn event_log_count(admin: &mut postgres::Client, event_type: &str) -> i64 {
     admin
         .query_one(
