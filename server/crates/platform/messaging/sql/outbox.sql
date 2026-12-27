@@ -10,7 +10,7 @@ SET LOCAL lock_timeout = '2s';
 CREATE TABLE {schema}.outbox (
   id             uuid PRIMARY KEY,
   tenant_id      uuid NOT NULL,
-  aggregate_type text NOT NULL,
+  aggregate_type text,
   aggregate_id   uuid,
   aggregate_seq  bigint,
   event_type     text NOT NULL,

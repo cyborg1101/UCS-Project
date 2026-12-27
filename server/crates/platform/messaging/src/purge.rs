@@ -7,12 +7,15 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use ums_db::{ModulePool, TxProfile};
 use ums_observability::metrics::Metrics;
 
+use crate::schema::APPROVED_SCHEMAS;
 use crate::MsgError;
 
 /// `event_dedup` retention window in days (plan §5.11.2 step 4).
 pub const EVENT_DEDUP_RETENTION_DAYS: i64 = 30;
 /// `event_log` retention window in days (plan §5.11.2 step 4).
 pub const EVENT_LOG_RETENTION_DAYS: i64 = 90;
+/// Default rows deleted per purge call.
+pub const DEFAULT_PURGE_BATCH: i32 = 1000;
 /// Canonical alert metric name for a failed event-log partition pre-creation
 /// (`DEC-PF-10`, `MSG-T09`).
 pub const PARTITION_FAILURES_METRIC: &str =
@@ -58,13 +61,55 @@ pub async fn purge_retention(
     pool: &ModulePool,
     now: DateTime<Utc>,
 ) -> Result<PurgeReport, MsgError> {
-    let _ = (pool, now);
-    // RED STUB (PF-T12): contract only; green calls messaging.purge_outbox for
-    // every approved schema, messaging.purge_event_dedup and
-    // messaging.purge_event_log with the injected clock.
-    Err(MsgError::Db(
-        "purge_retention is not implemented yet (PF-T12 red)".to_string(),
-    ))
+    let ts = timestamp_param(now);
+    let batch = DEFAULT_PURGE_BATCH.to_string();
+    let mut tx = pool
+        .begin(TxProfile::Background)
+        .await
+        .map_err(MsgError::from)?;
+    let step: Result<PurgeReport, MsgError> = async {
+        let mut outbox_rows = 0u64;
+        for schema in APPROVED_SCHEMAS {
+            let deleted = tx
+                .query_scalar_i64_with(
+                    "SELECT messaging.purge_outbox($1::text, $2::text::timestamptz, $3::text::int)::bigint",
+                    &[schema, ts.as_str(), batch.as_str()],
+                )
+                .await
+                .map_err(MsgError::from)?;
+            outbox_rows += u64::try_from(deleted).unwrap_or(0);
+        }
+        let dedup = tx
+            .query_scalar_i64_with(
+                "SELECT messaging.purge_event_dedup($1::text::timestamptz, $2::text::int)::bigint",
+                &[ts.as_str(), batch.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        let log = tx
+            .query_scalar_i64_with(
+                "SELECT messaging.purge_event_log($1::text::timestamptz, $2::text::int)::bigint",
+                &[ts.as_str(), batch.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        Ok(PurgeReport {
+            outbox_rows,
+            event_dedup_rows: u64::try_from(dedup).unwrap_or(0),
+            event_log_rows: u64::try_from(log).unwrap_or(0),
+        })
+    }
+    .await;
+    match step {
+        Ok(report) => {
+            tx.commit().await.map_err(MsgError::from)?;
+            Ok(report)
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
 }
 
 /// Ensure the monthly `messaging.event_log` partition covering `at` exists.
@@ -78,27 +123,68 @@ pub async fn ensure_event_log_partitions(
     pool: &ModulePool,
     at: DateTime<Utc>,
 ) -> Result<PartitionReport, MsgError> {
-    let _ = (pool, at);
-    // RED STUB (PF-T12): contract only; green calls
-    // messaging.ensure_month_partition(p_ts) and increments the metric on error.
-    Err(MsgError::Db(
-        "ensure_event_log_partitions is not implemented yet (PF-T12 red)".to_string(),
-    ))
+    match precreate(pool, at).await {
+        Ok(report) => Ok(report),
+        Err(error) => {
+            partition_failure_metrics().inc_messaging_partition_failure();
+            Err(error)
+        }
+    }
+}
+
+async fn precreate(pool: &ModulePool, at: DateTime<Utc>) -> Result<PartitionReport, MsgError> {
+    let ts = timestamp_param(at);
+    let mut tx = pool
+        .begin(TxProfile::Background)
+        .await
+        .map_err(MsgError::from)?;
+    let step: Result<(String, bool), MsgError> = async {
+        let suffix = tx
+            .query_scalar_text_with(
+                "SELECT to_char(date_trunc('month', $1::text::timestamptz), 'YYYYMM')",
+                &[ts.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?
+            .ok_or_else(|| MsgError::Db("database returned no month for partition".to_string()))?;
+        let month = format!("event_log_{suffix}");
+        let existing = tx
+            .query_scalar_i64_with(
+                "SELECT count(*)::bigint FROM pg_class c \
+                 JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE n.nspname = 'messaging' AND c.relname = $1::text",
+                &[month.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        tx.execute_with(
+            "SELECT messaging.ensure_month_partition($1::text::timestamptz)",
+            &[ts.as_str()],
+        )
+        .await
+        .map_err(MsgError::from)?;
+        Ok((month, existing > 0))
+    }
+    .await;
+    match step {
+        Ok((month, already_existed)) => {
+            tx.commit().await.map_err(MsgError::from)?;
+            Ok(PartitionReport {
+                month,
+                already_existed,
+            })
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
 }
 
 /// Render an instant as UTC RFC 3339 for SQL parameters.
 #[must_use]
-#[allow(dead_code)]
 pub fn timestamp_param(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::AutoSi, true)
-}
-
-/// Background-profile transaction helper used by the green implementation.
-#[allow(dead_code)]
-async fn begin(pool: &ModulePool) -> Result<ums_db::Tx<'static>, MsgError> {
-    pool.begin(TxProfile::Background)
-        .await
-        .map_err(MsgError::from)
 }
 
 #[cfg(test)]

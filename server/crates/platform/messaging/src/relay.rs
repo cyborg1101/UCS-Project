@@ -12,8 +12,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ums_db::lease::{HolderId, Lease, LeaseName};
-use ums_db::ModulePool;
+use ums_db::lease::HolderId;
+use ums_db::{ModulePool, TxProfile};
 
 use crate::{MsgError, SchemaName, WakeNotifier};
 
@@ -62,20 +62,18 @@ pub enum RelayOutcome {
 /// Epoch-fenced outbox relay.
 pub struct Relay {
     pool: ModulePool,
-    lease_name: LeaseName,
     config: RelayConfig,
     wake: Option<Arc<dyn WakeNotifier>>,
-    lease: Option<Lease>,
+    epoch: Option<i64>,
 }
 
 impl fmt::Debug for Relay {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Relay")
-            .field("lease_name", &self.lease_name)
             .field("holder", &self.config.holder)
             .field("schemas", &self.config.schemas)
             .field("batch", &self.config.batch)
-            .field("epoch", &self.epoch())
+            .field("epoch", &self.epoch)
             .finish_non_exhaustive()
     }
 }
@@ -84,22 +82,18 @@ impl Relay {
     /// Build a relay over the relay pool (`app_relay`).
     ///
     /// # Errors
-    /// Returns [`MsgError::InvalidEnvelope`] when the batch is zero or the
-    /// lease name cannot be built.
+    /// Returns [`MsgError::InvalidEnvelope`] when the batch is zero.
     pub fn new(pool: ModulePool, config: RelayConfig) -> Result<Self, MsgError> {
         if config.batch == 0 {
             return Err(MsgError::InvalidEnvelope(
                 "relay batch must be positive".to_string(),
             ));
         }
-        let lease_name = LeaseName::new(WRITER_LEASE_NAME)
-            .map_err(|err| MsgError::InvalidEnvelope(err.to_string()))?;
         Ok(Self {
             pool,
-            lease_name,
             config,
             wake: None,
-            lease: None,
+            epoch: None,
         })
     }
 
@@ -113,7 +107,7 @@ impl Relay {
     /// Current fencing epoch while the lease is held.
     #[must_use]
     pub fn epoch(&self) -> Option<i64> {
-        self.lease.as_ref().map(Lease::epoch)
+        self.epoch
     }
 
     /// Module schemas this relay drains.
@@ -124,8 +118,68 @@ impl Relay {
 
     /// Lease name this relay competes for.
     #[must_use]
-    pub fn lease_name(&self) -> &LeaseName {
-        &self.lease_name
+    pub fn lease_name(&self) -> &str {
+        WRITER_LEASE_NAME
+    }
+
+    async fn renew(&mut self) -> Result<bool, MsgError> {
+        let Some(epoch) = self.epoch else {
+            return Ok(false);
+        };
+        let epoch_text = epoch.to_string();
+        let ttl = self.config.lease_ttl.as_secs().to_string();
+        let mut tx = self
+            .pool
+            .begin(TxProfile::Background)
+            .await
+            .map_err(MsgError::from)?;
+        let renewed = tx
+            .query_scalar_i64_with(
+                "SELECT CASE WHEN messaging.renew_lease($1::text::bigint, $2::text::int) \
+                 THEN 1 ELSE 0 END::bigint",
+                &[epoch_text.as_str(), ttl.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        tx.commit().await.map_err(MsgError::from)?;
+        Ok(renewed == 1)
+    }
+
+    async fn acquire(&mut self) -> Result<Option<i64>, MsgError> {
+        let holder = self.config.holder.as_str();
+        let ttl = self.config.lease_ttl.as_secs().to_string();
+        let mut tx = self
+            .pool
+            .begin(TxProfile::Background)
+            .await
+            .map_err(MsgError::from)?;
+        let epoch = tx
+            .query_scalar_i64_with(
+                "SELECT coalesce(messaging.acquire_lease($1::text, $2::text::int), 0)::bigint",
+                &[holder, ttl.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        tx.commit().await.map_err(MsgError::from)?;
+        Ok((epoch > 0).then_some(epoch))
+    }
+
+    async fn ensure_lease(&mut self) -> Result<Option<i64>, MsgError> {
+        if self.epoch.is_some() {
+            if self.renew().await? {
+                return Ok(self.epoch);
+            }
+            // Lost the lease: try to acquire again (bumps the epoch, fencing
+            // out any stale in-flight write from the previous holder).
+            self.epoch = None;
+        }
+        match self.acquire().await? {
+            Some(epoch) => {
+                self.epoch = Some(epoch);
+                Ok(Some(epoch))
+            }
+            None => Ok(None),
+        }
     }
 
     /// Run one relay cycle (§5.11.2).
@@ -134,13 +188,123 @@ impl Relay {
     /// Returns [`MsgError::NotLeader`] / [`MsgError::LeaseLost`] for lease
     /// outcomes and [`MsgError::Db`] for storage failures.
     pub async fn run_once(&mut self) -> Result<RelayOutcome, MsgError> {
-        let _ = (&self.pool, &self.config, &self.wake, &self.lease);
-        // RED STUB (PF-T12): contract only; green acquires/renews the writer
-        // lease, drains each schema outbox in one transaction per §5.11.2,
-        // consults the failpoints (MSG-E01/E02), and publishes relay:wake.
-        Err(MsgError::Db(
-            "Relay::run_once is not implemented yet (PF-T12 red)".to_string(),
-        ))
+        let Some(epoch) = self.ensure_lease().await? else {
+            return Ok(RelayOutcome::NotLeader);
+        };
+        let epoch_text = epoch.to_string();
+        let mut fetched = 0u64;
+        let mut appended = 0u64;
+        let mut acked = 0u64;
+
+        for schema in &self.config.schemas {
+            let schema_str = schema.as_str();
+            let batch = self.config.batch.to_string();
+            let mut tx = self
+                .pool
+                .begin(TxProfile::Background)
+                .await
+                .map_err(MsgError::from)?;
+            let step: Result<(u64, u64, u64), MsgError> = async {
+                // Fetch + build the relay_batch event list in one statement so
+                // the FOR UPDATE SKIP LOCKED locks belong to this transaction.
+                let fetch_sql = format!(
+                    "SELECT jsonb_build_object(
+                       'ids', coalesce(jsonb_agg(r.id::text), '[]'::jsonb),
+                       'events', coalesce(jsonb_agg(jsonb_build_object(
+                         'event_id', r.id, 'tenant_id', r.tenant_id, 'producer', $2::text,
+                         'event_type', r.event_type, 'event_version', r.event_version,
+                         'aggregate_type', r.aggregate_type, 'aggregate_id', r.aggregate_id,
+                         'aggregate_seq', r.aggregate_seq, 'payload', r.payload,
+                         'metadata', r.metadata, 'correlation_id', r.correlation_id,
+                         'causation_id', r.causation_id, 'occurred_at', r.occurred_at
+                       )), '[]'::jsonb)
+                     )::text
+                     FROM {schema_str}.outbox_fetch($1::text::int) r"
+                );
+                let raw = tx
+                    .query_scalar_text_with(&fetch_sql, &[batch.as_str(), schema_str])
+                    .await
+                    .map_err(MsgError::from)?
+                    .unwrap_or_else(|| "{\"ids\":[],\"events\":[]}".to_string());
+                let value: serde_json::Value = serde_json::from_str(&raw)
+                    .map_err(|err| MsgError::Db(format!("outbox_fetch json: {err}")))?;
+                let ids: Vec<String> = value
+                    .get("ids")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|rows| {
+                        rows.iter()
+                            .filter_map(serde_json::Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let events = value
+                    .get("events")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!([]));
+                let count = ids.len() as u64;
+                if count == 0 {
+                    return Ok((0, 0, 0));
+                }
+
+                #[cfg(feature = "failpoints")]
+                if crate::failpoints::take(crate::failpoints::Failpoint::AfterOutboxFetch) {
+                    return Err(MsgError::Db(
+                        "failpoint AfterOutboxFetch (MSG-E01)".to_string(),
+                    ));
+                }
+
+                let events_text = events.to_string();
+                let appended = tx
+                    .query_scalar_i64_with(
+                        "SELECT messaging.relay_batch($1::text::bigint, $2::text::jsonb)::bigint",
+                        &[epoch_text.as_str(), events_text.as_str()],
+                    )
+                    .await
+                    .map_err(MsgError::from)?;
+
+                #[cfg(feature = "failpoints")]
+                if crate::failpoints::take(crate::failpoints::Failpoint::BeforeCommit) {
+                    return Err(MsgError::Db("failpoint BeforeCommit (MSG-E02)".to_string()));
+                }
+
+                let ids_literal = format!("{{{}}}", ids.join(","));
+                let ack_sql = format!("SELECT {schema_str}.outbox_ack($1::text::uuid[])::bigint");
+                let acked = tx
+                    .query_scalar_i64_with(&ack_sql, &[ids_literal.as_str()])
+                    .await
+                    .map_err(MsgError::from)?;
+                Ok((
+                    count,
+                    u64::try_from(appended).unwrap_or(0),
+                    u64::try_from(acked).unwrap_or(0),
+                ))
+            }
+            .await;
+            match step {
+                Ok((f, a, k)) => {
+                    tx.commit().await.map_err(MsgError::from)?;
+                    fetched += f;
+                    appended += a;
+                    acked += k;
+                }
+                Err(err) => {
+                    let _ = tx.rollback().await;
+                    return Err(err);
+                }
+            }
+        }
+
+        // relay:wake is best effort; a Valkey failure never affects correctness (E-10).
+        if let Some(wake) = &self.wake {
+            let _ = wake.notify();
+        }
+        Ok(RelayOutcome::Drained {
+            epoch,
+            fetched,
+            appended,
+            acked,
+        })
     }
 
     /// Release the held lease (best effort).
@@ -148,11 +312,24 @@ impl Relay {
     /// # Errors
     /// Returns [`MsgError::Db`] when the release call fails.
     pub async fn release(&mut self) -> Result<(), MsgError> {
-        let _ = (&self.pool, &self.lease);
-        // RED STUB (PF-T12): contract only; green calls messaging.release_lease.
-        Err(MsgError::Db(
-            "Relay::release is not implemented yet (PF-T12 red)".to_string(),
-        ))
+        let Some(epoch) = self.epoch else {
+            return Ok(());
+        };
+        let epoch_text = epoch.to_string();
+        let mut tx = self
+            .pool
+            .begin(TxProfile::Background)
+            .await
+            .map_err(MsgError::from)?;
+        tx.execute_with(
+            "SELECT messaging.release_lease($1::text::bigint)",
+            &[epoch_text.as_str()],
+        )
+        .await
+        .map_err(MsgError::from)?;
+        tx.commit().await.map_err(MsgError::from)?;
+        self.epoch = None;
+        Ok(())
     }
 }
 

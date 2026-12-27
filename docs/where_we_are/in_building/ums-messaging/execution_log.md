@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-27 | `PF-T12` GREEN phase implemented: `outbox_write`, `outbox_lag`, `Relay::run_once`/`release` (lease, per-schema transaction, failpoints, `relay:wake`), `purge_retention`, `ensure_event_log_partitions` | `cargo test -p ums-messaging --lib --features failpoints` 14 passed; clippy exit 0; `cargo fmt --all -- --check` exit 0; `check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace` 0 violations; container tests compile, BLOCKED locally (no Docker) | push red+green, verify CI Stage 3; classify K-08 parity rows; accept |
 | 2026-12-26 | `PF-T12` RED phase committed: CF-PF-11 envelope contract + regenerated types, outbox SQL template, retention migration, `ums-messaging` stubs, `relay-harness`, `MSG-T01..T09`/`MSG-E01..E04` tests | unit tests 14 passed; `cargo xtask check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace/check-doc` 0 violations; container tests compile, BLOCKED locally (no Docker) | push red, observe CI Stage 3 failure for intended reason; then green implementation |
 | 2026-12-25 | Component claimed for `PF-M4` (`PF-T12`); exploration starts | starting commit `3f50d540` (branch `main`; untracked graphify files and modified `AGENTS.md` preserved) | red-first `MSG-T01/T02/T03/T06/T07/T08/T09`, `MSG-E01..E04`; K-08 parity rows |
 
@@ -70,3 +71,37 @@
 - **Not proven by this round:** every container acceptance criterion; the green behaviour; K-08 parity rows.
 - **Next action:** push the red commit, observe CI failure for the intended reason, then implement the green
   behaviour (`outbox_write`, `Relay::run_once`, `purge_retention`, `ensure_event_log_partitions`, failpoints).
+
+---
+
+## 2026-12-27 — `PF-T12` GREEN phase
+
+- **Commit at start:** red commit `d91358f3` (branch `main`). A parallel agent works on PF-T14 in its own worktree.
+- **`outbox_write`:** validates the envelope (tenant matches `tx.tenant_id()`, non-nil `event_id`, approved
+  `producer`, `event_type` prefix equals producer, ULID `correlation_id`, `schema_version >= 1`, `aggregate_seq`
+  requires `aggregate_id` and is >= 1) and inserts into `{schema}.outbox` inside the caller's `tenant_tx`
+  (`aggregate_type`/`metadata`/`causation_id` are NULL/empty because the Envelope excludes them, D-04/CF-PF-11;
+  `event_version` carries the envelope `schema_version`).
+- **`outbox_lag`:** `EXTRACT(EPOCH FROM messaging.outbox_unpublished_age($1))::bigint` through the relay pool
+  (`app_relay` EXECUTE only).
+- **`Relay`:** acquires/renews `messaging.writer_lease` via `acquire_lease`/`renew_lease`/`release_lease`; per
+  schema runs one Background transaction: `{schema}.outbox_fetch(batch)` (fetched + event list built in one SQL
+  statement so the `FOR UPDATE SKIP LOCKED` locks belong to the transaction) → failpoint `AfterOutboxFetch` →
+  `messaging.relay_batch(epoch, events)` → failpoint `BeforeCommit` → `{schema}.outbox_ack(ids)` → commit;
+  `relay:wake` notified best effort (errors ignored, E-10); returns `NotLeader` when the lease cannot be acquired.
+- **`purge_retention`:** one Background transaction: `messaging.purge_outbox(schema, now, batch)` for all sixteen
+  approved schemas (the SQL skips schemas without an outbox table), `messaging.purge_event_dedup(now, batch)`,
+  `messaging.purge_event_log(now, batch)`.
+- **`ensure_event_log_partitions`:** resolves the month, checks `pg_class`, calls
+  `messaging.ensure_month_partition(p_ts)`; increments `ucs_messaging_partition_failures_total` on failure.
+- **Template change:** `sql/outbox.sql` makes `aggregate_type` nullable (the Envelope has no aggregate_type per
+  D-04/CF-PF-11); the 7-day `purge_outbox` function is unchanged.
+- **Commands run:** `cargo fmt --all -- --check` exit 0; `cargo clippy -p ums-messaging --all-targets --features
+  ums-messaging/failpoints -- -D warnings` exit 0; `cargo test -p ums-messaging --lib --features failpoints`
+  14 passed; `cargo test -p ums-messaging --features failpoints --no-run` and `cargo test -p ums-system-tests
+  --no-run` compile; `cargo xtask check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace`
+  all 0 violations; `cargo xtask migrate --root ..` validation clean.
+- **Outcome:** `GREEN` committed. Container tests (`MSG-T01`, `T03`, `T07`, `T08`, `T09`, `MSG-E01..E04`) are
+  BLOCKED locally (no Docker) and must be verified in Linux CI Stage 3 (`DEC-17`).
+- **Not proven by this round:** container acceptance criteria; E-03/E-04 20/20 in CI; K-08 parity classification.
+- **Next action:** push the red and green commits; observe CI; classify K-08 parity rows; independent review; accept.
