@@ -253,19 +253,31 @@ impl RefreshHarness {
             &self.pool,
             &ctx,
             async |tx: &mut TenantTx| -> Result<Result<RefreshOutcome, RefreshError>, DbError> {
-                let row = tx
-                    .query_scalar_text_with(
-                        "SELECT user_id::text || chr(31) || refresh_jti || chr(31) || \
-                                generation::text || chr(31) || revoked::text \
-                           FROM identity.fixture_refresh_session \
-                          WHERE session_id = $1 \
-                          FOR UPDATE",
+                let existing = tx
+                    .query_scalar_i64_with(
+                        "SELECT count(*)::bigint FROM identity.fixture_refresh_session \
+                          WHERE session_id = $1",
                         &[&session_id],
                     )
                     .await?;
-                let Some(row) = row else {
+                if existing == 0 {
                     return Ok(Err(RefreshError::MissingSession));
-                };
+                }
+                let row = tx
+                    .query_scalar_text_with(
+                        "SELECT coalesce(( \
+                            SELECT user_id::text || chr(31) || refresh_jti || chr(31) || \
+                                   generation::text || chr(31) || revoked::text \
+                              FROM identity.fixture_refresh_session \
+                             WHERE session_id = $1 \
+                             FOR UPDATE), '')",
+                        &[&session_id],
+                    )
+                    .await?
+                    .unwrap_or_default();
+                if row.is_empty() {
+                    return Ok(Err(RefreshError::MissingSession));
+                }
                 let mut parts = row.splitn(4, '\u{1f}');
                 let user_id_text = parts.next().unwrap_or_default();
                 let old_refresh_jti = parts.next().unwrap_or_default();

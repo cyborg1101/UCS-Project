@@ -81,8 +81,15 @@ endpoint (`OUT-04`).
   (`ATH-12.2`, `ATH-12.3`, `ATH-12.5`); rotation attempted during an outage is deferred, never partially
   applied, and raises a metric/alert (`ATH-12.6`); object operations fail fast per `DEC-PF-15` without affecting
   authentication paths (`ATH-12.10`).
-- `K-03` parity rows (23) map the legacy context middleware and static authn provider behaviour to the Rust
-  `RequestContext` / `authenticate()` tests.
+- `S-07` harnesses in `ums-system-tests::s07` / `ums-test-kit::s07` (plan §5.16, §7.2): `IssuanceHarness`
+  (in-memory `TokenSigner` + `VerificationKeys`, no OpenBao handle; `ATH-12.2`), `RefreshHarness` (reads and
+  rotates `identity.fixture_refresh_session`, checks `RevocationList`, signs and verifies a new access token;
+  `ATH-12.3`), and `TestWriteRoute` (`tenant_tx` commits `ums-idempotency::claim/complete` and
+  `ums-messaging::outbox_write` together, returns identical bytes on replay; `ATH-12.4`). The long Compose run
+  and the relay/consumer legs remain `PF-T20`/`PF-T13`.
+- `K-03` parity rows (23) classified in `parity-matrix.md`: 16 `EQ` with `ums-authn::<test>` IDs, 5 `DIFF-D`
+  (NestJS ambient `AsyncLocalStorage` context and runtime `Object.freeze` have no Rust counterpart), 2 `N/A`
+  (legacy logger context/redaction is observability, `PF-T03`); zero `GAP`.
 
 ## Acceptance criteria
 
