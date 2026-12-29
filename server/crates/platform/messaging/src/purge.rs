@@ -14,6 +14,9 @@ use crate::MsgError;
 pub const EVENT_DEDUP_RETENTION_DAYS: i64 = 30;
 /// `event_log` retention window in days (plan §5.11.2 step 4).
 pub const EVENT_LOG_RETENTION_DAYS: i64 = 90;
+/// Resolved `{schema}.dead_letter` retention window in days (SAD §12.5;
+/// `PF-T13`, `MSG-T08` DLQ half).
+pub const DEAD_LETTER_RETENTION_DAYS: i64 = 90;
 /// Default rows deleted per purge call.
 pub const DEFAULT_PURGE_BATCH: i32 = 1000;
 /// Canonical alert metric name for a failed event-log partition pre-creation
@@ -38,6 +41,8 @@ pub struct PurgeReport {
     pub event_dedup_rows: u64,
     /// `messaging.event_log` rows deleted after the 90-day window.
     pub event_log_rows: u64,
+    /// Resolved `{schema}.dead_letter` rows deleted after the 90-day window.
+    pub dead_letter_rows: u64,
 }
 
 /// Result of pre-creating one month's `messaging.event_log` partition.
@@ -51,9 +56,10 @@ pub struct PartitionReport {
 
 /// Apply the SAD §12.5 retention windows with the injected clock `now`.
 ///
-/// Sent outbox rows older than 7 days, `event_dedup` rows older than 30 days
-/// and `event_log` rows older than 90 days are deleted; unsent outbox rows and
-/// unresolved DLQ rows are never deleted (`MSG-T08`). Scheduled by `PF-T16`.
+/// Sent outbox rows older than 7 days, `event_dedup` rows older than 30 days,
+/// `event_log` rows older than 90 days and resolved `{schema}.dead_letter`
+/// rows older than 90 days are deleted; unsent outbox rows and unresolved DLQ
+/// rows are never deleted (`MSG-T08`). Scheduled by `PF-T16`.
 ///
 /// # Errors
 /// Returns [`MsgError::Db`] when the database call fails.
@@ -97,6 +103,8 @@ pub async fn purge_retention(
             outbox_rows,
             event_dedup_rows: u64::try_from(dedup).unwrap_or(0),
             event_log_rows: u64::try_from(log).unwrap_or(0),
+            // PF-T13 red: the dead_letter window is not applied yet.
+            dead_letter_rows: 0,
         })
     }
     .await;
@@ -194,15 +202,16 @@ mod tests {
     use chrono::{TimeZone, Utc};
 
     use super::{
-        partition_failure_metrics, timestamp_param, EVENT_DEDUP_RETENTION_DAYS,
-        EVENT_LOG_RETENTION_DAYS, PARTITION_FAILURES_METRIC,
+        partition_failure_metrics, timestamp_param, DEAD_LETTER_RETENTION_DAYS,
+        EVENT_DEDUP_RETENTION_DAYS, EVENT_LOG_RETENTION_DAYS, PARTITION_FAILURES_METRIC,
     };
 
-    // trace: PF-T12, MSG-T08, MSG-T09, SAD-12.5, DEC-PF-10
+    // trace: PF-T12, PF-T13, MSG-T08, MSG-T09, SAD-12.5, DEC-PF-10
     #[test]
     fn retention_windows_and_metric_name_are_the_plan_values() {
         assert_eq!(EVENT_DEDUP_RETENTION_DAYS, 30);
         assert_eq!(EVENT_LOG_RETENTION_DAYS, 90);
+        assert_eq!(DEAD_LETTER_RETENTION_DAYS, 90);
         assert_eq!(
             PARTITION_FAILURES_METRIC,
             "ucs_messaging_partition_failures_total"

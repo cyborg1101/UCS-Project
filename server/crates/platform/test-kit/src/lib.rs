@@ -77,6 +77,7 @@ pub mod clock {
 pub mod containers;
 pub mod db;
 pub mod environment;
+pub mod fixtures;
 pub mod identity;
 pub mod issuer;
 pub mod jose;

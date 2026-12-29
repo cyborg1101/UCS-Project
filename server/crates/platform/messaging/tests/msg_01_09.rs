@@ -16,8 +16,9 @@ use ums_db::{
     tenant_tx, DbError, ModuleName, ModulePool, PoolSpec, TenantTx, TxContext, TxProfile,
 };
 use ums_messaging::{
-    ensure_event_log_partitions, outbox_lag, outbox_sql, outbox_write, partition_failure_metrics,
-    purge_retention, Envelope, MsgError, SchemaName, PARTITION_FAILURES_METRIC,
+    consumer_sql, ensure_event_log_partitions, outbox_lag, outbox_sql, outbox_write,
+    partition_failure_metrics, purge_retention, Envelope, MsgError, SchemaName,
+    PARTITION_FAILURES_METRIC,
 };
 use ums_problem::CorrelationId;
 use ums_test_kit::db::TestDb;
@@ -389,6 +390,9 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
     let db = TestDb::fresh().expect("test database");
     let mut admin = db.client_as("postgres").expect("postgres client");
     apply_outbox_template(&mut admin, "tenancy", "app_tenancy");
+    admin
+        .batch_execute(&consumer_sql("tenancy", "app_tenancy"))
+        .expect("apply consumer template");
 
     // Ensure the partition for the 100-day-old event_log row exists.
     admin
@@ -416,7 +420,23 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
                (1, '0193e4f0-0000-7000-8000-0000000000d1', '11111111-1111-4111-8111-111111111111',
                 'tenancy', 'tenancy.old_log', 1, '{}'::jsonb, now() - interval '100 days', now() - interval '100 days'),
                (2, '0193e4f0-0000-7000-8000-0000000000d2', '11111111-1111-4111-8111-111111111111',
-                'tenancy', 'tenancy.recent_log', 1, '{}'::jsonb, now() - interval '10 days', now() - interval '10 days');",
+                'tenancy', 'tenancy.recent_log', 1, '{}'::jsonb, now() - interval '10 days', now() - interval '10 days');
+             INSERT INTO tenancy.dead_letter
+               (id, consumer, event_id, tenant_id, aggregate_id, aggregate_seq, payload,
+                error, attempts, log_seq, skipped_reason, resolved_at, created_at)
+             VALUES
+               -- unresolved 100 days old: must never be deleted
+               ('0193e4f0-0000-7000-8000-0000000000f1', 'msg-t08', '0193e4f0-0000-7000-8000-0000000000f2',
+                '11111111-1111-4111-8111-111111111111', '0193e4f0-0000-7000-8000-000000000001',
+                1, '{}'::jsonb, 'poison', 10, 1, NULL, NULL, now() - interval '100 days'),
+               -- resolved 100 days ago: must be deleted
+               ('0193e4f0-0000-7000-8000-0000000000f3', 'msg-t08', '0193e4f0-0000-7000-8000-0000000000f4',
+                '11111111-1111-4111-8111-111111111111', '0193e4f0-0000-7000-8000-000000000002',
+                1, '{}'::jsonb, 'poison', 10, 1, 'known bad payload', now() - interval '100 days', now() - interval '101 days'),
+               -- resolved 10 days ago: must stay
+               ('0193e4f0-0000-7000-8000-0000000000f5', 'msg-t08', '0193e4f0-0000-7000-8000-0000000000f6',
+                '11111111-1111-4111-8111-111111111111', '0193e4f0-0000-7000-8000-000000000003',
+                1, '{}'::jsonb, 'poison', 10, 1, 'known bad payload', now() - interval '10 days', now() - interval '11 days');",
         )
         .expect("seed retention rows");
 
@@ -437,6 +457,10 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
     assert!(report.outbox_rows >= 1, "one old sent outbox row deleted");
     assert!(report.event_dedup_rows >= 1, "one old dedup row deleted");
     assert!(report.event_log_rows >= 1, "one old log row deleted");
+    assert!(
+        report.dead_letter_rows >= 1,
+        "one old resolved dead letter deleted"
+    );
 
     let old_sent: i64 = admin
         .query_one(
@@ -495,6 +519,43 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
         .expect("count recent log")
         .get(0);
     assert_eq!(recent_log, 1, "event_log within 90 days is kept");
+
+    let unresolved_dlq: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM tenancy.dead_letter
+              WHERE event_id = '0193e4f0-0000-7000-8000-0000000000f2'",
+            &[],
+        )
+        .expect("count unresolved dead letter")
+        .get(0);
+    let old_resolved_dlq: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM tenancy.dead_letter
+              WHERE event_id = '0193e4f0-0000-7000-8000-0000000000f4'",
+            &[],
+        )
+        .expect("count old resolved dead letter")
+        .get(0);
+    let recent_resolved_dlq: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM tenancy.dead_letter
+              WHERE event_id = '0193e4f0-0000-7000-8000-0000000000f6'",
+            &[],
+        )
+        .expect("count recent resolved dead letter")
+        .get(0);
+    assert_eq!(
+        unresolved_dlq, 1,
+        "unresolved dead_letter row is never deleted"
+    );
+    assert_eq!(
+        old_resolved_dlq, 0,
+        "resolved dead_letter row older than 90 days is deleted"
+    );
+    assert_eq!(
+        recent_resolved_dlq, 1,
+        "resolved dead_letter row within 90 days is kept"
+    );
 }
 
 // trace: PF-T12, MSG-T09, SAD-12.5
