@@ -136,11 +136,21 @@ fn setup_db(with_pgbouncer: bool) -> (TestDb, postgres::Client) {
 }
 
 fn event_json(tenant: &str, aggregate: Uuid, seq: i64, event_id: Uuid) -> Value {
+    event_json_typed(tenant, EVENT_TYPE, aggregate, seq, event_id)
+}
+
+fn event_json_typed(
+    tenant: &str,
+    event_type: &str,
+    aggregate: Uuid,
+    seq: i64,
+    event_id: Uuid,
+) -> Value {
     json!({
         "event_id": event_id.to_string(),
         "tenant_id": tenant,
         "producer": "tenancy",
-        "event_type": EVENT_TYPE,
+        "event_type": event_type,
         "event_version": 1,
         "aggregate_type": "item",
         "aggregate_id": aggregate.to_string(),
@@ -210,6 +220,7 @@ struct RecordingHandler {
     poison_aggregate: Option<Uuid>,
     poison_enabled: Arc<AtomicBool>,
     forged_tenant: Option<Uuid>,
+    contract_violation: bool,
 }
 
 impl RecordingHandler {
@@ -219,6 +230,7 @@ impl RecordingHandler {
             poison_aggregate: None,
             poison_enabled: Arc::new(AtomicBool::new(false)),
             forged_tenant: None,
+            contract_violation: false,
         }
     }
 
@@ -228,6 +240,7 @@ impl RecordingHandler {
             poison_aggregate: Some(aggregate),
             poison_enabled: enabled,
             forged_tenant: None,
+            contract_violation: false,
         }
     }
 
@@ -237,6 +250,17 @@ impl RecordingHandler {
             poison_aggregate: None,
             poison_enabled: Arc::new(AtomicBool::new(false)),
             forged_tenant: Some(tenant_id(tenant)),
+            contract_violation: false,
+        }
+    }
+
+    fn contract(consumer: &str) -> Self {
+        Self {
+            consumer: consumer.to_string(),
+            poison_aggregate: None,
+            poison_enabled: Arc::new(AtomicBool::new(false)),
+            forged_tenant: None,
+            contract_violation: true,
         }
     }
 }
@@ -244,6 +268,11 @@ impl RecordingHandler {
 #[async_trait::async_trait]
 impl Handler for RecordingHandler {
     async fn handle(&self, tx: &mut TenantTx, ev: &RawEnvelope) -> Result<(), HandlerError> {
+        if self.contract_violation {
+            return Err(HandlerError::Contract(
+                "payload does not match v1 contract".to_string(),
+            ));
+        }
         if let Some(aggregate) = self.poison_aggregate {
             if ev.aggregate_id == Some(aggregate) && self.poison_enabled.load(Ordering::SeqCst) {
                 return Err(HandlerError::Temporary("poison event".to_string()));
@@ -1100,10 +1129,117 @@ fn msg_e11_poison_event_dead_letters_after_10_attempts_and_replay_releases_it() 
         "the skip reason is stored"
     );
 
+    // K09-T08c: a contract violation is dead-lettered on the first attempt
+    // instead of burning the retry budget.
+    let contract_name = "msg-e11-contract";
+    let contract_consumer = build_consumer(
+        &pool,
+        consumer_config(contract_name, 100, 5),
+        RecordingHandler::contract(contract_name),
+    );
+    rt.block_on(async { contract_consumer.subscribe().await })
+        .expect("subscribe contract");
+    publish(
+        &db,
+        &rt,
+        vec![event_json(TENANT_A, next_uuid(), 1, next_uuid())],
+    );
+    let contract_outcome = rt
+        .block_on(async { contract_consumer.poll_once().await })
+        .expect("poll contract");
+    assert!(
+        matches!(
+            contract_outcome,
+            PollOutcome::Processed {
+                dead_lettered: 1,
+                retried: 0,
+                ..
+            }
+        ),
+        "a contract violation dead-letters immediately, got {contract_outcome:?}"
+    );
+    let contract_dlq = dead_letters_json(&ops_pool, &rt, contract_name);
+    assert_eq!(contract_dlq.len(), 1);
+    assert_eq!(contract_dlq[0]["attempts"], json!(1));
+
     rt.block_on(async {
         pool.close().await;
         ops_pool.close().await;
     });
+}
+
+// trace: PF-T13, K09-T01, SAD-17.4, SAD-17.2
+#[test]
+fn msg_k09_t01_read_subscribed_returns_only_subscribed_types_after_the_cursor() {
+    let _guard = container_guard();
+    let (db, _admin) = setup_db(false);
+    let rt = runtime();
+    let name = "k09-t01";
+    let pool = rt.block_on(async {
+        pool_for(
+            &db,
+            "app_tenancy",
+            false,
+            ModuleName::Tenancy,
+            TxProfile::Interactive,
+        )
+        .await
+    });
+    let consumer = build_consumer(
+        &pool,
+        consumer_config(name, 50, MAX_ATTEMPTS),
+        RecordingHandler::new(name),
+    );
+    rt.block_on(async { consumer.subscribe().await })
+        .expect("subscribe");
+
+    // Two subscribed events and one event of another type: only the
+    // subscribed type may be delivered, ordered by log_seq.
+    publish(
+        &db,
+        &rt,
+        vec![
+            event_json(TENANT_A, next_uuid(), 1, next_uuid()),
+            event_json_typed(TENANT_A, "tenancy.other_event", next_uuid(), 1, next_uuid()),
+            event_json(TENANT_A, next_uuid(), 1, next_uuid()),
+        ],
+    );
+    let outcome = rt
+        .block_on(async { consumer.poll_once().await })
+        .expect("poll");
+    assert!(
+        matches!(outcome, PollOutcome::Processed { handled: 2, .. }),
+        "only subscribed events are handled, got {outcome:?}"
+    );
+
+    // Directly: read_subscribed filters by subscription and orders by log_seq.
+    let rows = rt.block_on(async {
+        let mut tx = pool.begin(TxProfile::Background).await.expect("tx");
+        let raw = tx
+            .query_scalar_text_with(
+                "SELECT coalesce(jsonb_agg(jsonb_build_object('event_type', event_type, 'log_seq', log_seq) ORDER BY log_seq), '[]'::jsonb)::text
+                   FROM messaging.read_subscribed($1::text, 0, 100)",
+                &[name],
+            )
+            .await
+            .expect("read_subscribed");
+        tx.commit().await.expect("commit");
+        raw.unwrap_or_else(|| "[]".to_string())
+    });
+    let parsed: Value = serde_json::from_str(&rows).expect("json");
+    let items = parsed.as_array().cloned().unwrap_or_default();
+    assert_eq!(items.len(), 2, "only the two subscribed events");
+    let seqs: Vec<i64> = items
+        .iter()
+        .map(|r| r["log_seq"].as_i64().unwrap_or(0))
+        .collect();
+    let mut sorted = seqs.clone();
+    sorted.sort_unstable();
+    assert_eq!(seqs, sorted, "ordered by log_seq");
+    for item in &items {
+        assert_eq!(item["event_type"], json!(EVENT_TYPE));
+    }
+    rt.block_on(async { pool.close().await });
 }
 
 // trace: PF-T13, MSG-T05, G1, G2, G3, SAD-17.4, SAD-17.5
