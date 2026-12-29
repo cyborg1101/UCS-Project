@@ -6,6 +6,8 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-29 | S-07 harnesses added (issuance, refresh fixture store, test write route); `K-03` parity rows classified; CI run `52617118585` on `7f829c4b` failed on two defects (fixture SQL in a Rust literal, nested Tokio runtime in container tests) fixed in `ee7efa12`; CI rerun pending | local `ath_unit` 18 passed, `ums-system-tests --lib` 3 passed, `ath_01_08 --no-run` PASS, `check-sql` PASS; container tests BLOCKED locally (no Docker, `DEC-17`) | CI green on `ee7efa12`, reviews, evidence, acceptance |
+| 2026-12-29 | Green phase committed: all `ums-authn` modules implemented; unit/clock tests green locally | `ath_unit` 17 passed, `ath_12` 2 passed; `fmt`/`clippy`/`check-secrets`/`check-arch` PASS | S-07 harnesses, parity rows, evidence |
 | 2026-12-28 | Red phase committed: stubs + failing `ATH` tests + `ums-test-kit` identity fixtures and `TestIssuer` extensions | `cargo test -p ums-authn --test ath_unit` → 16 failed, 1 passed (`CFG-06` compile bound); Docker tests BLOCKED locally | green implementation of all `ums-authn` modules |
 | 2026-12-27 | Component claimed for `PF-M4` (`PF-T14`) in worktree `UCS-Project-t14` (branch `pf-t14`); exploration starts | starting commit `6d233e65` (`origin/main`); isolated worktree, main working dir untouched | red-first `ATH` tests + compiling stubs; `K-03` parity rows |
 
@@ -95,3 +97,44 @@
   `docs/where_we_are/others/engineering_records/phase-pf/secret-handling.md`,
   `docs/where_we_are/in_building/ums-authn/{properties.md,Issues.md,execution_log.md}`, `server/Cargo.lock`.
 - **Next action:** `S-07` harnesses in `server/tests` (`ums-system-tests`), parity/evidence rows, checks, reviews.
+
+---
+
+## 2026-12-29 - S-07 harnesses, K-03 parity classification and CI failure fixes
+
+- **S-07 harnesses (plan §5.16, §7.2; `ATH-12.2`, `ATH-12.3`, `ATH-12.4`):**
+  - `ums-test-kit::s07`: fixture refresh store `identity.fixture_refresh_session` (FORCE RLS, `owner_identity`,
+    `app_identity` DML; no `db/migrations` file, `DEC-PF-03` (b)) and a test-only write-route fixture that applies
+    `ums_messaging::outbox_sql("tenancy", "app_tenancy")` plus a documented grant bridge on
+    `kernel.idempotency_key` for `app_tenancy` (until the `DEC-PF-05` (a) per-schema idempotency copies exist in P1;
+    recorded as ISSUE-AUTHN-04).
+  - `ums-system-tests::s07`: `IssuanceHarness` (in-memory `TokenSigner` + `VerificationKeys`, no OpenBao handle),
+    `RefreshHarness` (`tenant_tx` reads/rotates the fixture refresh store, checks `RevocationList`, signs and
+    verifies a new access token), `TestWriteRoute` (`tenant_tx` commits `ums-idempotency::claim/complete` and
+    `ums-messaging::outbox_write` together, deterministic UUIDv7-shaped event id, identical replay bytes).
+  - `server/tests/tests/s07_authn.rs`: container tests `ath_12_3_*` and `ath_12_4_*` (BLOCKED locally without
+    Docker, `DEC-17`); local unit test `s07::tests::ath_12_2_issuance_harness_signs_and_verifies_without_openbao`
+    PASS. Relay/consumer legs of `ATH-12.4` are wired in `PF-T20`/`PF-T13`.
+- **K-03 parity classification:** all 23 K-03 rows classified in `parity-matrix.md`: 16 `EQ` (with `ums-authn::<test>`
+  Rust-Test-IDs), 5 `DIFF-D` (NestJS ambient `AsyncLocalStorage` context and runtime `Object.freeze` have no Rust
+  counterpart), 2 `N/A` (legacy logger context/redaction belongs to observability, `PF-T03`); zero `GAP`.
+  Added unit test `ath_01_absent_empty_and_uuid_correlation_are_replaced_with_server_ulid`.
+- **CI run `52617118585` (PR #1, `pull_request`, head `7f829c4b`) FAILED** (disclosed, not hidden):
+  - Stage 2/4/6 `check-sql` exit 43: `[SQL-SET-SESSION] server/crates/platform/test-kit/src/identity.rs:72` — the
+    `SECURITY DEFINER` fixture function's `SET search_path` inside a Rust string literal is refused by the
+    token-scanner. Fixed in `ee7efa12` by moving the fixture SQL to
+    `server/crates/platform/test-kit/sql/identity_fixtures.sql` and `include_str!` (no SQL in a Rust literal).
+  - Stage 3: all five `ath_01_08` container tests panicked with "Cannot start a runtime from within a runtime":
+    the tests called blocking `TestDb::fresh()` / `ValkeyServer::start()` / `postgres::Client` inside
+    `rt.block_on(async { ... })`. Fixed in `ee7efa12` by keeping blocking setup and assertions outside the Tokio
+    runtime (same pattern as `s07_authn.rs`); local `ath_01_08 --no-run` PASS after the fix.
+- **Commands run locally (wrapper env, offline):** `cargo test -p ums-authn --test ath_unit` PASS (18 passed);
+  `cargo test -p ums-authn --test ath_01_08 --no-run` PASS; `cargo test -p ums-system-tests --lib` PASS (3 passed);
+  `cargo xtask check-sql --root ..` PASS (0 violations); `cargo fmt --all -- --check` PASS.
+- **Commits:** `7f829c4b` (S-07 harnesses), `ee7efa12` (CI failure fixes + correlation test + K-03 rows);
+  branch rebased onto `origin/main` `b0f266e5` before pushing (`d11eb120`, `5cfa1025`, `d5815e9a`).
+- **Files touched:** `server/crates/platform/test-kit/{src/{s07,identity,lib}.rs,sql/identity_fixtures.sql}`,
+  `server/tests/{Cargo.toml,src/{s07,lib}.rs,tests/s07_authn.rs}`,
+  `server/crates/platform/authn/tests/{ath_unit.rs,ath_01_08.rs}`,
+  `docs/where_we_are/others/engineering_records/phase-pf/parity-matrix.md`, `server/Cargo.lock`.
+- **Next action:** CI green on `ee7efa12`; independent code/security reviews; evidence records; acceptance move.
