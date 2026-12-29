@@ -682,9 +682,18 @@ fn msg_e09_aggregate_seq_ahead_halts_one_aggregate_and_later_releases_both() {
     let released = rt
         .block_on(async { consumer.poll_once().await })
         .expect("poll released 5");
+    // The rewind re-reads the released event and the events between it and
+    // the previous cursor; the inbox key makes the duplicates a no-op.
     assert!(
-        matches!(released, PollOutcome::Processed { handled: 1, .. }),
-        "the released seq 5 applies, got {released:?}"
+        matches!(
+            released,
+            PollOutcome::Processed {
+                retried: 0,
+                dead_lettered: 0,
+                ..
+            }
+        ),
+        "the released seq 5 applies without retry, got {released:?}"
     );
     assert_eq!(seqs(&mut admin, gapped), vec![1, 2, 3, 4, 5]);
     assert!(
