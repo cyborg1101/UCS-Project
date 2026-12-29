@@ -5381,8 +5381,10 @@ dependencies = [
 name = "ums-messaging"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "postgres",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",

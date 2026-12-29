@@ -1,0 +1,566 @@
+//! Consumer: inbox, cursor, per-aggregate sequencing and DLQ (`PF-T13`, plan
+//! §5.11.3; SAD v3.2 §17.4, §17.5, §12.2, §12.3; legacy K-09 oracle).
+//!
+//! One `poll_once` runs a single transaction on the consumer schema pool:
+//! `pg_try_advisory_xact_lock(hash(sub))` (transaction lock, `D-01`), the
+//! cursor, `messaging.read_subscribed`, and per event a `SAVEPOINT` holding
+//! the handler effect, the inbox row and the cursor advance (`G4`/`E-07`).
+//! A forward gap in `aggregate_seq` parks the event and halts that aggregate
+//! only (`E-09`); a poisoned event moves to `{schema}.dead_letter` after
+//! `BackoffPolicy::max_attempts` and halts that aggregate alone (`E-11`).
+
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use chrono::{DateTime, Utc};
+use ums_db::{DbError, ModulePool, TenantTx};
+use uuid::Uuid;
+
+use crate::backoff::BackoffPolicy;
+use crate::{MsgError, SchemaName, WakeNotifier};
+
+/// The module consumer SQL template fragment (single source shared with
+/// `cargo xtask new-module`).
+pub const CONSUMER_SQL_TEMPLATE: &str = include_str!("../sql/consumer.sql");
+
+/// Render [`CONSUMER_SQL_TEMPLATE`] for a concrete schema and app role.
+#[must_use]
+pub fn consumer_sql(schema: &str, app_role: &str) -> String {
+    let owner_role = format!("owner_{schema}");
+    CONSUMER_SQL_TEMPLATE
+        .replace("{schema}", schema)
+        .replace("{app_role}", app_role)
+        .replace("{owner_schema}", &owner_role)
+}
+
+/// Default `messaging.read_subscribed(limit)` batch size (legacy default 50).
+pub const DEFAULT_CONSUMER_BATCH: usize = 50;
+/// Default poll interval while healthy.
+pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(500);
+/// Default age after which a parked aggregate is reported as stale (5 min,
+/// legacy K09-T07 / `parkedAlertSeconds`).
+pub const DEFAULT_PARKED_ALERT_SECONDS: i64 = 300;
+
+/// A consumer name (unique across the cluster; inbox/offset/DLQ key).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SubscriptionId(String);
+
+impl SubscriptionId {
+    /// Validate and build a consumer name (`[a-z0-9][a-z0-9_-]{0,63}`).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::InvalidEnvelope`] when the name is empty, too long
+    /// or contains characters outside the allowlist.
+    pub fn new(name: &str) -> Result<Self, MsgError> {
+        let mut chars = name.chars();
+        let Some(first) = chars.next() else {
+            return Err(MsgError::InvalidEnvelope(
+                "consumer name must not be empty".to_string(),
+            ));
+        };
+        let valid = name.len() <= 64
+            && (first.is_ascii_lowercase() || first.is_ascii_digit())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
+        if !valid {
+            return Err(MsgError::InvalidEnvelope(format!(
+                "invalid consumer name {name:?}"
+            )));
+        }
+        Ok(Self(name.to_string()))
+    }
+
+    /// The validated name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SubscriptionId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// How a handler failure is classified (legacy `FailureClass`, K09-T08b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureClass {
+    /// Unknown/transient failures: retried with backoff until the DLQ.
+    Temporary,
+    /// A contract violation (bad payload/schema): dead-lettered at once.
+    Contract,
+    /// Undefined object/syntax/authorization: dead-lettered at once.
+    Permanent,
+    /// The connection died; the event itself is not at fault.
+    Connection,
+}
+
+/// A handler failure with its classification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandlerError {
+    /// Retry with backoff until `max_attempts`, then dead-letter.
+    Temporary(String),
+    /// A contract violation: dead-letter on the first attempt.
+    Contract(String),
+    /// A non-retryable handler/database error: dead-letter on the first attempt.
+    Permanent(String),
+    /// Connection lost: the poll aborts without counting an attempt.
+    Connection(String),
+}
+
+impl HandlerError {
+    /// The failure classification.
+    #[must_use]
+    pub fn class(&self) -> FailureClass {
+        match self {
+            Self::Temporary(_) => FailureClass::Temporary,
+            Self::Contract(_) => FailureClass::Contract,
+            Self::Permanent(_) => FailureClass::Permanent,
+            Self::Connection(_) => FailureClass::Connection,
+        }
+    }
+
+    /// The error detail stored on the dead-letter row.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        match self {
+            Self::Temporary(message)
+            | Self::Contract(message)
+            | Self::Permanent(message)
+            | Self::Connection(message) => message,
+        }
+    }
+
+    /// Whether the event may be retried later (`DEC-PF-04`).
+    #[must_use]
+    pub fn retryable(&self) -> bool {
+        self.class() == FailureClass::Temporary
+    }
+}
+
+impl From<DbError> for HandlerError {
+    fn from(error: DbError) -> Self {
+        match error {
+            DbError::PoolTimeout | DbError::ConnectFailed => Self::Connection(error.to_string()),
+            other => Self::Temporary(other.to_string()),
+        }
+    }
+}
+
+impl fmt::Display for HandlerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.message())
+    }
+}
+
+impl std::error::Error for HandlerError {}
+
+/// One event as read from `messaging.read_subscribed` (the Envelope plus the
+/// log position and aggregate ordering fields).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawEnvelope {
+    /// `messaging.event_log.log_seq` position.
+    pub log_seq: i64,
+    /// Event identifier (also the inbox key).
+    pub event_id: Uuid,
+    /// Tenant carried by the Envelope (SAD §12.3: the consumer sets the context from it).
+    pub tenant_id: Uuid,
+    /// Producing module schema.
+    pub producer: String,
+    /// Event type (`{module}.{entity}_{past_verb}`).
+    pub event_type: String,
+    /// Payload schema version.
+    pub event_version: i32,
+    /// Aggregate type (NULL for `outbox_write` rows, `D-04`).
+    pub aggregate_type: Option<String>,
+    /// Aggregate identifier (CF-PF-11).
+    pub aggregate_id: Option<Uuid>,
+    /// Per-aggregate sequence (CF-PF-11).
+    pub aggregate_seq: Option<i64>,
+    /// Event payload.
+    pub payload: serde_json::Value,
+    /// Correlation id.
+    pub correlation_id: Option<String>,
+    /// Causation id.
+    pub causation_id: Option<Uuid>,
+    /// Event occurrence time.
+    pub occurred_at: DateTime<Utc>,
+}
+
+/// Outcome of one [`Consumer::poll_once`] call (legacy `BatchOutcome`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PollOutcome {
+    /// No subscribed event after the cursor.
+    Idle,
+    /// Another instance holds the batch lock; nothing was done (`E-08`).
+    LostLock,
+    /// A batch was attempted; counts of the events in this cycle.
+    Processed {
+        /// Events handled (applied or already in the inbox).
+        handled: u64,
+        /// Events parked on a forward `aggregate_seq` gap (`E-09`).
+        parked: u64,
+        /// Events moved to `{schema}.dead_letter` (`E-11`).
+        dead_lettered: u64,
+        /// Events whose handler failed and that will be retried.
+        retried: u64,
+    },
+}
+
+/// A parked aggregate awaiting a missing sequence (legacy K09-T07).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParkedAggregate {
+    /// Consumer name.
+    pub consumer: String,
+    /// Aggregate identifier.
+    pub aggregate_id: Uuid,
+    /// Sequence seen ahead of the expected one.
+    pub aggregate_seq: i64,
+    /// Next sequence the aggregate expects.
+    pub expected_seq: i64,
+    /// When the event was parked.
+    pub parked_at: DateTime<Utc>,
+    /// Age of the park in seconds.
+    pub age_seconds: f64,
+}
+
+/// Event handler called inside the per-event savepoint with the tenant
+/// context already set from the Envelope (SAD §12.3).
+#[async_trait::async_trait]
+pub trait Handler: Send + Sync {
+    /// Apply the event's effect through `tx` (same transaction as the inbox
+    /// row and the cursor advance).
+    ///
+    /// # Errors
+    /// Returns [`HandlerError`] classified as temporary, contract, permanent
+    /// or connection.
+    async fn handle(&self, tx: &mut TenantTx, ev: &RawEnvelope) -> Result<(), HandlerError>;
+}
+
+/// Configuration of one [`Consumer`].
+#[derive(Debug, Clone)]
+pub struct ConsumerConfig {
+    /// Consumer name (unique across the cluster).
+    pub name: SubscriptionId,
+    /// Module schema holding `inbox`, `consumer_offset`, `dead_letter` and
+    /// `parked_event`.
+    pub schema: SchemaName,
+    /// Event types this consumer subscribes to (registered by [`Consumer::subscribe`]).
+    pub event_types: Vec<String>,
+    /// Rows fetched per poll.
+    pub batch: usize,
+    /// Attempts before an event is dead-lettered.
+    pub max_attempts: u32,
+    /// Backoff policy (`DEC-PF-04`).
+    pub backoff: BackoffPolicy,
+    /// Parked aggregates older than this are reported as stale.
+    pub parked_alert_seconds: i64,
+    /// Normal poll interval while healthy.
+    pub poll_interval: Duration,
+}
+
+impl ConsumerConfig {
+    /// Build a configuration with the plan defaults (`batch = 50`,
+    /// `DEC-PF-04` backoff and max attempts, 300 s parked alert, 500 ms poll).
+    #[must_use]
+    pub fn new(name: SubscriptionId, schema: SchemaName, event_types: Vec<String>) -> Self {
+        let backoff = BackoffPolicy::default();
+        let max_attempts = backoff.max_attempts;
+        Self {
+            name,
+            schema,
+            event_types,
+            batch: DEFAULT_CONSUMER_BATCH,
+            max_attempts,
+            backoff,
+            parked_alert_seconds: DEFAULT_PARKED_ALERT_SECONDS,
+            poll_interval: DEFAULT_POLL_INTERVAL,
+        }
+    }
+}
+
+/// Event consumer over `messaging.event_log` (plan §5.11.3).
+pub struct Consumer<H> {
+    pool: ModulePool,
+    config: ConsumerConfig,
+    handler: H,
+    wake: Option<Arc<dyn WakeNotifier>>,
+}
+
+impl<H> fmt::Debug for Consumer<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Consumer")
+            .field("name", &self.config.name)
+            .field("schema", &self.config.schema)
+            .field("batch", &self.config.batch)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: Handler> Consumer<H> {
+    /// Build a consumer over the consumer schema pool (`app_{schema}`).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::InvalidEnvelope`] when `batch` is zero or the
+    /// consumer name is not configured.
+    pub fn new(pool: ModulePool, config: ConsumerConfig, handler: H) -> Result<Self, MsgError> {
+        if config.batch == 0 {
+            return Err(MsgError::InvalidEnvelope(
+                "consumer batch must be positive".to_string(),
+            ));
+        }
+        if config.event_types.is_empty() {
+            return Err(MsgError::InvalidEnvelope(
+                "consumer must subscribe to at least one event type".to_string(),
+            ));
+        }
+        Ok(Self {
+            pool,
+            config,
+            handler,
+            wake: None,
+        })
+    }
+
+    /// Attach a `relay:wake` notifier (optional; failures are ignored).
+    #[must_use]
+    pub fn with_wake(mut self, wake: Arc<dyn WakeNotifier>) -> Self {
+        self.wake = Some(wake);
+        self
+    }
+
+    /// The configuration.
+    #[must_use]
+    pub fn config(&self) -> &ConsumerConfig {
+        &self.config
+    }
+
+    /// Register this consumer's subscriptions and seed the cursor at the head
+    /// of the log on first use (idempotent; legacy `#registerSubscriptions`).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::Db`] when the database call fails.
+    pub async fn subscribe(&self) -> Result<(), MsgError> {
+        let _ = (&self.pool, &self.config, &self.handler);
+        Err(MsgError::Db(
+            "Consumer::subscribe not implemented (PF-T13 red)".to_string(),
+        ))
+    }
+
+    /// Run one batch (plan §5.11.3; legacy `pollOnce`).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::Db`] when the database call fails (including a
+    /// `HandlerError::Connection` abort).
+    pub async fn poll_once(&self) -> Result<PollOutcome, MsgError> {
+        Err(MsgError::Db(
+            "Consumer::poll_once not implemented (PF-T13 red)".to_string(),
+        ))
+    }
+
+    /// Parked aggregates for this consumer (legacy `parkedAggregates`, K09-T07).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::Db`] when the database call fails.
+    pub async fn parked_aggregates(&self) -> Result<Vec<ParkedAggregate>, MsgError> {
+        Err(MsgError::Db(
+            "Consumer::parked_aggregates not implemented (PF-T13 red)".to_string(),
+        ))
+    }
+
+    /// Parked aggregates older than `parked_alert_seconds` (legacy
+    /// `staleAggregates`, K09-T07).
+    ///
+    /// # Errors
+    /// Returns [`MsgError::Db`] when the database call fails.
+    pub async fn stale_aggregates(&self) -> Result<Vec<ParkedAggregate>, MsgError> {
+        let mut parked = self.parked_aggregates().await?;
+        parked.retain(|p| p.age_seconds >= self.config.parked_alert_seconds as f64);
+        Ok(parked)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used)]
+
+    use super::{
+        consumer_sql, ConsumerConfig, FailureClass, HandlerError, RawEnvelope, SubscriptionId,
+        CONSUMER_SQL_TEMPLATE, DEFAULT_CONSUMER_BATCH, DEFAULT_PARKED_ALERT_SECONDS,
+        DEFAULT_POLL_INTERVAL,
+    };
+    use crate::backoff::BackoffPolicy;
+    use crate::SchemaName;
+    use chrono::Utc;
+    use ums_db::DbError;
+    use uuid::Uuid;
+
+    // trace: PF-T13, MSG-T04, SAD-17.3
+    fn sample_event() -> RawEnvelope {
+        RawEnvelope {
+            log_seq: 1,
+            event_id: Uuid::parse_str("0193e4f0-0000-7000-8000-000000000001").expect("event"),
+            tenant_id: Uuid::parse_str("11111111-1111-4111-8111-111111111111").expect("tenant"),
+            producer: "tenancy".to_string(),
+            event_type: "tenancy.tenant_created".to_string(),
+            event_version: 1,
+            aggregate_type: None,
+            aggregate_id: Some(
+                Uuid::parse_str("0193e4f0-0000-7000-8000-0000000000aa").expect("agg"),
+            ),
+            aggregate_seq: Some(1),
+            payload: serde_json::json!({}),
+            correlation_id: Some("01JGZ0000000000000000000AB".to_string()),
+            causation_id: None,
+            occurred_at: Utc::now(),
+        }
+    }
+
+    // trace: PF-T13, MSG-T04, SAD-17.3, DEC-PF-11
+    #[test]
+    fn envelope_view_carries_the_tenant_and_aggregate_fields() {
+        let ev = sample_event();
+        assert_eq!(
+            ev.tenant_id.to_string(),
+            "11111111-1111-4111-8111-111111111111"
+        );
+        assert_eq!(ev.aggregate_seq, Some(1));
+        assert!(ev.aggregate_id.is_some());
+        assert_eq!(ev.log_seq, 1);
+    }
+
+    // trace: PF-T13, K09-T08b, SAD-17.5
+    #[test]
+    fn handler_failures_are_classified_for_retry_or_dlq() {
+        assert_eq!(
+            HandlerError::Temporary("x".to_string()).class(),
+            FailureClass::Temporary
+        );
+        assert_eq!(
+            HandlerError::Contract("x".to_string()).class(),
+            FailureClass::Contract
+        );
+        assert_eq!(
+            HandlerError::Permanent("x".to_string()).class(),
+            FailureClass::Permanent
+        );
+        assert_eq!(
+            HandlerError::Connection("x".to_string()).class(),
+            FailureClass::Connection
+        );
+
+        assert!(HandlerError::Temporary("x".to_string()).retryable());
+        assert!(!HandlerError::Contract("x".to_string()).retryable());
+        assert!(!HandlerError::Permanent("x".to_string()).retryable());
+
+        // Connection failures abort the poll without counting an attempt.
+        let from_db = HandlerError::from(DbError::ConnectFailed);
+        assert_eq!(from_db.class(), FailureClass::Connection);
+        assert_eq!(
+            HandlerError::from(DbError::QueryFailed).class(),
+            FailureClass::Temporary
+        );
+    }
+
+    // trace: PF-T13, MSG-E08, K09-T04, SAD-17.4
+    #[test]
+    fn consumer_names_are_validated_and_defaults_match_the_plan() {
+        let name = SubscriptionId::new("msg-e08").expect("valid name");
+        assert_eq!(name.as_str(), "msg-e08");
+        assert!(SubscriptionId::new("").is_err());
+        assert!(SubscriptionId::new("Upper").is_err());
+        assert!(SubscriptionId::new("bad name").is_err());
+
+        let schema = SchemaName::new("tenancy").expect("schema");
+        let config = ConsumerConfig::new(
+            SubscriptionId::new("msg-e08").expect("name"),
+            schema,
+            vec!["tenancy.tenant_created".to_string()],
+        );
+        assert_eq!(config.batch, DEFAULT_CONSUMER_BATCH);
+        assert_eq!(config.batch, 50);
+        assert_eq!(config.max_attempts, 10);
+        assert_eq!(config.backoff, BackoffPolicy::default());
+        assert_eq!(config.parked_alert_seconds, DEFAULT_PARKED_ALERT_SECONDS);
+        assert_eq!(config.parked_alert_seconds, 300);
+        assert_eq!(config.poll_interval, DEFAULT_POLL_INTERVAL);
+        assert_eq!(config.poll_interval.as_millis(), 500);
+    }
+
+    // trace: PF-T13, K09-T09, K09-T10, SAD-12.2, SAD-12.3
+    #[test]
+    fn consumer_template_renders_rls_functions_and_operator_grants() {
+        let sql = consumer_sql("tenancy", "app_tenancy");
+        // Four consumer tables, all FORCE RLS with tenant + owner policies.
+        for table in ["inbox", "consumer_offset", "dead_letter", "parked_event"] {
+            assert!(sql.contains(&format!("CREATE TABLE tenancy.{table}")));
+            assert!(sql.contains(&format!(
+                "ALTER TABLE tenancy.{table} FORCE ROW LEVEL SECURITY"
+            )));
+            assert!(sql.contains(&format!(
+                "ALTER TABLE tenancy.{table} OWNER TO owner_tenancy"
+            )));
+        }
+        assert_eq!(
+            sql.matches("CREATE POLICY owner_all ON tenancy.").count(),
+            4
+        );
+        assert_eq!(
+            sql.matches("CREATE POLICY tenant_isolation ON tenancy.")
+                .count(),
+            4
+        );
+
+        // Consumer path: EXECUTE to the module role, no table DML except
+        // tenant-scoped SELECT on dead_letter.
+        for function in [
+            "tenancy.consumer_cursor(text)",
+            "tenancy.consumer_record(text, uuid, uuid, uuid, bigint, bigint)",
+            "tenancy.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint)",
+            "tenancy.parked_for_consumer(text)",
+        ] {
+            assert!(sql.contains(&format!(
+                "GRANT EXECUTE ON FUNCTION {function} TO app_tenancy"
+            )));
+        }
+        assert!(sql.contains("GRANT SELECT ON tenancy.dead_letter TO app_tenancy"));
+        assert!(!sql.contains("ON tenancy.inbox TO app_tenancy"));
+        assert!(!sql.contains("ON tenancy.consumer_offset TO app_tenancy"));
+        assert!(!sql.contains("ON tenancy.parked_event TO app_tenancy"));
+
+        // Operator surface: ops_operator only (SAD §12.2).
+        for function in [
+            "tenancy.dlq_list(text)",
+            "tenancy.dlq_skip(uuid, text)",
+            "tenancy.dlq_replay_aggregate(text, uuid)",
+        ] {
+            assert!(sql.contains(&format!(
+                "GRANT EXECUTE ON FUNCTION {function} TO ops_operator"
+            )));
+        }
+        // dlq_skip requires a reason and audits; replay rewinds the cursor and audits.
+        assert!(sql.contains("dlq_skip requires a reason"));
+        assert!(sql.contains("'MESSAGING.DLQ_SKIP'"));
+        assert!(sql.contains("'MESSAGING.DLQ_REPLAY'"));
+        assert!(sql.contains("consumer_offset"));
+        // Retention function for the relay role only; resolved rows only.
+        assert!(sql.contains(
+            "GRANT EXECUTE ON FUNCTION tenancy.purge_dead_letter(timestamptz, int) TO app_relay"
+        ));
+        assert!(!sql.contains(
+            "GRANT EXECUTE ON FUNCTION tenancy.purge_dead_letter(timestamptz, int) TO app_tenancy"
+        ));
+        assert!(sql.contains("resolved_at IS NOT NULL"));
+
+        // Single source: the raw template keeps the tokens and pins search_path.
+        assert!(CONSUMER_SQL_TEMPLATE.contains("{schema}"));
+        assert!(sql.contains("search_path = tenancy, public, pg_temp"));
+        assert!(!sql.contains("{schema}"));
+        assert!(!sql.contains("{app_role}"));
+        assert!(!sql.contains("{owner_schema}"));
+        assert!(sql.contains(
+            "ALTER FUNCTION tenancy.purge_dead_letter(timestamptz, int) OWNER TO owner_tenancy"
+        ));
+    }
+}

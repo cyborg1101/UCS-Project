@@ -204,6 +204,22 @@ pub fn outbox_sql(schema: &str, app_role: &str) -> String {
         .replace("{owner_schema}", &owner_role)
 }
 
+/// SQL template fragment for consumer state (PF-T13, plan §5.11.3): inbox,
+/// consumer_offset, dead_letter, parked_event, consumer_* and dlq_*()
+/// functions. Single source shared with `ums-messaging::CONSUMER_SQL_TEMPLATE`.
+pub const CONSUMER_SQL_TEMPLATE: &str =
+    include_str!("../../crates/platform/messaging/sql/consumer.sql");
+
+/// Render the consumer template for a concrete schema and app role.
+#[must_use]
+pub fn consumer_sql(schema: &str, app_role: &str) -> String {
+    let owner_role = format!("owner_{schema}");
+    CONSUMER_SQL_TEMPLATE
+        .replace("{schema}", schema)
+        .replace("{app_role}", app_role)
+        .replace("{owner_schema}", &owner_role)
+}
+
 #[cfg(test)]
 mod tests {
     // See vectors.rs: test-only `expect`/`unwrap` allowance, scoped to this module.
@@ -211,7 +227,7 @@ mod tests {
     // test asserts that nothing was written, and a panic is how that assertion fails.
     #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-    use super::{idempotency_sql, new_module, outbox_sql, Generation};
+    use super::{consumer_sql, idempotency_sql, new_module, outbox_sql, Generation};
 
     #[test]
     fn refuses_a_seventeenth_module() {
@@ -259,6 +275,36 @@ mod tests {
         assert!(sql.contains("search_path = tenancy, public, pg_temp"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_fetch(int) TO app_relay"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_ack(uuid[]) TO app_relay"));
+        assert!(!sql.contains("{schema}"));
+        assert!(!sql.contains("{app_role}"));
+        assert!(!sql.contains("{owner_schema}"));
+    }
+
+    // trace: PF-T13, MSG-T04, MSG-E11, K09-T09, SAD-17.4, SAD-12.2
+    #[test]
+    fn consumer_template_renders_force_rls_consumer_state_and_dlq_grants() {
+        let sql = consumer_sql("tenancy", "app_tenancy");
+        for table in ["inbox", "consumer_offset", "dead_letter", "parked_event"] {
+            assert!(sql.contains(&format!("CREATE TABLE tenancy.{table}")));
+            assert!(sql.contains(&format!(
+                "ALTER TABLE tenancy.{table} FORCE ROW LEVEL SECURITY"
+            )));
+            assert!(sql.contains(&format!(
+                "ALTER TABLE tenancy.{table} OWNER TO owner_tenancy"
+            )));
+        }
+        assert!(sql.contains("NULLIF(current_setting('app.tenant_id', true), '')::uuid"));
+        assert!(sql.contains("GRANT SELECT ON tenancy.dead_letter TO app_tenancy"));
+        assert!(
+            sql.contains("GRANT EXECUTE ON FUNCTION tenancy.dlq_skip(uuid, text) TO ops_operator")
+        );
+        assert!(sql.contains(
+            "GRANT EXECUTE ON FUNCTION tenancy.dlq_replay_aggregate(text, uuid) TO ops_operator"
+        ));
+        assert!(sql.contains(
+            "GRANT EXECUTE ON FUNCTION tenancy.purge_dead_letter(timestamptz, int) TO app_relay"
+        ));
+        assert!(sql.contains("search_path = tenancy, public, pg_temp"));
         assert!(!sql.contains("{schema}"));
         assert!(!sql.contains("{app_role}"));
         assert!(!sql.contains("{owner_schema}"));
