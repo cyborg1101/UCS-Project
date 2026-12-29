@@ -45,7 +45,7 @@ async fn main() {
 
     let pool = ModulePool::connect(
         &settings,
-        &PoolSpec::new(ModuleName::Relay, 2, TxProfile::Background),
+        &PoolSpec::new(ModuleName::Relay, 1, TxProfile::Background),
     )
     .await
     .expect("connect relay pool");

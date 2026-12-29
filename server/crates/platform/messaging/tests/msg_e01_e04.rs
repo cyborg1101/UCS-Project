@@ -43,10 +43,14 @@ fn settings_for(db: &TestDb, user: &str) -> DbSettings {
     }
 }
 
+/// `app_relay` is created with `CONNECTION LIMIT 1` (`db/bootstrap/0001_roles.sql`,
+/// SAD §13.4 pool_size = 1, `server/bin/ums-server/pools/relay.toml`), so the
+/// relay pool is size 1. A larger pool would try to open a second connection
+/// while sqlx is still returning the previous one and time out.
 async fn relay_pool(db: &TestDb) -> ModulePool {
     ModulePool::connect(
         &settings_for(db, "app_relay"),
-        &PoolSpec::new(ModuleName::Relay, 2, TxProfile::Background),
+        &PoolSpec::new(ModuleName::Relay, 1, TxProfile::Background),
     )
     .await
     .expect("connect relay pool")
@@ -144,7 +148,10 @@ fn msg_e01_relay_crash_before_appending_moves_rows_next_cycle() {
             "failpoint simulates a crash before append"
         );
 
-        let outcome = relay.run_once().await.expect("next cycle drains");
+        let outcome = relay
+            .run_once()
+            .await
+            .unwrap_or_else(|err| panic!("next cycle drains: {err:?}"));
         assert!(
             matches!(
                 outcome,
@@ -194,7 +201,10 @@ fn msg_e02_crash_after_append_before_commit_rolls_back_and_retries_once() {
         );
 
         // Full rollback: nothing appended, row still unpublished.
-        let outcome = relay.run_once().await.expect("retry cycle");
+        let outcome = relay
+            .run_once()
+            .await
+            .unwrap_or_else(|err| panic!("retry cycle: {err:?}"));
         assert!(
             matches!(
                 outcome,
@@ -225,66 +235,74 @@ fn msg_e03_lease_lost_during_batch_epoch_rejected_new_leader_completes_20_times(
     let _guard = container_guard();
     let (db, mut admin, schema) = setup();
     let rt = runtime();
+    // Keep the blocking `postgres::Client` out of the Tokio runtime context:
+    // every async step gets its own `block_on`, with admin calls in between.
+    let pool = rt.block_on(relay_pool(&db));
+    for iteration in 0..20u128 {
+        expire_lease(&mut admin);
+        let id_a = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1000 + iteration * 3);
+        let id_b = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1001 + iteration * 3);
+        let id_c = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1002 + iteration * 3);
+        let event_type = format!("tenancy.e03_{iteration}");
+        seed_outbox(&mut admin, id_a, &event_type);
 
-    rt.block_on(async {
-        let pool = relay_pool(&db).await;
-        let schema = schema.clone();
-        for iteration in 0..20u128 {
-            expire_lease(&mut admin);
-            let id_a = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1000 + iteration * 3);
-            let id_b = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1001 + iteration * 3);
-            let id_c = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1002 + iteration * 3);
-            let event_type = format!("tenancy.e03_{iteration}");
-            seed_outbox(&mut admin, id_a, &event_type);
+        let mut leader = relay(&pool, &format!("relay-a-{iteration}"), vec![schema.clone()]);
+        let first = rt
+            .block_on(leader.run_once())
+            .unwrap_or_else(|err| panic!("leader drains first row: {err:?}"));
+        let epoch_a = match first {
+            RelayOutcome::Drained { epoch, .. } => epoch,
+            other => panic!("unexpected first outcome {other:?}"),
+        };
 
-            let mut leader = relay(&pool, &format!("relay-a-{iteration}"), vec![schema.clone()]);
-            let first = leader.run_once().await.expect("leader drains first row");
-            let epoch_a = match first {
-                RelayOutcome::Drained { epoch, .. } => epoch,
-                other => panic!("unexpected first outcome {other:?}"),
-            };
+        // A second instance steals the lease while the old leader still
+        // believes it holds epoch_a.
+        expire_lease(&mut admin);
+        let mut new_leader = relay(&pool, &format!("relay-b-{iteration}"), vec![schema.clone()]);
+        seed_outbox(&mut admin, id_b, &event_type);
+        let stolen = rt
+            .block_on(new_leader.run_once())
+            .unwrap_or_else(|err| panic!("new leader drains: {err:?}"));
+        let epoch_b = match stolen {
+            RelayOutcome::Drained { epoch, .. } => epoch,
+            other => panic!("unexpected stolen outcome {other:?}"),
+        };
+        assert!(
+            epoch_b > epoch_a,
+            "acquire bumps the epoch ({epoch_a} -> {epoch_b})"
+        );
 
-            // A second instance steals the lease while the old leader still
-            // believes it holds epoch_a.
-            expire_lease(&mut admin);
-            let mut new_leader = relay(&pool, &format!("relay-b-{iteration}"), vec![schema.clone()]);
-            seed_outbox(&mut admin, id_b, &event_type);
-            let stolen = new_leader.run_once().await.expect("new leader drains");
-            let epoch_b = match stolen {
-                RelayOutcome::Drained { epoch, .. } => epoch,
-                other => panic!("unexpected stolen outcome {other:?}"),
-            };
-            assert!(epoch_b > epoch_a, "acquire bumps the epoch ({epoch_a} -> {epoch_b})");
+        // The stale leader must not write; its batch is rejected by the epoch.
+        seed_outbox(&mut admin, id_c, &event_type);
+        let stale = rt.block_on(leader.run_once());
+        assert!(
+            matches!(
+                stale,
+                Ok(RelayOutcome::NotLeader | RelayOutcome::LeaseLost)
+                    | Err(ums_messaging::MsgError::NotLeader | ums_messaging::MsgError::LeaseLost)
+            ),
+            "stale leader must be rejected, got {stale:?}"
+        );
 
-            // The stale leader must not write; its batch is rejected by the epoch.
-            seed_outbox(&mut admin, id_c, &event_type);
-            let stale = leader.run_once().await;
-            assert!(
-                matches!(
-                    stale,
-                    Ok(RelayOutcome::NotLeader | RelayOutcome::LeaseLost)
-                        | Err(ums_messaging::MsgError::NotLeader | ums_messaging::MsgError::LeaseLost)
-                ),
-                "stale leader must be rejected, got {stale:?}"
-            );
-
-            // Direct epoch rejection: relay_batch with the stale epoch fails.
-            let stale_events = serde_json::json!([{
-                "event_id": Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_2000 + iteration).to_string(),
-                "tenant_id": TENANT_A,
-                "producer": "tenancy",
-                "event_type": event_type,
-                "event_version": 1,
-                "aggregate_type": "item",
-                "aggregate_id": Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_0001).to_string(),
-                "aggregate_seq": 1,
-                "payload": {},
-                "metadata": {},
-                "correlation_id": "01JGZ0000000000000000000AB",
-                "causation_id": null,
-                "occurred_at": "2026-12-25T12:00:00Z"
-            }])
-            .to_string();
+        // Direct epoch rejection: relay_batch with the stale epoch fails.
+        let stale_events = serde_json::json!([{
+            "event_id": Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_2000 + iteration).to_string(),
+            "tenant_id": TENANT_A,
+            "producer": "tenancy",
+            "event_type": event_type,
+            "event_version": 1,
+            "aggregate_type": "item",
+            "aggregate_id": Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_0001).to_string(),
+            "aggregate_seq": 1,
+            "payload": {},
+            "metadata": {},
+            "correlation_id": "01JGZ0000000000000000000AB",
+            "causation_id": null,
+            "occurred_at": "2026-12-25T12:00:00Z"
+        }])
+        .to_string();
+        let epoch_a_text = epoch_a.to_string();
+        let rejected = rt.block_on(async {
             let mut tx = pool
                 .begin(TxProfile::Background)
                 .await
@@ -292,17 +310,23 @@ fn msg_e03_lease_lost_during_batch_epoch_rejected_new_leader_completes_20_times(
             let rejected = tx
                 .execute_with(
                     "SELECT messaging.relay_batch($1::text::bigint, $2::text::jsonb)",
-                    &[&epoch_a.to_string(), &stale_events],
+                    &[&epoch_a_text, &stale_events],
                 )
                 .await;
-            assert!(rejected.is_err(), "stale epoch must be rejected by relay_batch");
             let _ = tx.rollback().await;
+            rejected
+        });
+        assert!(
+            rejected.is_err(),
+            "stale epoch must be rejected by relay_batch"
+        );
 
-            // The new leader completes the remaining row.
-            let done = new_leader.run_once().await.expect("new leader drains last row");
-            assert!(matches!(done, RelayOutcome::Drained { .. }));
-        }
-    });
+        // The new leader completes the remaining row.
+        let done = rt
+            .block_on(new_leader.run_once())
+            .unwrap_or_else(|err| panic!("new leader drains last row: {err:?}"));
+        assert!(matches!(done, RelayOutcome::Drained { .. }));
+    }
 
     // Every iteration produced exactly one event per seeded row (3 x 20).
     let total: i64 = admin

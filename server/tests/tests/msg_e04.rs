@@ -52,7 +52,7 @@ fn settings_for(db: &TestDb, user: &str) -> DbSettings {
 async fn relay_pool(db: &TestDb) -> ModulePool {
     ModulePool::connect(
         &settings_for(db, "app_relay"),
-        &PoolSpec::new(ModuleName::Relay, 2, TxProfile::Background),
+        &PoolSpec::new(ModuleName::Relay, 1, TxProfile::Background),
     )
     .await
     .expect("connect relay pool")
