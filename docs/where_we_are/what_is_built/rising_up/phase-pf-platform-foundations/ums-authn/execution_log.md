@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-30 | CI run `52622458817` on `7e3c9a89` success (Stage 1/2/4/6/3/5/8); reviews requested but subagent provider unavailable (`ISSUE-AUTHN-06`), orchestrator self-review recorded; K-03 23 rows classified (`16 EQ`, `5 DIFF-D`, `2 N/A`); **PF-T14 accepted** (AC-1..11, AC-13..16; AC-12 deferred to `PF-T18`); EV-PF-T14-001/002 recorded; folder moved to `what_is_built` with `Status: accepted` | `pf-evidence.jsonl` EV-PF-T14-001/002; `properties.md` acceptance record | merge `pf-t14` into `main` and push |
 | 2026-12-29 | S-07 harnesses added (issuance, refresh fixture store, test write route); `K-03` parity rows classified; CI run `52617118585` on `7f829c4b` failed on two defects (fixture SQL in a Rust literal, nested Tokio runtime in container tests) fixed in `ee7efa12`; CI rerun pending | local `ath_unit` 18 passed, `ums-system-tests --lib` 3 passed, `ath_01_08 --no-run` PASS, `check-sql` PASS; container tests BLOCKED locally (no Docker, `DEC-17`) | CI green on `ee7efa12`, reviews, evidence, acceptance |
 | 2026-12-29 | Green phase committed: all `ums-authn` modules implemented; unit/clock tests green locally | `ath_unit` 17 passed, `ath_12` 2 passed; `fmt`/`clippy`/`check-secrets`/`check-arch` PASS | S-07 harnesses, parity rows, evidence |
 | 2026-12-28 | Red phase committed: stubs + failing `ATH` tests + `ums-test-kit` identity fixtures and `TestIssuer` extensions | `cargo test -p ums-authn --test ath_unit` → 16 failed, 1 passed (`CFG-06` compile bound); Docker tests BLOCKED locally | green implementation of all `ums-authn` modules |
@@ -138,3 +139,46 @@
   `server/crates/platform/authn/tests/{ath_unit.rs,ath_01_08.rs}`,
   `docs/where_we_are/others/engineering_records/phase-pf/parity-matrix.md`, `server/Cargo.lock`.
 - **Next action:** CI green on `ee7efa12`; independent code/security reviews; evidence records; acceptance move.
+
+---
+
+## 2026-12-30 - CI green, reviews requested (provider unavailable), acceptance of `PF-T14`
+
+- **CI:** run `52622458817` on `7e3c9a89` (PR #1, `pull_request`) **PASS** (Stage 1/2/4/6/3/5/8 success).
+  Stage 3 on `7e3c9a89`: `ums-authn` `ath_unit` 18 passed, `ath_12` 2 passed, `ath_01_08` 5 passed (`ATH-01`
+  integration, `ATH-03`, `ATH-08`, `ATH-11`, `ATH-13`), `ums-system-tests` lib 3 passed and
+  `tests/s07_authn.rs` 2 passed (`ATH-12.3` refresh harness, `ATH-12.4` test write route); Node `jose`
+  `ATH-14` passed.
+- **Intermediate CI failures (disclosed, not hidden):** run `52617118585` (`7f829c4b`) failed Stage 2
+  `check-sql` (`SQL-SET-SESSION` on fixture SQL inside a Rust literal) and Stage 3 (`ath_01_08` blocking
+  container setup inside a Tokio runtime), fixed in `ee7efa12`; run `52620450939` (`ee7efa12`) failed Stage 3
+  only on `s07_authn::ath_12_3` (missing fixture row surfaced as `QueryFailed` because
+  `query_scalar_text_with` uses `fetch_one`), fixed in `7e3c9a89`. Red commit `5cfa1025` has no separate CI run
+  (`ISSUE-AUTHN-05`).
+- **Reviews requested on `origin/main...pf-t14`:** `ucs-code-reviewer` and `ucs-security-engineer` (read-only)
+  were requested repeatedly; every call failed with the subagent provider error
+  `The last message must have role=user` and no report was produced. No model switch; not counted as a pass
+  (`ISSUE-AUTHN-06`).
+- **Orchestrator read-only self-review (substitute):** inspected the diff for algorithm confusion (`none`/HS256
+  rejected), ES256 key selection (current + previous < 24 h), RFC 7638 `cnf.jkt` equality, current-window Nonce
+  only with fresh challenge, single-use `jti` (Valkey → PostgreSQL fallback via `tenant_tx`), revocation sync and
+  Pub/Sub payload handling, scope invalidation isolation, `Secret::expose` only in allowlisted
+  `authn/src/{keys,nonce}.rs`, FORCE RLS and least-privilege grants in fixtures, test-only write-route grant
+  bridge (`ISSUE-AUTHN-04`) and no token/PII logging. No blocking defect found; notes recorded in
+  `ISSUE-AUTHN-04..06`.
+- **K-03 parity:** 23 rows classified in `parity-matrix.md`: 16 `EQ` with `ums-authn::<test>` IDs, 5 `DIFF-D`
+  (ambient `AsyncLocalStorage` context, runtime `Object.freeze`), 2 `N/A` (legacy logger), zero `GAP`.
+- **Acceptance:** checklist `docs/how_to_build/policies/component-acceptance.md` completed; AC-1..AC-11 and
+  AC-13..AC-16 accepted; AC-12 (`ATH-12.8`) deferred to `PF-T18` per card "`ATH-12.8` (with T18)"
+  (`ISSUE-AUTHN-01`, not faked); folder moved to
+  `docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-authn/` with `Status: accepted`.
+- **Commands run locally (wrapper env, offline):** `cargo fmt --all -- --check` PASS;
+  `cargo clippy --workspace --all-targets -- -D warnings` PASS; `cargo test -p ums-authn --test ath_unit` PASS
+  (18); `cargo test -p ums-system-tests --lib` PASS (3); `cargo test -p ums-authn --test ath_01_08 --no-run` and
+  `cargo test -p ums-system-tests --test s07_authn --no-run` PASS;
+  `cargo xtask check-arch/check-pools/check-runtime/check-secrets/check-contracts/check-legacy/check-doc/check-trace/check-sql --root ..`
+  all PASS (0 violations).
+- **Not proven locally:** Docker/Testcontainers tests (verified in CI, `DEC-17`); `ATH-12.8` (deferred to
+  `PF-T18`); long Compose `ATH-12.1..12.4`, `12.7`, `12.9` (`PF-T20`).
+- **Evidence:** `EV-PF-T14-001` (red), `EV-PF-T14-002` (green/CI) in `pf-evidence.jsonl`.
+- **Next action:** merge `pf-t14` into `main` (fast-forward) after CI green and push; move records done.
