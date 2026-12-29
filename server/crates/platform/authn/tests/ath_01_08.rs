@@ -75,12 +75,12 @@ fn parts(token: &str, proof: &str) -> RequestParts {
 #[test]
 fn ath_01_integration_complete_context_with_postgres_jti_store() {
     let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    identity::install(&db).expect("install identity fixtures");
+    let valkey = ValkeyServer::start().expect("start Valkey");
+    let cache = ValkeyCache::connect(&valkey.url(), Duration::from_secs(2)).expect("cache");
     let rt = runtime();
     rt.block_on(async {
-        let db = TestDb::fresh().expect("test database");
-        identity::install(&db).expect("install identity fixtures");
-        let valkey = ValkeyServer::start().expect("start Valkey");
-        let cache = ValkeyCache::connect(&valkey.url(), Duration::from_secs(2)).expect("cache");
         let pool = Arc::new(identity_pool(&db).await);
         let clock = FixedClock::new("2026-12-27T12:00:00Z");
         let issuer = TestIssuer::with_seed("k1", 1);
@@ -137,12 +137,12 @@ fn ath_01_integration_complete_context_with_postgres_jti_store() {
 #[test]
 fn ath_03_replayed_proof_missing_nonce_wrong_ath_rejected_and_retry_accepted() {
     let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    identity::install(&db).expect("install identity fixtures");
+    let valkey = ValkeyServer::start().expect("start Valkey");
+    let cache = ValkeyCache::connect(&valkey.url(), Duration::from_secs(2)).expect("cache");
     let rt = runtime();
     rt.block_on(async {
-        let db = TestDb::fresh().expect("test database");
-        identity::install(&db).expect("install identity fixtures");
-        let valkey = ValkeyServer::start().expect("start Valkey");
-        let cache = ValkeyCache::connect(&valkey.url(), Duration::from_secs(2)).expect("cache");
         let pool = Arc::new(identity_pool(&db).await);
         let clock = FixedClock::new("2026-12-27T12:00:00Z");
         let issuer = TestIssuer::with_seed("k1", 1);
@@ -236,23 +236,22 @@ fn ath_03_replayed_proof_missing_nonce_wrong_ath_rejected_and_retry_accepted() {
 #[test]
 fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
     let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    identity::install(&db).expect("install identity fixtures");
+    let valkey = ValkeyServer::start().expect("start Valkey");
+    let url = valkey.url();
+    valkey.stop().expect("stop Valkey");
+    let cache = ValkeyCache::connect(&url, Duration::from_millis(250)).expect("cache client");
     let rt = runtime();
-    rt.block_on(async {
-        let db = TestDb::fresh().expect("test database");
-        identity::install(&db).expect("install identity fixtures");
-        let valkey = ValkeyServer::start().expect("start Valkey");
-        let url = valkey.url();
-        valkey.stop().expect("stop Valkey");
-        let cache = ValkeyCache::connect(&url, Duration::from_millis(250)).expect("cache client");
+    let clock = FixedClock::new("2026-12-27T12:00:00Z");
+    let tenant = Uuid::parse_str(TENANT_A).unwrap();
+    let store = rt.block_on(async {
         let pool = Arc::new(identity_pool(&db).await);
-        let clock = FixedClock::new("2026-12-27T12:00:00Z");
-        let tenant = Uuid::parse_str(TENANT_A).unwrap();
         let store = Arc::new(DpopJtiStore::new(
             Some(Arc::new(cache)),
             pool,
             clock.clone(),
         ));
-
         assert!(
             store
                 .first_use(&tenant, "jti-db-1", DPOP_JTI_TTL)
@@ -267,15 +266,18 @@ fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
                 .expect("reuse check falls back to PostgreSQL"),
             "a reused jti must be caught through identity.dpop_jti_used with Valkey stopped"
         );
+        store
+    });
 
-        let mut admin = db.client_as("postgres").expect("postgres client");
-        assert_eq!(
-            identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
-            1,
-            "the authoritative row lives in identity.dpop_jti_used"
-        );
+    let mut admin = db.client_as("postgres").expect("postgres client");
+    assert_eq!(
+        identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
+        1,
+        "the authoritative row lives in identity.dpop_jti_used"
+    );
 
-        // Same result through the full authenticate() path.
+    // Same result through the full authenticate() path.
+    rt.block_on(async {
         let issuer = TestIssuer::with_seed("k1", 1);
         let keys = Arc::new(VerificationKeys::new(key_set("k1", 1), clock.clone()));
         let nonces = Arc::new(NonceIssuer::new(
@@ -320,11 +322,11 @@ fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
             matches!(err, ums_authn::AuthnError::JtiReused),
             "got {err:?}"
         );
-        assert_eq!(
-            identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
-            2
-        );
     });
+    assert_eq!(
+        identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
+        2
+    );
 }
 
 #[derive(Debug)]
@@ -370,18 +372,18 @@ impl IdentityScopeBackend for CountingBackend {
 #[test]
 fn ath_11_permissions_changed_invalidates_permission_scope_cache() {
     let _guard = container_guard();
+    let valkey = ValkeyServer::start().expect("start Valkey");
+    let url = valkey.url();
+    let cache = Arc::new(ValkeyCache::connect(&url, Duration::from_secs(2)).expect("cache"));
+    let lru = Arc::new(LocalLru::new(SCOPE_LRU_TTL, 128, Arc::new(SystemClock)));
+    let backend = Arc::new(CountingBackend::new(PermissionLevel::Read));
+    let source = Arc::new(CachedPermissionScopeSource::new(
+        backend.clone(),
+        Some(cache),
+        lru,
+    ));
     let rt = runtime();
     rt.block_on(async {
-        let valkey = ValkeyServer::start().expect("start Valkey");
-        let url = valkey.url();
-        let cache = Arc::new(ValkeyCache::connect(&url, Duration::from_secs(2)).expect("cache"));
-        let lru = Arc::new(LocalLru::new(SCOPE_LRU_TTL, 128, Arc::new(SystemClock)));
-        let backend = Arc::new(CountingBackend::new(PermissionLevel::Read));
-        let source = Arc::new(CachedPermissionScopeSource::new(
-            backend.clone(),
-            Some(cache),
-            lru,
-        ));
         source
             .start_invalidation(url.clone(), PERMISSION_CHANGED_CHANNEL.to_string())
             .await
@@ -459,76 +461,76 @@ fn ath_11_permissions_changed_invalidates_permission_scope_cache() {
 #[test]
 fn ath_13_purge_security_tables_uses_injected_clock_and_retention() {
     let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    identity::install(&db).expect("install identity fixtures");
+    let now = DateTime::parse_from_rfc3339("2026-12-27T12:00:00Z")
+        .expect("valid instant")
+        .with_timezone(&Utc);
+    let mut admin = db.client_as("postgres").expect("postgres client");
+
+    let revocations = [
+        (TENANT_A, "rev-old", now - ChronoDuration::hours(25)),
+        (TENANT_A, "rev-exact", now - ChronoDuration::hours(24)),
+        (TENANT_A, "rev-keep", now - ChronoDuration::hours(23)),
+        (TENANT_B, "rev-old-b", now - ChronoDuration::hours(25)),
+        (TENANT_B, "rev-keep-b", now - ChronoDuration::minutes(10)),
+    ];
+    for (tenant, jti, at) in revocations {
+        identity::seed_revocation(&mut admin, tenant, jti, &at.to_rfc3339())
+            .expect("seed token_revocation");
+    }
+    let used_jtis = [
+        (TENANT_A, "jti-old", now - ChronoDuration::minutes(11)),
+        (TENANT_A, "jti-exact", now - ChronoDuration::minutes(10)),
+        (TENANT_A, "jti-keep", now - ChronoDuration::minutes(9)),
+        (TENANT_B, "jti-old-b", now - ChronoDuration::minutes(15)),
+        (TENANT_B, "jti-keep-b", now - ChronoDuration::minutes(1)),
+    ];
+    for (tenant, jti, at) in used_jtis {
+        identity::seed_used_jti(&mut admin, tenant, jti, &at.to_rfc3339())
+            .expect("seed dpop_jti_used");
+    }
+
     let rt = runtime();
-    rt.block_on(async {
-        let db = TestDb::fresh().expect("test database");
-        identity::install(&db).expect("install identity fixtures");
+    let (report, second) = rt.block_on(async {
         let pool = identity_pool(&db).await;
-        let now = DateTime::parse_from_rfc3339("2026-12-27T12:00:00Z")
-            .expect("valid instant")
-            .with_timezone(&Utc);
-        let mut admin = db.client_as("postgres").expect("postgres client");
-
-        let revocations = [
-            (TENANT_A, "rev-old", now - ChronoDuration::hours(25)),
-            (TENANT_A, "rev-exact", now - ChronoDuration::hours(24)),
-            (TENANT_A, "rev-keep", now - ChronoDuration::hours(23)),
-            (TENANT_B, "rev-old-b", now - ChronoDuration::hours(25)),
-            (TENANT_B, "rev-keep-b", now - ChronoDuration::minutes(10)),
-        ];
-        for (tenant, jti, at) in revocations {
-            identity::seed_revocation(&mut admin, tenant, jti, &at.to_rfc3339())
-                .expect("seed token_revocation");
-        }
-        let used_jtis = [
-            (TENANT_A, "jti-old", now - ChronoDuration::minutes(11)),
-            (TENANT_A, "jti-exact", now - ChronoDuration::minutes(10)),
-            (TENANT_A, "jti-keep", now - ChronoDuration::minutes(9)),
-            (TENANT_B, "jti-old-b", now - ChronoDuration::minutes(15)),
-            (TENANT_B, "jti-keep-b", now - ChronoDuration::minutes(1)),
-        ];
-        for (tenant, jti, at) in used_jtis {
-            identity::seed_used_jti(&mut admin, tenant, jti, &at.to_rfc3339())
-                .expect("seed dpop_jti_used");
-        }
-
         let report = ums_authn::purge_security_tables(&pool, now)
             .await
             .expect("purge security tables");
-        assert_eq!(
-            report,
-            PurgeReport {
-                revocations_deleted: 3,
-                jtis_deleted: 3,
-            },
-            "24 h after revoked_at and 10 min after use are purged across tenants"
-        );
-        assert_eq!(
-            identity::count_revocations(&mut admin, TENANT_A).expect("count revocations"),
-            1
-        );
-        assert_eq!(
-            identity::count_revocations(&mut admin, TENANT_B).expect("count revocations"),
-            1
-        );
-        assert_eq!(
-            identity::count_used_jtis(&mut admin, TENANT_A).expect("count jtis"),
-            1
-        );
-        assert_eq!(
-            identity::count_used_jtis(&mut admin, TENANT_B).expect("count jtis"),
-            1
-        );
-
         let second = ums_authn::purge_security_tables(&pool, now)
             .await
             .expect("second purge");
-        assert_eq!(
-            second,
-            PurgeReport {
-                revocations_deleted: 0,
-                jtis_deleted: 0,
-            }
-        );
+        (report, second)
     });
+    assert_eq!(
+        report,
+        PurgeReport {
+            revocations_deleted: 3,
+            jtis_deleted: 3,
+        },
+        "24 h after revoked_at and 10 min after use are purged across tenants"
+    );
+    assert_eq!(
+        identity::count_revocations(&mut admin, TENANT_A).expect("count revocations"),
+        1
+    );
+    assert_eq!(
+        identity::count_revocations(&mut admin, TENANT_B).expect("count revocations"),
+        1
+    );
+    assert_eq!(
+        identity::count_used_jtis(&mut admin, TENANT_A).expect("count jtis"),
+        1
+    );
+    assert_eq!(
+        identity::count_used_jtis(&mut admin, TENANT_B).expect("count jtis"),
+        1
+    );
+    assert_eq!(
+        second,
+        PurgeReport {
+            revocations_deleted: 0,
+            jtis_deleted: 0,
+        }
+    );
 }

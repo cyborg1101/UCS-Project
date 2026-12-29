@@ -76,6 +76,40 @@ async fn ath_01_invalid_correlation_is_replaced_with_server_ulid() {
     );
 }
 
+// trace: PF-T14, ATH-01, SAD-7.4.3, K-03
+#[tokio::test]
+async fn ath_01_absent_empty_and_uuid_correlation_are_replaced_with_server_ulid() {
+    let bed = TestBed::new("2026-12-27T12:00:00Z");
+    for (index, incoming) in [
+        None,
+        Some(String::new()),
+        Some("0190b3c4-5d6e-7f80-9a1b-2c3d4e5f6071".to_string()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let claims = bed.claims(&format!("tok-correlation-{index}"));
+        let token = bed.token(&claims);
+        let nonce = bed.nonces.current_nonce();
+        let proof = bed.proof(&token, Some(&nonce), &format!("proof-correlation-{index}"));
+        let mut req = bed.request_parts(METHOD, URI, &token, &proof);
+        req.correlation_id = incoming.clone();
+
+        let ctx = authenticate(&req, &bed.deps)
+            .await
+            .expect("valid request must authenticate");
+
+        if let Some(incoming) = incoming {
+            assert_ne!(ctx.correlation_id.as_str(), incoming);
+        }
+        assert!(
+            CorrelationId::parse(ctx.correlation_id.as_str()).is_some(),
+            "a server-generated correlation id must be a valid ULID, got {}",
+            ctx.correlation_id.as_str()
+        );
+    }
+}
+
 // trace: PF-T14, ATH-01, SAD-15.1, K-03
 #[tokio::test]
 async fn ath_01_missing_credentials_are_401() {
