@@ -56,6 +56,45 @@ REVOKE ALL ON FUNCTION messaging.purge_dead_letter(text, timestamptz, int) FROM 
 GRANT EXECUTE ON FUNCTION messaging.purge_dead_letter(text, timestamptz, int) TO app_relay;
 
 -- ---------------------------------------------------------------------
+-- Consumer read path (SAD 12.2; legacy K-09): consumers run as
+-- app_{schema}, which already holds EXECUTE on messaging.read_subscribed()
+-- and messaging.subscribe() (V202612061030); seeding a new cursor at the head
+-- of the log needs messaging.max_log_seq() too.
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE
+  s text;
+BEGIN
+  FOREACH s IN ARRAY ARRAY[
+    'identity', 'tenancy', 'academic', 'cohort', 'facilities', 'attendance',
+    'qbank', 'exam', 'aigrading', 'integrity', 'payment', 'conversation',
+    'files', 'notification', 'reporting', 'kernel'
+  ]
+  LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION messaging.max_log_seq() TO %I', 'app_' || s);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------
+-- Consumers run as app_{schema} and subscribe at the log head on first use
+-- (legacy K-09 `#registerSubscriptions`; SAD 12.2 grants read_subscribed and
+-- subscribe to every app role, max_log_seq is the matching head probe).
+-- ---------------------------------------------------------------------
+DO $$
+DECLARE
+  s text;
+BEGIN
+  FOREACH s IN ARRAY ARRAY[
+    'identity', 'tenancy', 'academic', 'cohort', 'facilities', 'attendance',
+    'qbank', 'exam', 'aigrading', 'integrity', 'payment', 'conversation',
+    'files', 'notification', 'reporting', 'kernel'
+  ]
+  LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION messaging.max_log_seq() TO %I', 'app_' || s);
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------
 -- Assertion: pinned search_path and no PUBLIC execute.
 -- ---------------------------------------------------------------------
 DO $$

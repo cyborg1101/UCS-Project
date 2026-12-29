@@ -119,7 +119,90 @@ where
 }
 
 impl TenantTx {
-    /// Tenant id this transaction was opened for.
+    /// Wrap an already-open transaction in a tenant handle (`PF-T13`
+    /// consumer path: one batch transaction is opened once for the advisory
+    /// lock and each event re-scopes it with [`TenantTx::rescope`]).
+    #[must_use]
+    pub fn from_tx(inner: Tx<'static>, tenant_id: Uuid, correlation_id: CorrelationId) -> Self {
+        let profile = inner.profile();
+        Self {
+            inner,
+            tenant_id,
+            correlation_id,
+            profile,
+        }
+    }
+
+    /// Re-scope the open transaction to an event's tenant context
+    /// (SAD §12.3: "Events carry tenant_id, and the consumer sets the context
+    /// from it"): sets `app.tenant_id`, `app.correlation_id` and an empty
+    /// `app.user_id` transaction-locally and updates the handle.
+    ///
+    /// # Errors
+    /// Returns [`DbError`] when the setting cannot be applied.
+    pub async fn rescope(
+        &mut self,
+        tenant_id: Uuid,
+        correlation_id: &CorrelationId,
+    ) -> Result<(), DbError> {
+        set_local(
+            &mut self.inner.inner,
+            "app.tenant_id",
+            &tenant_id.to_string(),
+        )
+        .await?;
+        set_local(&mut self.inner.inner, "app.user_id", "").await?;
+        set_local(
+            &mut self.inner.inner,
+            "app.correlation_id",
+            correlation_id.as_str(),
+        )
+        .await?;
+        self.tenant_id = tenant_id;
+        self.correlation_id = correlation_id.clone();
+        Ok(())
+    }
+
+    /// Open a savepoint (`SAVEPOINT`) inside the transaction (consumer
+    /// per-event boundary, plan §5.11.3). The name is a fixed internal
+    /// identifier, never caller input.
+    ///
+    /// # Errors
+    /// Returns [`DbError`] when the statement fails.
+    pub async fn savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        self.inner
+            .execute_simple(&format!("SAVEPOINT {name}"))
+            .await
+    }
+
+    /// Roll back to a savepoint, keeping the batch transaction usable.
+    ///
+    /// # Errors
+    /// Returns [`DbError`] when the statement fails.
+    pub async fn rollback_to_savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        self.inner
+            .execute_simple(&format!("ROLLBACK TO SAVEPOINT {name}"))
+            .await
+    }
+
+    /// Release a savepoint, merging its work into the batch transaction.
+    ///
+    /// # Errors
+    /// Returns [`DbError`] when the statement fails.
+    pub async fn release_savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        self.inner
+            .execute_simple(&format!("RELEASE SAVEPOINT {name}"))
+            .await
+    }
+
+    /// Return the underlying transaction so the consumer commits the batch
+    /// once.
+    #[must_use]
+    pub fn into_tx(self) -> Tx<'static> {
+        self.inner
+    }
+
+    /// Tenant id this transaction was opened for (or last re-scoped to).
     #[must_use]
     pub fn tenant_id(&self) -> Uuid {
         self.tenant_id

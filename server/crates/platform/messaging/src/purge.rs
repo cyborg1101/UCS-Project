@@ -75,6 +75,7 @@ pub async fn purge_retention(
         .map_err(MsgError::from)?;
     let step: Result<PurgeReport, MsgError> = async {
         let mut outbox_rows = 0u64;
+        let mut dead_letter_rows = 0u64;
         for schema in APPROVED_SCHEMAS {
             let deleted = tx
                 .query_scalar_i64_with(
@@ -84,6 +85,14 @@ pub async fn purge_retention(
                 .await
                 .map_err(MsgError::from)?;
             outbox_rows += u64::try_from(deleted).unwrap_or(0);
+            let dead = tx
+                .query_scalar_i64_with(
+                    "SELECT messaging.purge_dead_letter($1::text, $2::text::timestamptz, $3::text::int)::bigint",
+                    &[schema, ts.as_str(), batch.as_str()],
+                )
+                .await
+                .map_err(MsgError::from)?;
+            dead_letter_rows += u64::try_from(dead).unwrap_or(0);
         }
         let dedup = tx
             .query_scalar_i64_with(
@@ -101,10 +110,9 @@ pub async fn purge_retention(
             .map_err(MsgError::from)?;
         Ok(PurgeReport {
             outbox_rows,
+            dead_letter_rows,
             event_dedup_rows: u64::try_from(dedup).unwrap_or(0),
             event_log_rows: u64::try_from(log).unwrap_or(0),
-            // PF-T13 red: the dead_letter window is not applied yet.
-            dead_letter_rows: 0,
         })
     }
     .await;

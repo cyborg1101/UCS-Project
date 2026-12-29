@@ -14,7 +14,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use ums_db::{DbError, ModulePool, TenantTx};
+use ums_db::{DbError, ModulePool, TenantTx, TxProfile};
+use ums_problem::CorrelationId;
 use uuid::Uuid;
 
 use crate::backoff::BackoffPolicy;
@@ -280,12 +281,28 @@ impl ConsumerConfig {
     }
 }
 
+/// Savepoint name used around each event (fixed internal identifier).
+const EVENT_SAVEPOINT: &str = "consumer_event";
+
+/// Per-event outcome inside `poll_once`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EventStep {
+    Handled,
+    Duplicate,
+    Parked,
+    Gap,
+    Retried,
+    DeadLettered,
+    Skipped,
+}
+
 /// Event consumer over `messaging.event_log` (plan §5.11.3).
 pub struct Consumer<H> {
     pool: ModulePool,
     config: ConsumerConfig,
     handler: H,
     wake: Option<Arc<dyn WakeNotifier>>,
+    fallback_correlation: CorrelationId,
 }
 
 impl<H> fmt::Debug for Consumer<H> {
@@ -320,6 +337,7 @@ impl<H: Handler> Consumer<H> {
             config,
             handler,
             wake: None,
+            fallback_correlation: CorrelationId::generate(),
         })
     }
 
@@ -342,10 +360,49 @@ impl<H: Handler> Consumer<H> {
     /// # Errors
     /// Returns [`MsgError::Db`] when the database call fails.
     pub async fn subscribe(&self) -> Result<(), MsgError> {
-        let _ = (&self.pool, &self.config, &self.handler);
-        Err(MsgError::Db(
-            "Consumer::subscribe not implemented (PF-T13 red)".to_string(),
-        ))
+        let schema = self.config.schema.as_str();
+        let name = self.config.name.as_str();
+        ums_db::in_tx_scope(async {
+            let mut tx = self
+                .pool
+                .begin(TxProfile::Background)
+                .await
+                .map_err(MsgError::from)?;
+            let step: Result<(), MsgError> = async {
+                for event_type in &self.config.event_types {
+                    tx.execute_with(
+                        "SELECT messaging.subscribe($1::text, $2::text)",
+                        &[name, event_type.as_str()],
+                    )
+                    .await
+                    .map_err(MsgError::from)?;
+                }
+                let head = tx
+                    .query_scalar_i64_with("SELECT messaging.max_log_seq()::bigint", &[])
+                    .await
+                    .map_err(MsgError::from)?;
+                let head_text = head.to_string();
+                tx.execute_with(
+                    &format!("SELECT {schema}.consumer_ensure($1::text, $2::text::bigint)"),
+                    &[name, head_text.as_str()],
+                )
+                .await
+                .map_err(MsgError::from)?;
+                Ok(())
+            }
+            .await;
+            match step {
+                Ok(()) => {
+                    tx.commit().await.map_err(MsgError::from)?;
+                    Ok(())
+                }
+                Err(error) => {
+                    let _ = tx.rollback().await;
+                    Err(error)
+                }
+            }
+        })
+        .await
     }
 
     /// Run one batch (plan §5.11.3; legacy `pollOnce`).
@@ -354,9 +411,390 @@ impl<H: Handler> Consumer<H> {
     /// Returns [`MsgError::Db`] when the database call fails (including a
     /// `HandlerError::Connection` abort).
     pub async fn poll_once(&self) -> Result<PollOutcome, MsgError> {
-        Err(MsgError::Db(
-            "Consumer::poll_once not implemented (PF-T13 red)".to_string(),
-        ))
+        ums_db::in_tx_scope(async {
+            let raw = self
+                .pool
+                .begin(TxProfile::Background)
+                .await
+                .map_err(MsgError::from)?;
+            let mut tx = TenantTx::from_tx(raw, Uuid::nil(), self.fallback_correlation.clone());
+            match self.poll_in_tx(&mut tx).await {
+                Ok(outcome) => {
+                    tx.into_tx().commit().await.map_err(MsgError::from)?;
+                    Ok(outcome)
+                }
+                Err(error) => {
+                    let _ = tx.into_tx().rollback().await;
+                    Err(error)
+                }
+            }
+        })
+        .await
+    }
+
+    async fn poll_in_tx(&self, tx: &mut TenantTx) -> Result<PollOutcome, MsgError> {
+        let name = self.config.name.to_string();
+        let schema = self.config.schema.as_str().to_string();
+        let lock_key = format!("{schema}.consumer.{name}");
+        let locked = tx
+            .query_scalar_i64_with(
+                "SELECT CASE WHEN pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) \
+                 THEN 1 ELSE 0 END::bigint",
+                &[lock_key.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        if locked != 1 {
+            return Ok(PollOutcome::LostLock);
+        }
+
+        // First use seeds the cursor at the head (idempotent, legacy
+        // consumer_ensure in #registerSubscriptions/#pollBatch).
+        let head = tx
+            .query_scalar_i64_with("SELECT messaging.max_log_seq()::bigint", &[])
+            .await
+            .map_err(MsgError::from)?;
+        let head_text = head.to_string();
+        tx.execute_with(
+            &format!("SELECT {schema}.consumer_ensure($1::text, $2::text::bigint)"),
+            &[name.as_str(), head_text.as_str()],
+        )
+        .await
+        .map_err(MsgError::from)?;
+
+        let offset = tx
+            .query_scalar_i64_with(
+                &format!("SELECT {schema}.consumer_cursor($1::text)::bigint"),
+                &[name.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        let offset_text = offset.to_string();
+        let batch_text = self.config.batch.to_string();
+        let raw = tx
+            .query_scalar_text_with(
+                "SELECT coalesce(jsonb_agg(row_to_json(r)), '[]'::jsonb)::text \
+                   FROM (SELECT * FROM messaging.read_subscribed($1::text, $2::text::bigint, $3::text::int)) r",
+                &[name.as_str(), offset_text.as_str(), batch_text.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?
+            .unwrap_or_else(|| "[]".to_string());
+        let events = parse_events(&raw)?;
+        if events.is_empty() {
+            return Ok(PollOutcome::Idle);
+        }
+
+        let mut handled = 0u64;
+        let mut parked = 0u64;
+        let mut dead_lettered = 0u64;
+        let mut retried = 0u64;
+        // Earliest log_seq that must be retried (K09-T02): later events may
+        // legitimately be handled, but the cursor never moves past a failure.
+        let mut blocked_at: Option<i64> = None;
+
+        for event in events {
+            tx.savepoint(EVENT_SAVEPOINT)
+                .await
+                .map_err(MsgError::from)?;
+            match self.process_event(tx, &event, &name, &schema).await {
+                Ok(EventStep::Gap) => {
+                    tx.release_savepoint(EVENT_SAVEPOINT)
+                        .await
+                        .map_err(MsgError::from)?;
+                    parked += 1;
+                    // Everything after a gap of this aggregate waits; other
+                    // aggregates continue on the next poll once the cursor
+                    // passes the parked event.
+                    break;
+                }
+                Ok(step) => {
+                    tx.release_savepoint(EVENT_SAVEPOINT)
+                        .await
+                        .map_err(MsgError::from)?;
+                    match step {
+                        EventStep::Handled | EventStep::Duplicate => handled += 1,
+                        EventStep::Parked => parked += 1,
+                        EventStep::DeadLettered => dead_lettered += 1,
+                        EventStep::Skipped | EventStep::Gap => {}
+                        EventStep::Retried => {
+                            retried += 1;
+                            if blocked_at.is_none_or(|blocked| event.log_seq < blocked) {
+                                blocked_at = Some(event.log_seq);
+                            }
+                        }
+                    }
+                }
+                Err(error) => return Err(error),
+            }
+        }
+
+        if let Some(blocked) = blocked_at {
+            let rewind = (blocked - 1).to_string();
+            tx.execute_with(
+                &format!("SELECT {schema}.consumer_rewind($1::text, $2::text::bigint)"),
+                &[name.as_str(), rewind.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        }
+
+        Ok(PollOutcome::Processed {
+            handled,
+            parked,
+            dead_lettered,
+            retried,
+        })
+    }
+
+    async fn advance(
+        &self,
+        tx: &mut TenantTx,
+        schema: &str,
+        name: &str,
+        log_seq: i64,
+    ) -> Result<(), MsgError> {
+        let log_text = log_seq.to_string();
+        tx.execute_with(
+            &format!("SELECT {schema}.consumer_advance($1::text, $2::text::bigint)"),
+            &[name, log_text.as_str()],
+        )
+        .await
+        .map_err(MsgError::from)?;
+        Ok(())
+    }
+
+    async fn process_event(
+        &self,
+        tx: &mut TenantTx,
+        event: &RawEnvelope,
+        name: &str,
+        schema: &str,
+    ) -> Result<EventStep, MsgError> {
+        let event_id = event.event_id.to_string();
+
+        let is_parked = tx
+            .query_scalar_i64_with(
+                &format!(
+                    "SELECT CASE WHEN {schema}.consumer_is_parked($1::text, $2::text::uuid) \
+                     THEN 1 ELSE 0 END::bigint"
+                ),
+                &[name, event_id.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        if is_parked == 1 {
+            return Ok(EventStep::Parked);
+        }
+
+        let max_attempts = self.config.max_attempts.to_string();
+        let is_dead = tx
+            .query_scalar_i64_with(
+                &format!(
+                    "SELECT CASE WHEN {schema}.consumer_is_dead($1::text, $2::text::uuid, \
+                     $3::text::int) THEN 1 ELSE 0 END::bigint"
+                ),
+                &[name, event_id.as_str(), max_attempts.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        if is_dead == 1 {
+            // Finished until an operator acts (dlq_replay_aggregate/dlq_skip).
+            self.advance(tx, schema, name, event.log_seq).await?;
+            return Ok(EventStep::Skipped);
+        }
+
+        let seen = tx
+            .query_scalar_i64_with(
+                &format!(
+                    "SELECT CASE WHEN {schema}.consumer_seen($1::text, $2::text::uuid) \
+                     THEN 1 ELSE 0 END::bigint"
+                ),
+                &[name, event_id.as_str()],
+            )
+            .await
+            .map_err(MsgError::from)?;
+        if seen == 1 {
+            // Idempotent replay (G2): advance the cursor, never re-run the handler.
+            self.advance(tx, schema, name, event.log_seq).await?;
+            return Ok(EventStep::Duplicate);
+        }
+
+        // The consumer sets the tenant context from the Envelope (SAD §12.3).
+        let correlation = event
+            .correlation_id
+            .as_deref()
+            .and_then(CorrelationId::parse)
+            .unwrap_or_else(|| self.fallback_correlation.clone());
+        tx.rescope(event.tenant_id, &correlation)
+            .await
+            .map_err(MsgError::from)?;
+
+        if let (Some(aggregate_id), Some(aggregate_seq)) = (event.aggregate_id, event.aggregate_seq)
+        {
+            let aggregate_text = aggregate_id.to_string();
+            let applied = tx
+                .query_scalar_opt_i64_with(
+                    &format!(
+                        "SELECT {schema}.consumer_applied_seq($1::text, $2::text::uuid)::bigint"
+                    ),
+                    &[name, aggregate_text.as_str()],
+                )
+                .await
+                .map_err(MsgError::from)?;
+            let expected = applied.map_or(1, |seq| seq.saturating_add(1));
+            if aggregate_seq < expected {
+                // K09-T06: a repeated or older sequence is already applied.
+                self.advance(tx, schema, name, event.log_seq).await?;
+                return Ok(EventStep::Duplicate);
+            }
+            if aggregate_seq > expected {
+                // E-09: forward gap, park and halt this aggregate (E-09).
+                let tenant_text = event.tenant_id.to_string();
+                let seq_text = aggregate_seq.to_string();
+                let expected_text = expected.to_string();
+                let log_text = event.log_seq.to_string();
+                tx.execute_with(
+                    &format!(
+                        "SELECT {schema}.consumer_park($1::text, $2::text::uuid, $3::text::uuid, \
+                         $4::text::uuid, $5::text::bigint, $6::text::bigint, $7::text::bigint)"
+                    ),
+                    &[
+                        name,
+                        event_id.as_str(),
+                        tenant_text.as_str(),
+                        aggregate_text.as_str(),
+                        seq_text.as_str(),
+                        expected_text.as_str(),
+                        log_text.as_str(),
+                    ],
+                )
+                .await
+                .map_err(MsgError::from)?;
+                return Ok(EventStep::Gap);
+            }
+        }
+
+        match self.handler.handle(tx, event).await {
+            Ok(()) => {
+                let tenant_text = event.tenant_id.to_string();
+                let aggregate_text = event
+                    .aggregate_id
+                    .map(|id| id.to_string())
+                    .unwrap_or_default();
+                let seq_text = event
+                    .aggregate_seq
+                    .map(|seq| seq.to_string())
+                    .unwrap_or_default();
+                let log_text = event.log_seq.to_string();
+                tx.execute_with(
+                    &format!(
+                        "SELECT {schema}.consumer_record($1::text, $2::text::uuid, \
+                         $3::text::uuid, NULLIF($4::text, '')::uuid, \
+                         NULLIF($5::text, '')::bigint, $6::text::bigint)"
+                    ),
+                    &[
+                        name,
+                        event_id.as_str(),
+                        tenant_text.as_str(),
+                        aggregate_text.as_str(),
+                        seq_text.as_str(),
+                        log_text.as_str(),
+                    ],
+                )
+                .await
+                .map_err(MsgError::from)?;
+                if let (Some(aggregate_id), Some(aggregate_seq)) =
+                    (event.aggregate_id, event.aggregate_seq)
+                {
+                    // A gap filled by this event unblocks its followers: rewind
+                    // once to the earliest released log_seq.
+                    let aggregate_text = aggregate_id.to_string();
+                    let seq_text = aggregate_seq.to_string();
+                    let earliest = tx
+                        .query_scalar_opt_i64_with(
+                            &format!(
+                                "SELECT {schema}.consumer_release_followers($1::text, \
+                                 $2::text::uuid, $3::text::bigint)::bigint"
+                            ),
+                            &[name, aggregate_text.as_str(), seq_text.as_str()],
+                        )
+                        .await
+                        .map_err(MsgError::from)?;
+                    if let Some(earliest) = earliest {
+                        let rewind = (earliest - 1).to_string();
+                        tx.execute_with(
+                            &format!("SELECT {schema}.consumer_rewind($1::text, $2::text::bigint)"),
+                            &[name, rewind.as_str()],
+                        )
+                        .await
+                        .map_err(MsgError::from)?;
+                    }
+                }
+                #[cfg(feature = "failpoints")]
+                if crate::failpoints::take(crate::failpoints::Failpoint::ConsumerAfterHandler) {
+                    return Err(MsgError::Db(
+                        "failpoint ConsumerAfterHandler (MSG-E07)".to_string(),
+                    ));
+                }
+                Ok(EventStep::Handled)
+            }
+            Err(error) => {
+                // Roll back the event's effect, inbox row and cursor advance
+                // (G4/E-07); the batch transaction stays usable.
+                tx.rollback_to_savepoint(EVENT_SAVEPOINT)
+                    .await
+                    .map_err(MsgError::from)?;
+                if error.class() == FailureClass::Connection {
+                    return Err(MsgError::Db(format!(
+                        "consumer handler connection lost: {}",
+                        error.message()
+                    )));
+                }
+                let payload_text = event.payload.to_string();
+                let tenant_text = event.tenant_id.to_string();
+                let aggregate_text = event
+                    .aggregate_id
+                    .map(|id| id.to_string())
+                    .unwrap_or_default();
+                let seq_text = event
+                    .aggregate_seq
+                    .map(|seq| seq.to_string())
+                    .unwrap_or_default();
+                let log_text = event.log_seq.to_string();
+                let attempts = tx
+                    .query_scalar_i64_with(
+                        &format!(
+                            "SELECT {schema}.consumer_dead_letter($1::text, $2::text::uuid, \
+                             $3::text::uuid, NULLIF($4::text, '')::uuid, \
+                             NULLIF($5::text, '')::bigint, $6::text::jsonb, $7, \
+                             $8::text::bigint)::bigint"
+                        ),
+                        &[
+                            name,
+                            event_id.as_str(),
+                            tenant_text.as_str(),
+                            aggregate_text.as_str(),
+                            seq_text.as_str(),
+                            payload_text.as_str(),
+                            error.message(),
+                            log_text.as_str(),
+                        ],
+                    )
+                    .await
+                    .map_err(MsgError::from)?;
+                let exhausted =
+                    !error.retryable() || attempts >= i64::from(self.config.max_attempts);
+                if exhausted {
+                    // E-11: the event moves to dead_letter and only its
+                    // aggregate is held back; the rest of the log keeps flowing.
+                    self.advance(tx, schema, name, event.log_seq).await?;
+                    Ok(EventStep::DeadLettered)
+                } else {
+                    Ok(EventStep::Retried)
+                }
+            }
+        }
     }
 
     /// Parked aggregates for this consumer (legacy `parkedAggregates`, K09-T07).
@@ -364,9 +802,32 @@ impl<H: Handler> Consumer<H> {
     /// # Errors
     /// Returns [`MsgError::Db`] when the database call fails.
     pub async fn parked_aggregates(&self) -> Result<Vec<ParkedAggregate>, MsgError> {
-        Err(MsgError::Db(
-            "Consumer::parked_aggregates not implemented (PF-T13 red)".to_string(),
-        ))
+        let name = self.config.name.to_string();
+        let schema = self.config.schema.as_str().to_string();
+        ums_db::in_tx_scope(async {
+            let mut tx = self
+                .pool
+                .begin(TxProfile::Background)
+                .await
+                .map_err(MsgError::from)?;
+            let raw = tx
+                .query_scalar_text_with(
+                    &format!(
+                        "SELECT coalesce(jsonb_agg(jsonb_build_object(
+                           'consumer', consumer, 'aggregate_id', aggregate_id::text,
+                           'aggregate_seq', aggregate_seq, 'expected_seq', expected_seq,
+                           'parked_at', parked_at, 'age_seconds', age_seconds)), '[]'::jsonb)::text
+                           FROM {schema}.parked_for_consumer($1::text)"
+                    ),
+                    &[name.as_str()],
+                )
+                .await
+                .map_err(MsgError::from)?
+                .unwrap_or_else(|| "[]".to_string());
+            tx.commit().await.map_err(MsgError::from)?;
+            parse_parked(&raw)
+        })
+        .await
     }
 
     /// Parked aggregates older than `parked_alert_seconds` (legacy
@@ -379,6 +840,115 @@ impl<H: Handler> Consumer<H> {
         parked.retain(|p| p.age_seconds >= self.config.parked_alert_seconds as f64);
         Ok(parked)
     }
+}
+
+fn parse_events(raw: &str) -> Result<Vec<RawEnvelope>, MsgError> {
+    let value: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|err| MsgError::Db(format!("read_subscribed json: {err}")))?;
+    let rows = value.as_array().cloned().unwrap_or_default();
+    let mut events = Vec::with_capacity(rows.len());
+    for row in rows {
+        let text = |key: &str| -> Result<String, MsgError> {
+            row.get(key)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| MsgError::Db(format!("read_subscribed row missing {key}")))
+        };
+        let opt_text = |key: &str| -> Option<String> {
+            row.get(key)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        };
+        let uuid_of = |key: &str| -> Result<Uuid, MsgError> {
+            Uuid::parse_str(&text(key)?)
+                .map_err(|err| MsgError::Db(format!("read_subscribed {key}: {err}")))
+        };
+        let opt_uuid_of = |key: &str| -> Result<Option<Uuid>, MsgError> {
+            opt_text(key)
+                .map(|value| {
+                    Uuid::parse_str(&value)
+                        .map_err(|err| MsgError::Db(format!("read_subscribed {key}: {err}")))
+                })
+                .transpose()
+        };
+        let log_seq = row
+            .get("log_seq")
+            .and_then(serde_json::Value::as_i64)
+            .ok_or_else(|| MsgError::Db("read_subscribed row missing log_seq".to_string()))?;
+        let occurred_at_text = text("occurred_at")?;
+        let occurred_at = DateTime::parse_from_rfc3339(&occurred_at_text)
+            .map(|at| at.with_timezone(&Utc))
+            .map_err(|err| MsgError::Db(format!("read_subscribed occurred_at: {err}")))?;
+        events.push(RawEnvelope {
+            log_seq,
+            event_id: uuid_of("event_id")?,
+            tenant_id: uuid_of("tenant_id")?,
+            producer: text("producer")?,
+            event_type: text("event_type")?,
+            event_version: row
+                .get("event_version")
+                .and_then(serde_json::Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+                .unwrap_or(1),
+            aggregate_type: opt_text("aggregate_type"),
+            aggregate_id: opt_uuid_of("aggregate_id")?,
+            aggregate_seq: row.get("aggregate_seq").and_then(serde_json::Value::as_i64),
+            payload: row
+                .get("payload")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({})),
+            correlation_id: opt_text("correlation_id"),
+            causation_id: opt_uuid_of("causation_id")?,
+            occurred_at,
+        });
+    }
+    Ok(events)
+}
+
+fn parse_parked(raw: &str) -> Result<Vec<ParkedAggregate>, MsgError> {
+    let value: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|err| MsgError::Db(format!("parked_for_consumer json: {err}")))?;
+    let mut parked = Vec::new();
+    for row in value.as_array().cloned().unwrap_or_default() {
+        let aggregate_id = row
+            .get("aggregate_id")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|text| Uuid::parse_str(text).ok())
+            .ok_or_else(|| MsgError::Db("parked row missing aggregate_id".to_string()))?;
+        let parked_at = row
+            .get("parked_at")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
+            .map(|at| at.with_timezone(&Utc))
+            .ok_or_else(|| MsgError::Db("parked row missing parked_at".to_string()))?;
+        let age_seconds = row
+            .get("age_seconds")
+            .and_then(|value| {
+                value
+                    .as_f64()
+                    .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
+            })
+            .unwrap_or(0.0);
+        parked.push(ParkedAggregate {
+            consumer: row
+                .get("consumer")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            aggregate_id,
+            aggregate_seq: row
+                .get("aggregate_seq")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0),
+            expected_seq: row
+                .get("expected_seq")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0),
+            parked_at,
+            age_seconds,
+        });
+    }
+    Ok(parked)
 }
 
 #[cfg(test)]
@@ -529,7 +1099,7 @@ mod tests {
         assert!(!sql.contains("ON tenancy.consumer_offset TO app_tenancy"));
         assert!(!sql.contains("ON tenancy.parked_event TO app_tenancy"));
 
-        // Operator surface: ops_operator only (SAD §12.2).
+        // Operator surface: ops_operator only (SAD ┬º12.2).
         for function in [
             "tenancy.dlq_list(text)",
             "tenancy.dlq_skip(uuid, text)",

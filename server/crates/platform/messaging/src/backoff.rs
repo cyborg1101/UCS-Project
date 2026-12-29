@@ -46,18 +46,37 @@ impl Default for BackoffPolicy {
 impl BackoffPolicy {
     /// Delay before retrying `attempt` (1-based) with `unit` in `[0, 1)` as
     /// the random source (`DEC-PF-04`, legacy `backoffDelayMs`).
+    ///
+    /// The ceiling is applied to the final, post-jitter value so the +30 %
+    /// jitter can never push a retry past five minutes.
     #[must_use]
     pub fn delay(&self, attempt: u32, unit: f64) -> Duration {
-        let _ = (attempt, unit);
-        Duration::ZERO
+        let exponent = attempt.saturating_sub(1).min(40);
+        let growth = u64::from(self.factor).saturating_pow(exponent);
+        let cap_ms = u64::try_from(self.cap.as_millis()).unwrap_or(u64::MAX);
+        let base_ms = u64::try_from(self.base.as_millis())
+            .unwrap_or(cap_ms)
+            .saturating_mul(growth)
+            .min(cap_ms);
+        let unit = if unit.is_finite() {
+            unit.clamp(0.0, 1.0)
+        } else {
+            0.5
+        };
+        let jitter = base_ms as f64 * (f64::from(self.jitter_percent) / 100.0) * (unit * 2.0 - 1.0);
+        let value = (base_ms as f64 + jitter).round().clamp(0.0, cap_ms as f64);
+        Duration::from_millis(value as u64)
     }
 
     /// Effective sleep between poll cycles: the normal interval while healthy,
     /// the backoff while consecutive cycles fail (legacy `nextPollDelayMs`).
     #[must_use]
     pub fn poll_delay(&self, consecutive_failures: u32, normal: Duration, unit: f64) -> Duration {
-        let _ = (consecutive_failures, normal, unit);
-        Duration::ZERO
+        if consecutive_failures == 0 {
+            normal
+        } else {
+            self.delay(consecutive_failures, unit)
+        }
     }
 
     /// Whether `attempts` recorded failures have exhausted the retry budget.

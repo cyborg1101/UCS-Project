@@ -69,6 +69,13 @@ fn panic_p05(op: &'static str) -> ! {
     panic!("P-05 violation: {op} called inside a transaction");
 }
 
+/// Scope `fut` as "inside a transaction" for the P-05 guard (`PF-T13`
+/// consumer batch: the transaction is opened by the caller, not by
+/// `tenant_tx`, but handler effects run inside it).
+pub async fn in_tx_scope<F: std::future::Future>(fut: F) -> F::Output {
+    IN_TX.scope((), fut).await
+}
+
 /// Assert that an adapter (S3, AI, SMTP, FCM) is called outside a transaction.
 ///
 /// SAD §11.3 P-05: panics in development/test and records a metric plus an

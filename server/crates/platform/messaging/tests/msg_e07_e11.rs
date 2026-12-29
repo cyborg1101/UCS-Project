@@ -128,7 +128,8 @@ fn setup_db(with_pgbouncer: bool) -> (TestDb, postgres::Client) {
                USING (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid))
                WITH CHECK (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid));
              ALTER TABLE tenancy.consumer_result OWNER TO owner_tenancy;
-             GRANT SELECT, INSERT ON tenancy.consumer_result TO app_tenancy;",
+             GRANT SELECT, INSERT ON tenancy.consumer_result TO app_tenancy;
+             GRANT USAGE, SELECT ON SEQUENCE tenancy.consumer_result_processed_no_seq TO app_tenancy;",
         )
         .expect("create effect table");
     (db, admin)
