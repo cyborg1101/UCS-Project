@@ -6,6 +6,8 @@
 //! (plan RST-09). Cross-system test bodies arrive in later phases (NI-09).
 #![forbid(unsafe_code)]
 
+pub mod s07;
+
 /// Subfolders required by SAD §10.2, each mapped to whether Phase 0 ships a test.
 pub const TEST_GROUPS: [(&str, bool); 5] = [
     ("integration", false),

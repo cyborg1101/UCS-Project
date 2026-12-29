@@ -81,6 +81,7 @@ pub mod identity;
 pub mod issuer;
 pub mod jose;
 pub mod openbao;
+pub mod s07;
 pub mod seaweedfs;
 pub mod tenants;
 pub mod valkey;
