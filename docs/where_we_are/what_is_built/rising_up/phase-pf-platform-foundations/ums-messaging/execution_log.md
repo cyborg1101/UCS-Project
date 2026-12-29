@@ -6,6 +6,9 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2026-12-29 | `PF-T12` `ums-messaging` **accepted** (`what_is_built`): `MSG-T01/T02/T03/T06/T07/T08/T09` and `MSG-E01..E04` green, `E-03`/`E-04` 20/20, K-08 parity 62 rows classified | CI run `52613235762` at `b0f266e5` **success** (Stage 1/2/4/5/6/8 + blocked gates; Stage 3 green); local `cargo test -p ums-messaging --lib --features failpoints` 17 passed; `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0 | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-messaging`; next PF-M4 task `PF-T13` (consumer/DLQ, resolves ISSUE-MSG-01) |
+| 2026-12-29 | Independent read-only code and security reviews returned CHANGES REQUESTED; all High/Medium findings and the test Low findings fixed in `b0f266e5` (outbox grants, producer/schema binding, `LeaseLost`, `msg_e04` connection limit, cross-tenant RLS negative test, dedup retention assert); deferred lows recorded as ISSUE-MSG-03/04, accepted residual risk ISSUE-MSG-05 | `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test -p ums-messaging --lib --features failpoints` 17 passed; `cargo test -p xtask` passed; new SQL assertions executed against embedded PostgreSQL 17 locally; CI run `52613235762` pending | await CI Stage 3; record acceptance and move the component to `what_is_built` |
+| 2026-12-29 | CI Stage 3 failures from `52177660237`/`52610957433` fixed in `ea110807` (relay pool sized to `app_relay` `CONNECTION LIMIT 1`; `msg_e03` admin client calls kept out of the Tokio runtime) | CI run `52610957433` (head `ea110807`): `MSG-E01`, `MSG-E02`, `MSG-E03` passed; only `MSG-E04` failed (harness holds the single `app_relay` connection) | fix `msg_e04` connection limit |
 | 2026-12-27 | `PF-T12` GREEN phase implemented: `outbox_write`, `outbox_lag`, `Relay::run_once`/`release` (lease, per-schema transaction, failpoints, `relay:wake`), `purge_retention`, `ensure_event_log_partitions` | `cargo test -p ums-messaging --lib --features failpoints` 14 passed; clippy exit 0; `cargo fmt --all -- --check` exit 0; `check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace` 0 violations; container tests compile, BLOCKED locally (no Docker) | push red+green, verify CI Stage 3; classify K-08 parity rows; accept |
 | 2026-12-26 | `PF-T12` RED phase committed: CF-PF-11 envelope contract + regenerated types, outbox SQL template, retention migration, `ums-messaging` stubs, `relay-harness`, `MSG-T01..T09`/`MSG-E01..E04` tests | unit tests 14 passed; `cargo xtask check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace/check-doc` 0 violations; container tests compile, BLOCKED locally (no Docker) | push red, observe CI Stage 3 failure for intended reason; then green implementation |
 | 2026-12-25 | Component claimed for `PF-M4` (`PF-T12`); exploration starts | starting commit `3f50d540` (branch `main`; untracked graphify files and modified `AGENTS.md` preserved) | red-first `MSG-T01/T02/T03/T06/T07/T08/T09`, `MSG-E01..E04`; K-08 parity rows |
@@ -105,3 +108,87 @@
   BLOCKED locally (no Docker) and must be verified in Linux CI Stage 3 (`DEC-17`).
 - **Not proven by this round:** container acceptance criteria; E-03/E-04 20/20 in CI; K-08 parity classification.
 - **Next action:** push the red and green commits; observe CI; classify K-08 parity rows; independent review; accept.
+
+---
+
+## 2026-12-29 — CI Stage 3 debugging and relay-pool fix (`ea110807`)
+
+- **Commit at start:** `23318762` (branch `main`; commits `d91358f3` red, `db90fe48` green, `270e8122` K-08
+  parity + envelope unit tests, `23318762` clippy gate). A parallel agent works on PF-T14 in its own worktree.
+- **Observed failure:** CI run `52177660237` (head `23318762`): Stage 1/2/4/5/6/8 and the blocked gates succeeded;
+  Stage 3 failed only in `server/crates/platform/messaging/tests/msg_e01_e04.rs` (`MSG-E01`, `MSG-E02` at pool
+  acquire; `MSG-E03` nested-runtime panic from the blocking `postgres::Client` inside `rt.block_on`).
+- **Root causes (reproduced on a local embedded PostgreSQL 17.12 rig, no Docker on the host):**
+  1. `app_relay` is created with `CONNECTION LIMIT 1` (`db/bootstrap/0001_roles.sql`, SAD §13.4 pool_size = 1,
+     `server/bin/ums-server/pools/relay.toml`, `server/xtask/limits-13.4.toml`), but the tests opened a size-2
+     relay pool. sqlx returns a connection to the pool asynchronously, so the next `pool.begin()` raced to open a
+     second backend and PostgreSQL refused it ("too many connections for role app_relay").
+  2. `msg_e03` called the synchronous `postgres::Client` helpers (`expire_lease`, `seed_outbox`) inside
+     `rt.block_on`, panicking on the nested runtime.
+- **Fix `ea110807`:** `msg_e01_e04.rs` relay pool size 1 (with a comment citing the role limit); `msg_e03` runs each
+  async step in its own `block_on` with admin calls in between and better error messages; `relay-harness.rs` and
+  `tests/msg_e04.rs` pool size 1. No assertion was weakened.
+- **Commands run:** `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D warnings`
+  exit 0; `cargo test -p ums-messaging --lib --features failpoints` 16 passed; test targets compile; the three
+  `msg_e01_e04` scenarios executed against the embedded PostgreSQL and passed locally.
+- **Outcome:** CI run `52610957433` (head `ea110807`): `MSG-E01`, `MSG-E02`, `MSG-E03` PASS; the only failure is
+  `msg_e04_frozen_old_leader_writes_rejected_20_times` at `relay_pool` connect — the SIGSTOPped `relay-harness`
+  holds the role's single `app_relay` connection while the in-process leader connects.
+- **Not proven by this round:** `MSG-E04` in CI (container test, BLOCKED locally without Docker).
+- **Next action:** fix `msg_e04`; address the independent review findings; re-run CI.
+
+---
+
+## 2026-12-29 — Independent reviews and fixes (`b0f266e5`)
+
+- **Commit at start:** `ea110807` (branch `main`).
+- **Reviews (read-only subagents on `d91358f3^..ea110807`):** `ucs-code-reviewer` and `ucs-security-engineer`
+  both returned CHANGES REQUESTED. Findings and resolution:
+  - **High (code review)** `msg_e04` cannot connect a second `app_relay` session while the frozen harness holds
+    the role's single connection → fixed: `ALTER ROLE app_relay CONNECTION LIMIT 4` in the throwaway test
+    cluster before spawning the harness (`server/tests/tests/msg_e04.rs`).
+  - **Medium (both)** `outbox_write` did not bind `ev.producer` to the target schema → `validate_envelope` now
+    requires `ev.producer == schema`; unit cases added.
+  - **Medium (security)** module role held `UPDATE, DELETE` on `{schema}.outbox` → template grants
+    `SELECT, INSERT` only (a module can no longer mark rows published or delete them); unit assertions updated.
+  - **Medium (security)** no cross-tenant negative test for the new outbox RLS → added
+    `msg_t03b_outbox_rls_isolates_tenants_and_withholds_function_execute` (tenant A/B isolation, cross-tenant
+    insert rejected by `WITH CHECK`, table privileges, no `EXECUTE` for `app_tenancy`/`PUBLIC` on `outbox_*`,
+    `relay_batch` and the `purge_*` functions).
+  - **Medium (code review)** `MsgError::LeaseLost` / `RelayOutcome::LeaseLost` never constructed → `From<DbError>`
+    maps `DbError::LeaseLost`; after a failed schema step the relay rolls back, probes `renew_lease`, clears the
+    stale epoch and returns `LeaseLost` when the lease is gone; unit test added.
+  - **Low (code review)** `event_type` suffix must start `a-z` (schema pattern) and `occurred_at` is formatted
+    with microsecond precision (schema allows at most 6 fraction digits); `MSG-T08` now asserts the recent
+    `event_dedup` row survives.
+  - **Deferred lows (recorded, not fixed):** ISSUE-MSG-03 (`outbox_sql` takes `&str`), ISSUE-MSG-04
+    (`MsgError::Db` carries raw DB text). **Accepted residual risk:** ISSUE-MSG-05 (cross-tenant `app_relay`
+    fetch/ack without epoch fence on ack; caller-supplied `p_now` in purge — both per SAD §12.2/§17.2/§12.5).
+- **Commands run:** `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D warnings`
+  exit 0; `cargo test -p ums-messaging --lib --features failpoints` 17 passed; `cargo test -p xtask` passed; test
+  targets compile (`--no-run`); the new SQL/privilege assertions and the updated template executed against the
+  embedded PostgreSQL 17 locally (all matched).
+- **Outcome:** `b0f266e5` pushed; CI run `52613235762` triggered.
+- **Not proven by this round:** container tests in CI (BLOCKED locally without Docker).
+- **Next action:** await CI; on green record acceptance.
+
+---
+
+## 2026-12-29 — CI green and acceptance
+
+- **Commit at start:** `b0f266e5` (branch `main`).
+- **CI run:** `52613235762` at `b0f266e5` — **completed success**: Affected paths, Stage 1 Rust format + Clippy,
+  Stage 2/4/6 arch/pools/contracts/vectors/gen/migrate, Stage 3 Rust unit tests, Stage 5 migrate/hardening/
+  invariants/seeds, Blocked gates (pinned baseline check-sql/trace) and Stage 8 document consistency all green.
+- **Commands run:** `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D warnings`
+  exit 0; `cargo test -p ums-messaging --lib --features failpoints` 17 passed; `cargo test -p xtask` passed;
+  `cargo test -p ums-messaging --features failpoints --no-run` and `cargo test -p ums-system-tests --no-run`
+  compile; `cargo xtask check-arch/check-sql/check-runtime/check-pools/check-contracts/gen/check-trace/check-doc/
+  check-legacy/migrate --root ..` all 0 violations / validation clean.
+- **Acceptance:** evidence-based acceptance under `docs/how_to_build/policies/component-acceptance.md`; AC-1..AC-12
+  recorded in `properties.md`; open follow-ups in `Issues.md` (ISSUE-MSG-01..05) are outside the accepted criteria;
+  component folder moved to `docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-messaging`
+  with `git mv`; `EV-PF-T12-001`/`EV-PF-T12-002` appended to `pf-evidence.jsonl`.
+- **Outcome:** `ACCEPT` — `PF-T12` part A accepted at `b0f266e5`.
+- **Not proven by this round:** `PF-T13` (consumers, `dead_letter`, DLQ retention window — ISSUE-MSG-01).
+- **Next action:** `PF-T13` `ums-messaging` part B (consumer/inbox/DLQ).
