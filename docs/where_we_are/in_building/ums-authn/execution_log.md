@@ -50,3 +50,48 @@
 - **Files touched:** `server/crates/platform/authn/{Cargo.toml,src/*,tests/*}`,
   `server/crates/platform/test-kit/src/{issuer.rs,lib.rs,identity.rs,jose.rs}`, `server/Cargo.lock`.
 - **Next action:** green implementation (`ATH` tests pass, clippy/fmt clean), then `S-07` harnesses.
+
+---
+
+## 2026-12-29 - Green phase: `ums-authn` implementation
+
+- **Goal:** implement all `ums-authn` modules against the red tests, no production `unsafe`/`unwrap`/`expect`/`panic`.
+- **Implementation:**
+  - `keys.rs`: `KeySet` from a P-256 scalar (`SigningKey::from_slice`), public JWK + RFC 7638 `jkt`,
+    `OpenBaoSigningKeySource` maps `ConfigError::{Unavailable,Rejected}` to `KeyError`; `VerificationKeys`
+    with `RwLock<KeyRing>`; `replace` atomically promotes old current to previous for 24 h (`DEC-PF-11`);
+    `verify_jws` selects current, else previous while `now < valid_until`; `rotate_from` defers on any source
+    error, raises the existing `Metrics::inc_openbao_rejected()` counter and `tracing::warn!` (`ISSUE-AUTHN-03`
+    closed without editing `observability/src/metrics.rs`).
+  - `signer.rs`: ES256 compact JWS (`alg ES256`, `typ JWT`, `kid`; low-S normalised signature).
+  - `nonce.rs`: HKDF-SHA256 daily key (salt `ucs-dpop-nonce-v1`, info `ucs-dpop-nonce-v1:day:<utc-day>`) and
+    HMAC-SHA256 per 5-minute window; `verify` classifies current / previous window / invalid (`DEC-PF-06` (a)).
+  - `jti.rs`: Valkey `SET NX EX` keyed by SHA-256 of the `jti`; on Valkey error falls back to
+    `tenant_tx` on `identity.dpop_jti_used` (`ON CONFLICT DO NOTHING`).
+  - `revocation.rs`: in-memory `LocalLru` of revoked `jti`s, periodic 5 s sync from `RevocationSource`, and
+    `identity.tokens_revoked` Pub/Sub listener (initial subscribe awaited, bounded reconnect backoff).
+  - `scope.rs`: `ValkeyCache` -> 60 s local LRU -> `IdentityScopeBackend`, `identity.permissions_changed`
+    Pub/Sub listener invalidates both layers; corrupt payloads treated as a miss.
+  - `authenticate.rs`: strict compact-JWS parsing (`alg` must be ES256; rejects `none`/HS256), `kid` key
+    verification, `exp`/`iat` (`±300 s` inclusive), revocation list, DPoP proof checks (`typ`, `ES256`,
+    embedded EC P-256 JWK, signature, current-window Nonce with fresh challenge, `htm`/`htu`/`iat`/`ath`/`jti`),
+    `cnf.jkt` equality, single-use `jti`, permission scope, and server-built `RequestContext`.
+  - `purge.rs`: background `ModulePool::begin` transaction calling `identity.purge_security_tables($1)`.
+- **Dependencies:** `futures-util = "0.3"` added to `ums-authn` (already in `Cargo.lock`, same declaration as `cache`);
+  `ums-object-store` left in dev-deps (unused, harmless).
+- **Allowlist:** `secret-handling.md` `CFG-10` allowlist extended with `authn/src/keys.rs` (scalar to `SigningKey`)
+  and `authn/src/nonce.rs` (HKDF daily key to HMAC).
+- **Commands run (local, wrapper env with zig cc/lld because no MSVC linker; offline):**
+  `cargo test -p ums-authn --test ath_unit` PASS (17 passed, 0 failed);
+  `cargo test -p ums-authn --test ath_12` PASS (2 passed, 0 failed);
+  `cargo test -p ums-authn --test ath_01_08 --no-run` PASS (compiles);
+  `cargo fmt --all -- --check` PASS; `cargo clippy -p ums-authn --all-targets -- -D warnings` PASS;
+  `cargo xtask check-secrets --root ..` PASS (0 violations); `cargo xtask check-arch --root ..` PASS (0 violations).
+- **Test adjustment:** `ath_14_*` token issued at `Utc::now()` because Node `jose.jwtVerify` checks `exp` against
+  the real wall clock (no injected date); verification path is unchanged. Recorded as an edit to the red test.
+- **Not proven locally:** Docker/Testcontainers tests (`ath_01_08`: `ATH-01` integration, `03`, `08`, `11`, `13`)
+  BLOCKED (no Docker, `DEC-17`); `ATH-12.8` BLOCKED on `PF-T18`.
+- **Files touched:** `server/crates/platform/authn/{Cargo.toml,src/*,tests/ath_unit.rs}`,
+  `docs/where_we_are/others/engineering_records/phase-pf/secret-handling.md`,
+  `docs/where_we_are/in_building/ums-authn/{properties.md,Issues.md,execution_log.md}`, `server/Cargo.lock`.
+- **Next action:** `S-07` harnesses in `server/tests` (`ums-system-tests`), parity/evidence rows, checks, reviews.

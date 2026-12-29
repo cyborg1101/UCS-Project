@@ -17,6 +17,7 @@ ums-observability = { version = "0.0.0", path = "../observability"  }
 ums-public-id = { version = "0.0.0", path = "../public-id"  }
 async-trait = { workspace = true }
 base64 = "0.23"
+futures-util = "0.3"
 chrono = { workspace = true }
 http = { workspace = true }
 p256 = { workspace = true }

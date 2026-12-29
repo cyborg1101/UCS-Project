@@ -1,16 +1,16 @@
 //! Signing and verification key management (plan §5.12; SAD §15.1; `ATH-07`,
 //! `ATH-12.6`, `DEC-PF-01`, `DEC-PF-11`, `CFG-06`).
-//!
-//! RED phase: public contracts and compiling stubs only
-//! (`// TODO(PF-T14 green)`); key verification and rotation are not implemented yet.
 
 use std::fmt;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use async_trait::async_trait;
+use base64::Engine as _;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
-use p256::ecdsa::VerifyingKey;
-use ums_config::{OpenBaoSource, Secret};
+use p256::ecdsa::signature::Verifier as _;
+use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
+use sha2::{Digest, Sha256};
+use ums_config::{ConfigError, OpenBaoSource, Secret};
 use ums_observability::metrics::Metrics;
 use zeroize::ZeroizeOnDrop;
 
@@ -21,14 +21,33 @@ use crate::error::{AuthnError, KeyError};
 /// (SAD §15.1: 24 hours).
 pub const PREVIOUS_KEY_VALIDITY: ChronoDuration = ChronoDuration::hours(24);
 
+pub(crate) fn b64(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// The `(x, y)` base64url coordinates of a P-256 public key.
+fn point_coordinates(key: &VerifyingKey) -> (String, String) {
+    let point = key.to_encoded_point(false);
+    let bytes = point.as_bytes();
+    let x = bytes.get(1..33).unwrap_or_default();
+    let y = bytes.get(33..65).unwrap_or_default();
+    (b64(x), b64(y))
+}
+
+/// RFC 7638 JWK thumbprint (`cnf.jkt`) of an EC P-256 public key.
+pub(crate) fn jwk_thumbprint(x: &str, y: &str) -> String {
+    // RFC 7638: required members only, lexicographically ordered, no spaces.
+    let canonical = format!("{{\"crv\":\"P-256\",\"kty\":\"EC\",\"x\":\"{x}\",\"y\":\"{y}\"}}");
+    let digest = Sha256::digest(canonical.as_bytes());
+    b64(&digest)
+}
+
 /// One ES256 signing key set: key id, private scalar and public key.
 ///
 /// The scalar lives in `Secret<Vec<u8>>`; the drop of `Secret` wipes it
 /// (`CFG-06`). `KeySet` is the authn key type asserted `ZeroizeOnDrop`.
 pub struct KeySet {
     kid: String,
-    // TODO(PF-T14 green): read by TokenSigner; kept in the red stub contract.
-    #[allow(dead_code)]
     secret: Secret<Vec<u8>>,
     verifying: VerifyingKey,
 }
@@ -48,8 +67,14 @@ impl ZeroizeOnDrop for KeySet {}
 impl KeySet {
     /// Build a key set from a 32-byte P-256 scalar.
     pub fn from_secret(kid: impl Into<String>, secret: Secret<Vec<u8>>) -> Result<Self, KeyError> {
-        let _ = (kid, secret);
-        Err(KeyError::NotImplemented("KeySet::from_secret"))
+        let signing = SigningKey::from_slice(secret.expose()).map_err(|_| {
+            KeyError::InvalidKey("signing scalar is not a valid P-256 private key".to_string())
+        })?;
+        Ok(Self {
+            kid: kid.into(),
+            secret,
+            verifying: *signing.verifying_key(),
+        })
     }
 
     /// The key id written into the JWS header and looked up by verifiers.
@@ -64,16 +89,31 @@ impl KeySet {
         self.verifying
     }
 
+    /// The private scalar bytes; used only by [`crate::TokenSigner`].
+    pub(crate) fn scalar(&self) -> &[u8] {
+        self.secret.expose()
+    }
+
     /// The public JWK (`kty`, `crv`, `x`, `y`, `kid`, `alg`, `use`).
     #[must_use]
     pub fn public_jwk(&self) -> serde_json::Value {
-        serde_json::Value::Null
+        let (x, y) = point_coordinates(&self.verifying);
+        serde_json::json!({
+            "kty": "EC",
+            "crv": "P-256",
+            "x": x,
+            "y": y,
+            "kid": self.kid,
+            "alg": "ES256",
+            "use": "sig",
+        })
     }
 
     /// The RFC 7638 JWK thumbprint (`cnf.jkt`).
     #[must_use]
     pub fn jkt(&self) -> String {
-        String::new()
+        let (x, y) = point_coordinates(&self.verifying);
+        jwk_thumbprint(&x, &y)
     }
 }
 
@@ -123,10 +163,18 @@ impl OpenBaoSigningKeySource {
 #[async_trait]
 impl SigningKeySource for OpenBaoSigningKeySource {
     async fn load_unwrapped(&self) -> Result<KeySet, KeyError> {
-        let _ = (&self.source, &self.key_name, &self.kid, &self.wrapped);
-        Err(KeyError::NotImplemented(
-            "OpenBaoSigningKeySource::load_unwrapped",
-        ))
+        match self
+            .source
+            .transit_decrypt(&self.key_name, &self.wrapped)
+            .await
+        {
+            Ok(secret) => KeySet::from_secret(self.kid.clone(), secret),
+            Err(ConfigError::Unavailable { detail, .. }) => Err(KeyError::Unavailable(detail)),
+            Err(ConfigError::Rejected { status, detail, .. }) => {
+                Err(KeyError::Rejected { status, detail })
+            }
+            Err(error) => Err(KeyError::InvalidKey(error.to_string())),
+        }
     }
 }
 
@@ -149,8 +197,6 @@ pub enum RotationOutcome {
 
 struct VerifyKey {
     kid: String,
-    // TODO(PF-T14 green): verified by `VerificationKeys::verify_jws`.
-    #[allow(dead_code)]
     key: VerifyingKey,
 }
 
@@ -219,7 +265,18 @@ impl VerificationKeys {
     /// Atomically replace the current key set; the old current key remains
     /// valid for verification for 24 h (`DEC-PF-11`).
     pub fn replace(&self, next: KeySet) {
-        let _ = next;
+        let now = self.clock.now();
+        let verify = VerifyKey {
+            kid: next.kid().to_string(),
+            key: next.verifying_key(),
+        };
+        let mut ring = self.inner.write().unwrap_or_else(PoisonError::into_inner);
+        let old_current = std::mem::replace(&mut ring.current, verify);
+        ring.previous = Some(PreviousKey {
+            key: old_current,
+            valid_until: now + PREVIOUS_KEY_VALIDITY,
+        });
+        // `next` (and its zeroizing scalar) drops here.
     }
 
     /// Verify a raw ES256 signature over `signing_input` with the key `kid`
@@ -230,8 +287,26 @@ impl VerificationKeys {
         signing_input: &[u8],
         signature: &[u8],
     ) -> Result<(), AuthnError> {
-        let _ = (kid, signing_input, signature);
-        Err(AuthnError::NotImplemented("VerificationKeys::verify_jws"))
+        let key = {
+            let ring = self.inner.read().unwrap_or_else(PoisonError::into_inner);
+            if ring.current.kid == kid {
+                Some(ring.current.key)
+            } else {
+                ring.previous
+                    .as_ref()
+                    .filter(|previous| {
+                        previous.key.kid == kid && self.clock.now() < previous.valid_until
+                    })
+                    .map(|previous| previous.key.key)
+            }
+        };
+        let Some(key) = key else {
+            return Err(AuthnError::InvalidToken("unknown or expired signing key"));
+        };
+        let signature = Signature::from_slice(signature)
+            .map_err(|_| AuthnError::InvalidToken("malformed signature"))?;
+        key.verify(signing_input, &signature)
+            .map_err(|_| AuthnError::InvalidToken("signature verification failed"))
     }
 
     /// Load a new key set from `source` and install it atomically, or defer the
@@ -242,9 +317,17 @@ impl VerificationKeys {
         source: &dyn SigningKeySource,
         metrics: &Metrics,
     ) -> RotationOutcome {
-        let _ = (source, metrics);
-        RotationOutcome::Deferred {
-            reason: KeyError::NotImplemented("VerificationKeys::rotate_from"),
+        match source.load_unwrapped().await {
+            Ok(next) => {
+                let kid = next.kid().to_string();
+                self.replace(next);
+                RotationOutcome::Replaced { kid }
+            }
+            Err(reason) => {
+                metrics.inc_openbao_rejected();
+                tracing::warn!(%reason, "signing-key rotation deferred; key source unavailable");
+                RotationOutcome::Deferred { reason }
+            }
         }
     }
 }

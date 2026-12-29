@@ -1,8 +1,5 @@
 //! `ums-authn` — ES256 verification, DPoP, Nonce, revocation and
 //! `RequestContext` (PF-T14, plan §5.12; SAD v3.2 §15.1, §7.4.1, §7.4.3).
-//!
-//! RED phase: public contracts and compiling stubs only
-//! (`// TODO(PF-T14 green)`); no behaviour is implemented yet.
 #![forbid(unsafe_code)]
 // Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
 // dependencies remain intentional for the platform edges.

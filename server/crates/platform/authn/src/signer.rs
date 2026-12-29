@@ -1,16 +1,15 @@
 //! In-memory ES256 access-token signing (plan §5.12; SAD §15.1; `ATH-14`).
-//!
-//! RED phase: public contracts and compiling stubs only
-//! (`// TODO(PF-T14 green)`).
 
 use std::fmt;
 use std::sync::Arc;
 
+use p256::ecdsa::signature::Signer as _;
+use p256::ecdsa::{Signature, SigningKey};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::SignError;
-use crate::keys::KeySet;
+use crate::keys::{b64, KeySet};
 
 /// The `cnf` confirmation claim binding an access token to the DPoP key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,7 +100,24 @@ impl TokenSigner {
 
     /// Sign `claims` as an ES256 compact JWS.
     pub fn sign_access(&self, claims: &AccessClaims) -> Result<String, SignError> {
-        let _ = (self.key.kid(), claims.sub);
-        Err(SignError::NotImplemented("TokenSigner::sign_access"))
+        let signing_key =
+            SigningKey::from_slice(self.key.scalar()).map_err(|_| SignError::InvalidKey)?;
+        let header = serde_json::json!({
+            "alg": "ES256",
+            "typ": "JWT",
+            "kid": self.key.kid(),
+        });
+        let header_bytes = serde_json::to_vec(&header)
+            .map_err(|error| SignError::InvalidClaims(error.to_string()))?;
+        let payload_bytes = serde_json::to_vec(claims)
+            .map_err(|error| SignError::InvalidClaims(error.to_string()))?;
+        let signing_input = format!("{}.{}", b64(&header_bytes), b64(&payload_bytes));
+        let signature: Signature = signing_key.sign(signing_input.as_bytes());
+        let signature = signature.normalize_s().unwrap_or(signature);
+        let signature_bytes = signature.to_bytes();
+        Ok(format!(
+            "{signing_input}.{}",
+            b64(signature_bytes.as_slice())
+        ))
     }
 }

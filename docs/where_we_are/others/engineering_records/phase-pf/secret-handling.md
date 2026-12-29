@@ -28,6 +28,8 @@ server/crates/platform/config/src/openbao.rs   # X-Vault-Token header and Transi
 server/crates/platform/crypto/src/kdf.rs       # HMAC/HKDF key input passed to hmac/hkdf crates
 server/crates/platform/crypto/src/aead.rs      # AES-256-GCM cipher key from Dek (Secret<[u8; 32]>)
 server/crates/platform/db/src/pool.rs          # DbSettings.password passed to sqlx PgConnectOptions
+server/crates/platform/authn/src/keys.rs       # KeySet P-256 scalar → SigningKey; transit-unwrapped key material
+server/crates/platform/authn/src/nonce.rs      # HKDF daily Nonce key passed to ums_crypto::hmac_sha256
 ```
 
 ## Third-party copies (accepted residual risks)

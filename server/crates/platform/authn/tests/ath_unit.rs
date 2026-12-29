@@ -468,7 +468,10 @@ fn ath_12_5_nonce_crosses_24h_derivation_boundary() {
 #[test]
 fn ath_14_token_signer_verifies_with_verification_keys_and_jose_reference() {
     let bed = TestBed::new("2026-12-27T12:00:00Z");
-    let claims = bed.claims("tok-jose");
+    // The independent `jose` reference checks `exp` against the real wall
+    // clock (`jwtVerify` has no injected date here), so the parity token is
+    // issued at the real current instant.
+    let claims = standard_claims(&bed.issuer, chrono::Utc::now(), "tok-jose");
     let signer = bed.signer();
     let token = signer
         .sign_access(&claims)
