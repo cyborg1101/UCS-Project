@@ -1,14 +1,42 @@
-//! `ums-authn` — JWT, DPoP, Nonce, and the in-memory revocation list.
-//!
-//! Phase 0 scope (SAD v3.2 §10.3, plan NI-05): types, traits, and dependency
-//! edges only. No behaviour, no I/O, no domain rules.
+//! `ums-authn` — ES256 verification, DPoP, Nonce, revocation and
+//! `RequestContext` (PF-T14, plan §5.12; SAD v3.2 §15.1, §7.4.1, §7.4.3).
 #![forbid(unsafe_code)]
-// Phase 0 crates encode SAD §10.3/§10.5 dependency edges with no logic (plan
-// RST-02/RST-03, NI-05); the edges are real and are enforced by `xtask
-// check-arch`, so declared-but-unreferenced dependencies are intentional.
+// Phase 0 crates encode SAD §10.3/§10.5 dependency edges; declared-but-unused
+// dependencies remain intentional for the platform edges.
 #![allow(unused_crate_dependencies)]
 
-/// Structural marker for a capability owned by `ums-authn` (no logic in Phase 0).
+mod authenticate;
+mod clock;
+mod error;
+mod jti;
+mod keys;
+mod nonce;
+mod purge;
+mod revocation;
+mod scope;
+mod signer;
+
+pub use authenticate::{
+    authenticate, AuthnDeps, RequestContext, RequestParts, ACCESS_TOKEN_LIFETIME_SECS,
+    MAX_IAT_SKEW_SECS,
+};
+pub use clock::{AuthnClock, SystemClock};
+pub use error::{AuthnError, JtiError, KeyError, ScopeError, SignError};
+pub use jti::{DpopJtiStore, JtiStore, DPOP_JTI_TTL};
+pub use keys::{
+    KeySet, OpenBaoSigningKeySource, RotationOutcome, SigningKeySource, VerificationKeys,
+    PREVIOUS_KEY_VALIDITY,
+};
+pub use nonce::{NonceIssuer, NonceVerdict, NONCE_WINDOW};
+pub use purge::{purge_security_tables, PurgeReport, JTI_PURGE_AFTER, REVOCATION_PURGE_AFTER};
+pub use revocation::{RevocationList, REVOCATION_RETENTION, TOKENS_REVOKED_CHANNEL};
+pub use scope::{
+    CachedPermissionScopeSource, IdentityScopeBackend, PermissionLevel, PermissionScope,
+    PermissionScopeSource, PERMISSION_CHANGED_CHANNEL, PERMISSION_SCOPE_TTL as SCOPE_LRU_TTL,
+};
+pub use signer::{AccessClaims, ClientKind, Confirmation, DeviceKind, TokenSigner};
+
+/// Structural marker for a capability owned by `ums-authn`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AuthnCapability;
 

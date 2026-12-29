@@ -9,11 +9,18 @@ description = "Cross-module test crate (SAD v3.2 §10.2). Not published."
 workspace = true
 
 [dependencies]
+ums-authn = { version = "0.0.0", path = "../crates/platform/authn" }
+ums-cache = { version = "0.0.0", path = "../crates/platform/cache" }
 ums-config = { version = "0.0.0", path = "../crates/platform/config" }
 ums-db = { version = "0.0.0", path = "../crates/platform/db" }
+ums-idempotency = { version = "0.0.0", path = "../crates/platform/idempotency" }
 ums-messaging = { version = "0.0.0", path = "../crates/platform/messaging" }
+ums-problem = { version = "0.0.0", path = "../crates/platform/problem" }
+base64 = "0.23"
 chrono = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 uuid = { workspace = true }
 

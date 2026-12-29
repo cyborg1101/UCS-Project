@@ -5114,10 +5114,30 @@ dependencies = [
 name = "ums-authn"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "futures-util",
+ "http 1.6.0",
+ "p256 0.13.2",
+ "postgres",
+ "redis",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tracing",
  "ums-cache",
+ "ums-config",
  "ums-crypto",
+ "ums-db",
+ "ums-object-store",
+ "ums-observability",
  "ums-problem",
  "ums-public-id",
+ "ums-test-kit",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -5592,13 +5612,20 @@ dependencies = [
 name = "ums-system-tests"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
  "postgres",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
+ "ums-authn",
+ "ums-cache",
  "ums-config",
  "ums-db",
+ "ums-idempotency",
  "ums-messaging",
+ "ums-problem",
  "ums-test-kit",
  "uuid",
 ]
