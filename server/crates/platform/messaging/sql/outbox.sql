@@ -41,7 +41,11 @@ CREATE POLICY owner_all ON {schema}.outbox
 ALTER TABLE {schema}.outbox OWNER TO {owner_schema};
 
 REVOKE ALL ON {schema}.outbox FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON {schema}.outbox TO {app_role};
+-- Least privilege: a module appends its own outbox rows (INSERT) and reads
+-- within its tenant (RLS SELECT); UPDATE/DELETE are withheld so a module can
+-- never mark rows published or delete them outside the relay and retention
+-- functions (SAD 12.2, 17.2).
+GRANT SELECT, INSERT ON {schema}.outbox TO {app_role};
 
 -- Relay read path: app_relay holds no table privilege, only EXECUTE (MSG-T03).
 CREATE FUNCTION {schema}.outbox_fetch(p_limit int) RETURNS TABLE (

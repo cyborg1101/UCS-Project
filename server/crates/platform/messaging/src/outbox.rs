@@ -28,11 +28,17 @@ pub fn outbox_sql(schema: &str, app_role: &str) -> String {
 }
 
 /// Validate an envelope before it reaches the outbox (`MSG-T02`).
-fn validate_envelope(tenant_id: uuid::Uuid, ev: &Envelope) -> Result<(), MsgError> {
+fn validate_envelope(tenant_id: uuid::Uuid, schema: &str, ev: &Envelope) -> Result<(), MsgError> {
     if ev.tenant_id != tenant_id {
         return Err(MsgError::InvalidEnvelope(
             "envelope tenant_id does not match the transaction tenant".to_string(),
         ));
+    }
+    if ev.producer != schema {
+        return Err(MsgError::InvalidEnvelope(format!(
+            "envelope producer {:?} does not match the outbox schema {schema:?}",
+            ev.producer
+        )));
     }
     if ev.event_id.is_nil() {
         return Err(MsgError::InvalidEnvelope(
@@ -57,7 +63,7 @@ fn validate_envelope(tenant_id: uuid::Uuid, ev: &Envelope) -> Result<(), MsgErro
             ev.producer
         )));
     }
-    let valid_rest = !rest.is_empty()
+    let valid_rest = rest.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && rest
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
@@ -105,7 +111,7 @@ pub async fn outbox_write(
     schema: &SchemaName,
     ev: &Envelope,
 ) -> Result<(), MsgError> {
-    validate_envelope(tx.tenant_id(), ev)?;
+    validate_envelope(tx.tenant_id(), schema.as_str(), ev)?;
     let event_id = ev.event_id.to_string();
     let tenant_id = ev.tenant_id.to_string();
     let aggregate_id = ev.aggregate_id.map(|id| id.to_string()).unwrap_or_default();
@@ -116,7 +122,8 @@ pub async fn outbox_write(
     let schema_version = ev.schema_version.to_string();
     let payload = serde_json::to_string(&ev.payload)
         .map_err(|err| MsgError::InvalidEnvelope(format!("payload is not JSON: {err}")))?;
-    let occurred_at = ev.occurred_at.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+    // Microseconds at most: `envelope.schema.json` bounds the fraction to 6 digits.
+    let occurred_at = ev.occurred_at.to_rfc3339_opts(SecondsFormat::Micros, true);
     let sql = format!(
         "INSERT INTO {schema}.outbox \
            (id, tenant_id, aggregate_type, aggregate_id, aggregate_seq, event_type, event_version, \
@@ -201,7 +208,7 @@ mod tests {
     #[test]
     fn accepts_a_well_formed_envelope() {
         let ev = valid_envelope();
-        assert!(validate_envelope(ev.tenant_id, &ev).is_ok());
+        assert!(validate_envelope(ev.tenant_id, "tenancy", &ev).is_ok());
     }
 
     // trace: PF-T12, MSG-T02, K08-T02, SAD-17.3, ISSUE-011
@@ -213,33 +220,40 @@ mod tests {
 
         let mut wrong_tenant = base.clone();
         wrong_tenant.tenant_id = other_tenant;
-        assert!(validate_envelope(tenant, &wrong_tenant).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &wrong_tenant).is_err());
+
+        // An approved producer must still match the outbox schema it is written to.
+        assert!(validate_envelope(tenant, "payment", &base).is_err());
 
         let mut bad_producer = base.clone();
         bad_producer.producer = "not_a_module".to_string();
-        assert!(validate_envelope(tenant, &bad_producer).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &bad_producer).is_err());
 
         let mut bad_prefix = base.clone();
         bad_prefix.event_type = "kernel.tenant_created".to_string();
-        assert!(validate_envelope(tenant, &bad_prefix).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &bad_prefix).is_err());
 
         let mut bad_event_type = base.clone();
         bad_event_type.event_type = "tenancy.Tenant Created".to_string();
-        assert!(validate_envelope(tenant, &bad_event_type).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &bad_event_type).is_err());
+
+        let mut digit_suffix = base.clone();
+        digit_suffix.event_type = "tenancy.1bad".to_string();
+        assert!(validate_envelope(tenant, "tenancy", &digit_suffix).is_err());
 
         let mut bad_correlation = base.clone();
         bad_correlation.correlation_id = "not-a-ulid".to_string();
-        assert!(validate_envelope(tenant, &bad_correlation).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &bad_correlation).is_err());
 
         let mut seq_without_id = base.clone();
         seq_without_id.aggregate_seq = Some(3);
-        assert!(validate_envelope(tenant, &seq_without_id).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &seq_without_id).is_err());
 
         let mut zero_seq = base;
         zero_seq.aggregate_id =
             Some(Uuid::parse_str("0193e4f0-0000-7000-8000-0000000000aa").expect("agg"));
         zero_seq.aggregate_seq = Some(0);
-        assert!(validate_envelope(tenant, &zero_seq).is_err());
+        assert!(validate_envelope(tenant, "tenancy", &zero_seq).is_err());
     }
 
     // trace: PF-T12, MSG-T03, MSG-T08, SAD-12.2
@@ -251,9 +265,8 @@ mod tests {
         assert!(sql.contains("FORCE ROW LEVEL SECURITY"));
         assert!(sql.contains("NULLIF(current_setting('app.tenant_id', true), '')::uuid"));
         assert!(sql.contains("ALTER TABLE tenancy.outbox OWNER TO owner_tenancy"));
-        assert!(
-            sql.contains("GRANT SELECT, INSERT, UPDATE, DELETE ON tenancy.outbox TO app_tenancy")
-        );
+        assert!(sql.contains("GRANT SELECT, INSERT ON tenancy.outbox TO app_tenancy"));
+        assert!(!sql.contains("GRANT SELECT, INSERT, UPDATE, DELETE ON tenancy.outbox"));
         assert!(sql.contains("search_path = tenancy, public, pg_temp"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_fetch(int) TO app_relay"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_ack(uuid[]) TO app_relay"));

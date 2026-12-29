@@ -254,9 +254,8 @@ mod tests {
         assert!(sql.contains("FORCE ROW LEVEL SECURITY"));
         assert!(sql.contains("NULLIF(current_setting('app.tenant_id', true), '')::uuid"));
         assert!(sql.contains("ALTER TABLE tenancy.outbox OWNER TO owner_tenancy"));
-        assert!(
-            sql.contains("GRANT SELECT, INSERT, UPDATE, DELETE ON tenancy.outbox TO app_tenancy")
-        );
+        assert!(sql.contains("GRANT SELECT, INSERT ON tenancy.outbox TO app_tenancy"));
+        assert!(!sql.contains("GRANT SELECT, INSERT, UPDATE, DELETE ON tenancy.outbox"));
         assert!(sql.contains("search_path = tenancy, public, pg_temp"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_fetch(int) TO app_relay"));
         assert!(sql.contains("GRANT EXECUTE ON FUNCTION tenancy.outbox_ack(uuid[]) TO app_relay"));

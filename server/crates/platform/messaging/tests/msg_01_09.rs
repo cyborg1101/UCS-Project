@@ -209,6 +209,136 @@ fn msg_t03_app_relay_holds_no_table_privilege_only_execute() {
     }
 }
 
+// trace: PF-T12, MSG-T03, MSG-T01, SAD-12.2, SAD-17.2
+#[test]
+fn msg_t03b_outbox_rls_isolates_tenants_and_withholds_function_execute() {
+    let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    let mut admin = db.client_as("postgres").expect("postgres client");
+    apply_outbox_template(&mut admin, "tenancy", "app_tenancy");
+
+    const TENANT_B: &str = "22222222-2222-4222-8222-222222222222";
+    admin
+        .batch_execute(
+            "INSERT INTO tenancy.outbox
+               (id, tenant_id, aggregate_type, event_type, payload, occurred_at)
+             VALUES
+               ('0193e4f0-0000-7000-8000-0000000000e1', '11111111-1111-4111-8111-111111111111',
+                'item', 'tenancy.isolation', '{}'::jsonb, now()),
+               ('0193e4f0-0000-7000-8000-0000000000e2', '22222222-2222-4222-8222-222222222222',
+                'item', 'tenancy.isolation', '{}'::jsonb, now());",
+        )
+        .expect("seed outbox for two tenants");
+
+    // Module app roles may append and read their own tenant's rows only; they
+    // must never mark rows published or delete them (least privilege).
+    for (privilege, expected) in [
+        ("SELECT", true),
+        ("INSERT", true),
+        ("UPDATE", false),
+        ("DELETE", false),
+    ] {
+        let allowed: bool = admin
+            .query_one(
+                "SELECT has_table_privilege('app_tenancy', 'tenancy.outbox', $1::text)",
+                &[&privilege],
+            )
+            .expect("has_table_privilege app_tenancy")
+            .get(0);
+        assert_eq!(
+            allowed, expected,
+            "app_tenancy {privilege} on tenancy.outbox must be {expected}"
+        );
+    }
+
+    // Relay/retention functions are EXECUTE-only for app_relay, never PUBLIC
+    // and never the module role.
+    for function in [
+        "tenancy.outbox_fetch(integer)",
+        "tenancy.outbox_ack(uuid[])",
+        "tenancy.purge_outbox(timestamp with time zone, integer)",
+        "messaging.relay_batch(bigint, jsonb)",
+        "messaging.purge_event_dedup(timestamp with time zone, integer)",
+        "messaging.purge_event_log(timestamp with time zone, integer)",
+        "messaging.purge_outbox(text, timestamp with time zone, integer)",
+    ] {
+        for role in ["app_tenancy", "public"] {
+            let allowed: bool = admin
+                .query_one(
+                    "SELECT has_function_privilege($1::text, $2::text, 'EXECUTE')",
+                    &[&role, &function],
+                )
+                .expect("has_function_privilege")
+                .get(0);
+            assert!(!allowed, "{role} must not hold EXECUTE on {function}");
+        }
+    }
+
+    let rt = runtime();
+    rt.block_on(async {
+        let pool = pool_for(
+            &db,
+            "app_tenancy",
+            false,
+            ModuleName::Tenancy,
+            2,
+            TxProfile::Interactive,
+        )
+        .await;
+
+        let seen_a = tenant_tx(&pool, &ctx(TENANT_A), async |tx: &mut TenantTx| {
+            tx.query_scalar_i64_with(
+                "SELECT count(*)::bigint FROM tenancy.outbox WHERE event_type = 'tenancy.isolation'",
+                &[],
+            )
+            .await
+        })
+        .await
+        .expect("tenant A read");
+        assert_eq!(seen_a, 1, "tenant A sees only its own outbox row");
+
+        let seen_b = tenant_tx(&pool, &ctx(TENANT_B), async |tx: &mut TenantTx| {
+            tx.query_scalar_i64_with(
+                "SELECT count(*)::bigint FROM tenancy.outbox WHERE event_type = 'tenancy.isolation'",
+                &[],
+            )
+            .await
+        })
+        .await
+        .expect("tenant B read");
+        assert_eq!(seen_b, 1, "tenant B sees only its own outbox row");
+
+        // Tenant A cannot append a row stamped with tenant B's id (WITH CHECK).
+        let rejected = tenant_tx(&pool, &ctx(TENANT_A), async |tx: &mut TenantTx| {
+            tx.execute_with(
+                "INSERT INTO tenancy.outbox
+                   (id, tenant_id, aggregate_type, event_type, payload, occurred_at)
+                 VALUES ($1::text::uuid, $2::text::uuid, 'item', 'tenancy.isolation',
+                         '{}'::jsonb, now())",
+                &["0193e4f0-0000-7000-8000-0000000000e3", TENANT_B],
+            )
+            .await?;
+            Ok(())
+        })
+        .await;
+        assert!(
+            rejected.is_err(),
+            "a cross-tenant outbox insert must be rejected by RLS WITH CHECK"
+        );
+
+        // The module role cannot call the relay read path directly.
+        let denied = tenant_tx(&pool, &ctx(TENANT_A), async |tx: &mut TenantTx| {
+            tx.query_scalar_i64_with("SELECT count(*)::bigint FROM tenancy.outbox_fetch(10)", &[])
+                .await
+        })
+        .await;
+        assert!(
+            denied.is_err(),
+            "app_tenancy must not execute tenancy.outbox_fetch"
+        );
+    });
+}
+
 // trace: PF-T12, MSG-T07, K08-T14, SAD-17.2
 #[test]
 fn msg_t07_outbox_lag_reflects_the_oldest_unsent_row() {
@@ -341,6 +471,14 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
         .expect("count old dedup")
         .get(0);
     assert_eq!(old_dedup, 0, "event_dedup older than 30 days is deleted");
+    let recent_dedup: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM messaging.event_dedup WHERE inserted_at >= now() - interval '30 days'",
+            &[],
+        )
+        .expect("count recent dedup")
+        .get(0);
+    assert_eq!(recent_dedup, 1, "event_dedup within 30 days is kept");
     let old_log: i64 = admin
         .query_one(
             "SELECT count(*)::bigint FROM messaging.event_log WHERE event_type = 'tenancy.old_log'",

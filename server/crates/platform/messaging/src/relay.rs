@@ -290,6 +290,14 @@ impl Relay {
                 }
                 Err(err) => {
                     let _ = tx.rollback().await;
+                    // A stale epoch or expired lease makes `relay_batch` fail
+                    // with a serialization error. Probe the lease so the caller
+                    // gets `LeaseLost` (409) and this relay stops trusting its
+                    // epoch instead of retrying with a stale fence.
+                    if let Ok(false) = self.renew().await {
+                        self.epoch = None;
+                        return Err(MsgError::LeaseLost);
+                    }
                     return Err(err);
                 }
             }

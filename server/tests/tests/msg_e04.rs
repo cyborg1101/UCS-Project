@@ -182,6 +182,14 @@ fn msg_e04_frozen_old_leader_writes_rejected_20_times() {
     let _guard = container_guard();
     let db = TestDb::fresh().expect("test database");
     let mut admin = db.client_as("postgres").expect("postgres client");
+    // E-04 runs two relay instances as `app_relay` against PostgreSQL directly
+    // (no PgBouncer to multiplex over the role's single backend connection):
+    // lift the role's CONNECTION LIMIT 1 (db/bootstrap/0001_roles.sql, SAD
+    // §13.4 pool_size = 1) for this throwaway test cluster so the frozen
+    // harness and the live leader can both stay connected.
+    admin
+        .batch_execute("ALTER ROLE app_relay CONNECTION LIMIT 4")
+        .expect("relax app_relay connection limit for the two-instance test");
     admin
         .batch_execute(&outbox_sql("tenancy", "app_tenancy"))
         .expect("apply outbox template");

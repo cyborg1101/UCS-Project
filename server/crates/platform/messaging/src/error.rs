@@ -65,7 +65,10 @@ impl MsgError {
 
 impl From<DbError> for MsgError {
     fn from(error: DbError) -> Self {
-        Self::Db(error.to_string())
+        match error {
+            DbError::LeaseLost => Self::LeaseLost,
+            other => Self::Db(other.to_string()),
+        }
     }
 }
 
@@ -102,6 +105,15 @@ mod tests {
         assert_eq!(MsgError::NotLeader.status(), 409);
         assert_eq!(MsgError::LeaseLost.status(), 409);
         assert_eq!(MsgError::LeaseLost.retry_after_seconds(), None);
+    }
+
+    // trace: PF-T12, MSG-E03, SAD-17.4
+    #[test]
+    fn db_lease_loss_maps_to_lease_lost_conflict() {
+        let mapped = super::MsgError::from(ums_db::DbError::LeaseLost);
+        assert_eq!(mapped, super::MsgError::LeaseLost);
+        assert_eq!(mapped.status(), 409);
+        assert_eq!(mapped.code(), "messaging_lease_lost");
     }
 
     // trace: PF-T12, SAD-11.1
