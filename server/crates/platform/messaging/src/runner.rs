@@ -44,12 +44,19 @@ impl StopFlag {
     /// Wait up to `delay`, returning `true` when the delay elapsed and `false`
     /// when shutdown was requested (immediately if the flag is already set).
     pub async fn wait_for(&self, delay: Duration) -> bool {
+        let notified = self.notify.notified();
+        tokio::pin!(notified);
+        // Register the waiter before re-checking the flag: `notify_waiters`
+        // does not store a permit, so a `stop()` between the check and the
+        // await would otherwise be lost and shutdown would sleep out the
+        // whole delay.
+        let _ = notified.as_mut().enable();
         if self.is_stopped() {
             return false;
         }
         tokio::select! {
             () = tokio::time::sleep(delay) => true,
-            () = self.notify.notified() => false,
+            () = &mut notified => false,
         }
     }
 }

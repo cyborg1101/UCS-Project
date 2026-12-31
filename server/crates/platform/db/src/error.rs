@@ -29,6 +29,8 @@ pub enum DbError {
     NestedTransaction,
     /// A lease name, holder id or TTL argument is invalid.
     InvalidLease(String),
+    /// An SQL identifier argument is not a plain PostgreSQL identifier.
+    InvalidIdentifier(String),
 }
 
 impl DbError {
@@ -47,6 +49,7 @@ impl DbError {
             Self::LeaseLost => "lease_lost",
             Self::NestedTransaction => "nested_transaction",
             Self::InvalidLease(_) => "invalid_lease",
+            Self::InvalidIdentifier(_) => "invalid_identifier",
         }
     }
 
@@ -89,6 +92,7 @@ impl fmt::Display for DbError {
             Self::LeaseLost => f.write_str("lease lost or stale epoch"),
             Self::NestedTransaction => f.write_str("nested tenant transaction"),
             Self::InvalidLease(reason) => write!(f, "invalid lease argument: {reason}"),
+            Self::InvalidIdentifier(reason) => write!(f, "invalid SQL identifier: {reason}"),
         }
     }
 }

@@ -26,13 +26,33 @@ use crate::{MsgError, SchemaName, WakeNotifier};
 pub const CONSUMER_SQL_TEMPLATE: &str = include_str!("../sql/consumer.sql");
 
 /// Render [`CONSUMER_SQL_TEMPLATE`] for a concrete schema and app role.
-#[must_use]
-pub fn consumer_sql(schema: &str, app_role: &str) -> String {
+///
+/// Both values are interpolated into SQL identifiers, so they are validated
+/// before rendering: `schema` must be an approved module schema and `app_role`
+/// a plain lower-case identifier (`[a-z_][a-z0-9_]*`).
+///
+/// # Errors
+/// Returns [`MsgError::InvalidSchema`] for an unknown or unsafe schema and
+/// [`MsgError::InvalidEnvelope`] for an unsafe role name.
+pub fn consumer_sql(schema: &str, app_role: &str) -> Result<String, MsgError> {
+    let schema = SchemaName::new(schema)?;
+    let mut role_chars = app_role.chars();
+    let role_ok = app_role.len() <= 63
+        && role_chars
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && role_chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !role_ok {
+        return Err(MsgError::InvalidEnvelope(format!(
+            "invalid SQL role {app_role:?}"
+        )));
+    }
+    let schema = schema.as_str();
     let owner_role = format!("owner_{schema}");
-    CONSUMER_SQL_TEMPLATE
+    Ok(CONSUMER_SQL_TEMPLATE
         .replace("{schema}", schema)
         .replace("{app_role}", app_role)
-        .replace("{owner_schema}", &owner_role)
+        .replace("{owner_schema}", &owner_role))
 }
 
 /// Default `messaging.read_subscribed(limit)` batch size (legacy default 50).
@@ -362,7 +382,7 @@ impl<H: Handler> Consumer<H> {
     pub async fn subscribe(&self) -> Result<(), MsgError> {
         let schema = self.config.schema.as_str();
         let name = self.config.name.as_str();
-        ums_db::in_tx_scope(async {
+        ums_db::in_tx_scope(|_scope| async {
             let mut tx = self
                 .pool
                 .begin(TxProfile::Background)
@@ -411,13 +431,14 @@ impl<H: Handler> Consumer<H> {
     /// Returns [`MsgError::Db`] when the database call fails (including a
     /// `HandlerError::Connection` abort).
     pub async fn poll_once(&self) -> Result<PollOutcome, MsgError> {
-        ums_db::in_tx_scope(async {
+        ums_db::in_tx_scope(|scope| async move {
             let raw = self
                 .pool
                 .begin(TxProfile::Background)
                 .await
                 .map_err(MsgError::from)?;
-            let mut tx = TenantTx::from_tx(raw, Uuid::nil(), self.fallback_correlation.clone());
+            let mut tx =
+                TenantTx::from_tx(raw, Uuid::nil(), self.fallback_correlation.clone(), &scope);
             match self.poll_in_tx(&mut tx).await {
                 Ok(outcome) => {
                     tx.into_tx().commit().await.map_err(MsgError::from)?;
@@ -762,13 +783,17 @@ impl<H: Handler> Consumer<H> {
                     .map(|seq| seq.to_string())
                     .unwrap_or_default();
                 let log_text = event.log_seq.to_string();
+                // A non-retryable (contract/permanent) failure is dead on the
+                // first attempt; mark the row exhausted so a later cursor
+                // rewind skips it instead of re-running the handler.
+                let exhausted_flag = if error.retryable() { "false" } else { "true" };
                 let attempts = tx
                     .query_scalar_i64_with(
                         &format!(
                             "SELECT {schema}.consumer_dead_letter($1::text, $2::text::uuid, \
                              $3::text::uuid, NULLIF($4::text, '')::uuid, \
                              NULLIF($5::text, '')::bigint, $6::text::jsonb, $7, \
-                             $8::text::bigint)::bigint"
+                             $8::text::bigint, $9::text::boolean)::bigint"
                         ),
                         &[
                             name,
@@ -779,6 +804,7 @@ impl<H: Handler> Consumer<H> {
                             payload_text.as_str(),
                             error.message(),
                             log_text.as_str(),
+                            exhausted_flag,
                         ],
                     )
                     .await
@@ -804,7 +830,7 @@ impl<H: Handler> Consumer<H> {
     pub async fn parked_aggregates(&self) -> Result<Vec<ParkedAggregate>, MsgError> {
         let name = self.config.name.to_string();
         let schema = self.config.schema.as_str().to_string();
-        ums_db::in_tx_scope(async {
+        ums_db::in_tx_scope(|_scope| async {
             let mut tx = self
                 .pool
                 .begin(TxProfile::Background)
@@ -1061,7 +1087,7 @@ mod tests {
     // trace: PF-T13, K09-T09, K09-T10, SAD-12.2, SAD-12.3
     #[test]
     fn consumer_template_renders_rls_functions_and_operator_grants() {
-        let sql = consumer_sql("tenancy", "app_tenancy");
+        let sql = consumer_sql("tenancy", "app_tenancy").expect("render consumer template");
         // Four consumer tables, all FORCE RLS with tenant + owner policies.
         for table in ["inbox", "consumer_offset", "dead_letter", "parked_event"] {
             assert!(sql.contains(&format!("CREATE TABLE tenancy.{table}")));
@@ -1087,7 +1113,7 @@ mod tests {
         for function in [
             "tenancy.consumer_cursor(text)",
             "tenancy.consumer_record(text, uuid, uuid, uuid, bigint, bigint)",
-            "tenancy.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint)",
+            "tenancy.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint, boolean)",
             "tenancy.parked_for_consumer(text)",
         ] {
             assert!(sql.contains(&format!(
@@ -1114,6 +1140,17 @@ mod tests {
         assert!(sql.contains("'MESSAGING.DLQ_SKIP'"));
         assert!(sql.contains("'MESSAGING.DLQ_REPLAY'"));
         assert!(sql.contains("consumer_offset"));
+        // Operator mutations serialise on the same transaction lock as the
+        // consumer batch (D-01); dlq_list is owned by the schema owner.
+        assert_eq!(
+            sql.matches("pg_advisory_xact_lock(hashtextextended('tenancy.consumer.' ||")
+                .count(),
+            2
+        );
+        assert!(sql.contains("ALTER FUNCTION tenancy.dlq_list(text) OWNER TO owner_tenancy"));
+        // A non-retryable failure marks the row exhausted so a rewind skips it.
+        assert!(sql.contains("OR exhausted"));
+        assert!(sql.contains("p_exhausted     boolean DEFAULT false"));
         // Retention function for the relay role only; resolved rows only.
         assert!(sql.contains(
             "GRANT EXECUTE ON FUNCTION tenancy.purge_dead_letter(timestamptz, int) TO app_relay"
@@ -1132,5 +1169,16 @@ mod tests {
         assert!(sql.contains(
             "ALTER FUNCTION tenancy.purge_dead_letter(timestamptz, int) OWNER TO owner_tenancy"
         ));
+    }
+
+    // trace: PF-T13, K09-T10, K09-T08c, SAD-12.2
+    #[test]
+    fn consumer_sql_rejects_an_unapproved_schema_or_unsafe_role() {
+        assert!(consumer_sql("tenancy; DROP TABLE x", "app_tenancy").is_err());
+        assert!(consumer_sql("not_a_module", "app_tenancy").is_err());
+        assert!(consumer_sql("tenancy", "app_tenancy; DROP TABLE x").is_err());
+        assert!(consumer_sql("tenancy", "App_Tenancy").is_err());
+        assert!(consumer_sql("tenancy", "").is_err());
+        assert!(consumer_sql("tenancy", "app_tenancy").is_ok());
     }
 }

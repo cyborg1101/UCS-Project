@@ -108,7 +108,7 @@ fn setup_db(with_pgbouncer: bool) -> (TestDb, postgres::Client) {
         .batch_execute(&outbox_sql("tenancy", "app_tenancy"))
         .expect("apply outbox template");
     admin
-        .batch_execute(&consumer_sql("tenancy", "app_tenancy"))
+        .batch_execute(&consumer_sql("tenancy", "app_tenancy").expect("consumer template"))
         .expect("apply consumer template");
     admin
         .batch_execute(

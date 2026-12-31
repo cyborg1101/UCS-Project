@@ -211,13 +211,34 @@ pub const CONSUMER_SQL_TEMPLATE: &str =
     include_str!("../../crates/platform/messaging/sql/consumer.sql");
 
 /// Render the consumer template for a concrete schema and app role.
-#[must_use]
-pub fn consumer_sql(schema: &str, app_role: &str) -> String {
+///
+/// Both values become SQL identifiers, so the renderer validates them: the
+/// schema must be one of the sixteen modules and the role a plain lower-case
+/// identifier (`[a-z_][a-z0-9_]*`, at most 63 bytes). Mirrors
+/// `ums_messaging::consumer_sql`.
+///
+/// # Errors
+/// Returns a human-readable reason for an unsafe or unknown argument.
+pub fn consumer_sql(schema: &str, app_role: &str) -> Result<String, String> {
+    if !BUSINESS_SCHEMAS.contains(&schema) {
+        return Err(format!(
+            "schema {schema:?} is not an approved module schema"
+        ));
+    }
+    let mut chars = app_role.chars();
+    let role_ok = app_role.len() <= 63
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !role_ok {
+        return Err(format!("role {app_role:?} is not a plain identifier"));
+    }
     let owner_role = format!("owner_{schema}");
-    CONSUMER_SQL_TEMPLATE
+    Ok(CONSUMER_SQL_TEMPLATE
         .replace("{schema}", schema)
         .replace("{app_role}", app_role)
-        .replace("{owner_schema}", &owner_role)
+        .replace("{owner_schema}", &owner_role))
 }
 
 #[cfg(test)]
@@ -283,7 +304,7 @@ mod tests {
     // trace: PF-T13, MSG-T04, MSG-E11, K09-T09, SAD-17.4, SAD-12.2
     #[test]
     fn consumer_template_renders_force_rls_consumer_state_and_dlq_grants() {
-        let sql = consumer_sql("tenancy", "app_tenancy");
+        let sql = consumer_sql("tenancy", "app_tenancy").expect("render consumer template");
         for table in ["inbox", "consumer_offset", "dead_letter", "parked_event"] {
             assert!(sql.contains(&format!("CREATE TABLE tenancy.{table}")));
             assert!(sql.contains(&format!(
@@ -308,5 +329,15 @@ mod tests {
         assert!(!sql.contains("{schema}"));
         assert!(!sql.contains("{app_role}"));
         assert!(!sql.contains("{owner_schema}"));
+    }
+
+    // trace: PF-T13, K09-T10, SAD-12.2
+    #[test]
+    fn consumer_template_rejects_unsafe_identifiers() {
+        assert!(consumer_sql("tenancy; DROP TABLE x", "app_tenancy").is_err());
+        assert!(consumer_sql("analytics", "app_analytics").is_err());
+        assert!(consumer_sql("tenancy", "app_tenancy; DROP TABLE x").is_err());
+        assert!(consumer_sql("tenancy", "App_Tenancy").is_err());
+        assert!(consumer_sql("kernel", "app_kernel").is_ok());
     }
 }

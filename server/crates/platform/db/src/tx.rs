@@ -17,7 +17,7 @@ use sqlx::Postgres;
 use ums_problem::CorrelationId;
 use uuid::Uuid;
 
-use crate::guard::IN_TX;
+use crate::guard::{InTxScope, IN_TX};
 use crate::pool::map_sqlx_error;
 use crate::{DbError, ModulePool, Tx, TxProfile};
 
@@ -118,12 +118,41 @@ where
         .await
 }
 
+/// Validate a savepoint name: a plain PostgreSQL identifier
+/// (`[A-Za-z_][A-Za-z0-9_]*`, at most 63 bytes). Savepoint names are
+/// interpolated into SQL text (PostgreSQL cannot bind an identifier), so the
+/// public savepoint helpers refuse anything else.
+fn check_savepoint_name(name: &str) -> Result<(), DbError> {
+    let mut chars = name.chars();
+    let valid = name.len() <= 63
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if valid {
+        Ok(())
+    } else {
+        Err(DbError::InvalidIdentifier(format!(
+            "savepoint name {name:?} is not a plain identifier"
+        )))
+    }
+}
+
 impl TenantTx {
     /// Wrap an already-open transaction in a tenant handle (`PF-T13`
     /// consumer path: one batch transaction is opened once for the advisory
     /// lock and each event re-scopes it with [`TenantTx::rescope`]).
+    ///
+    /// Requires the [`InTxScope`] token produced by [`crate::in_tx_scope`] so
+    /// the P-05 in-transaction flag is raised for the whole batch; the token
+    /// cannot be constructed outside `ums-db`.
     #[must_use]
-    pub fn from_tx(inner: Tx<'static>, tenant_id: Uuid, correlation_id: CorrelationId) -> Self {
+    pub fn from_tx(
+        inner: Tx<'static>,
+        tenant_id: Uuid,
+        correlation_id: CorrelationId,
+        _scope: &InTxScope,
+    ) -> Self {
         let profile = inner.profile();
         Self {
             inner,
@@ -164,12 +193,14 @@ impl TenantTx {
     }
 
     /// Open a savepoint (`SAVEPOINT`) inside the transaction (consumer
-    /// per-event boundary, plan §5.11.3). The name is a fixed internal
-    /// identifier, never caller input.
+    /// per-event boundary, plan §5.11.3). The name is validated as a plain
+    /// identifier because it is interpolated into SQL text.
     ///
     /// # Errors
-    /// Returns [`DbError`] when the statement fails.
+    /// Returns [`DbError::InvalidIdentifier`] for an unsafe name, or
+    /// [`DbError`] when the statement fails.
     pub async fn savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        check_savepoint_name(name)?;
         self.inner
             .execute_simple(&format!("SAVEPOINT {name}"))
             .await
@@ -178,8 +209,10 @@ impl TenantTx {
     /// Roll back to a savepoint, keeping the batch transaction usable.
     ///
     /// # Errors
-    /// Returns [`DbError`] when the statement fails.
+    /// Returns [`DbError::InvalidIdentifier`] for an unsafe name, or
+    /// [`DbError`] when the statement fails.
     pub async fn rollback_to_savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        check_savepoint_name(name)?;
         self.inner
             .execute_simple(&format!("ROLLBACK TO SAVEPOINT {name}"))
             .await
@@ -188,8 +221,10 @@ impl TenantTx {
     /// Release a savepoint, merging its work into the batch transaction.
     ///
     /// # Errors
-    /// Returns [`DbError`] when the statement fails.
+    /// Returns [`DbError::InvalidIdentifier`] for an unsafe name, or
+    /// [`DbError`] when the statement fails.
     pub async fn release_savepoint(&mut self, name: &str) -> Result<(), DbError> {
+        check_savepoint_name(name)?;
         self.inner
             .execute_simple(&format!("RELEASE SAVEPOINT {name}"))
             .await

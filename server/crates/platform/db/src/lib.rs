@@ -11,6 +11,8 @@ mod pool;
 pub mod tx;
 
 pub use error::DbError;
-pub use guard::{assert_outside_tx, in_tx_scope, p05_metrics, p05_mode, set_p05_mode, P05Mode};
+pub use guard::{
+    assert_outside_tx, in_tx_scope, p05_metrics, p05_mode, set_p05_mode, InTxScope, P05Mode,
+};
 pub use pool::{ModuleName, ModulePool, PoolRegistry, PoolSpec, Tx, TxProfile};
 pub use tx::{tenant_tx, TenantTx, TxContext};

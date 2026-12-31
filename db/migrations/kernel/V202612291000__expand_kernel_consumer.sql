@@ -24,30 +24,11 @@
 -- functions are SECURITY DEFINER owned by `owner_kernel` and admitted by its
 -- `owner_all` policy; `app_kernel` receives EXECUTE only (except SELECT on
 -- dead_letter under FORCE RLS for operator-facing reads, legacy K09-T11).
--- kernel consumer state and DLQ functions (PF-T13, plan 5.11.3; SAD v3.2
--- 17.4, 17.5, 12.2, 12.3, 12.5; legacy K-09 oracle).
 --
--- SQL template fragment for a module schema. `kernel`, `app_kernel` and
--- `owner_kernel` are replaced by the generator (`cargo xtask new-module`,
--- PF-T19) or by `ums_messaging::consumer_sql` for the Kernel copy.
---
--- Consumer state is cross-tenant by nature (a cursor spans every tenant's
--- events and is read before an event's tenant is known), so the consumer
--- functions are SECURITY DEFINER owned by `owner_kernel` and admitted by its
--- `owner_all` policy; `app_kernel` receives EXECUTE only (except SELECT on
--- dead_letter under FORCE RLS for operator-facing reads, legacy K09-T11).
--- kernel consumer state and DLQ functions (PF-T13, plan 5.11.3; SAD v3.2
--- 17.4, 17.5, 12.2, 12.3, 12.5; legacy K-09 oracle).
---
--- SQL template fragment for a module schema. `kernel`, `app_kernel` and
--- `owner_kernel` are replaced by the generator (`cargo xtask new-module`,
--- PF-T19) or by `ums_messaging::consumer_sql` for the Kernel copy.
---
--- Consumer state is cross-tenant by nature (a cursor spans every tenant's
--- events and is read before an event's tenant is known), so the consumer
--- functions are SECURITY DEFINER owned by `owner_kernel` and admitted by its
--- `owner_all` policy; `app_kernel` receives EXECUTE only (except SELECT on
--- dead_letter under FORCE RLS for operator-facing reads, legacy K09-T11).
+-- The consumer_* functions take p_tenant_id from the caller because the cursor
+-- is cross-tenant by design: `ums-messaging` Consumer passes the Envelope
+-- tenant and re-scopes the batch transaction to it, so a forged write is
+-- rejected by the tenant policy WITH CHECK (MSG-T04).
 SET LOCAL lock_timeout = '2s';
 
 CREATE TABLE kernel.inbox (
@@ -101,6 +82,9 @@ CREATE TABLE kernel.dead_letter (
   attempts       int NOT NULL DEFAULT 0,
   log_seq        bigint,
   skipped_reason text,
+  -- True once no automatic retry is possible (the attempt budget is spent or
+  -- the handler failed non-retryably); the event waits for an operator.
+  exhausted      boolean NOT NULL DEFAULT false,
   resolved_at    timestamptz,
   created_at     timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT dlq_unique UNIQUE (consumer, event_id)
@@ -260,7 +244,9 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = kernel, public, 
   SELECT EXISTS (SELECT 1 FROM kernel.dead_letter
                   WHERE consumer = p_consumer
                     AND event_id = p_event_id
-                    AND (attempts >= p_max_attempts OR skipped_reason IS NOT NULL))
+                    AND (attempts >= p_max_attempts
+                         OR skipped_reason IS NOT NULL
+                         OR exhausted))
 $$;
 ALTER FUNCTION kernel.consumer_is_dead(text, uuid, int) OWNER TO owner_kernel;
 REVOKE ALL ON FUNCTION kernel.consumer_is_dead(text, uuid, int) FROM PUBLIC;
@@ -296,25 +282,27 @@ CREATE FUNCTION kernel.consumer_dead_letter(
   p_aggregate_seq bigint,
   p_payload       jsonb,
   p_error         text,
-  p_log_seq       bigint
+  p_log_seq       bigint,
+  p_exhausted     boolean DEFAULT false
 ) RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = kernel, public, pg_temp AS $$
 DECLARE
   v_attempts int;
 BEGIN
   INSERT INTO kernel.dead_letter
     (id, consumer, event_id, tenant_id, aggregate_id, aggregate_seq,
-     payload, error, attempts, log_seq)
+     payload, error, attempts, log_seq, exhausted)
   VALUES (gen_random_uuid(), p_consumer, p_event_id, p_tenant_id, p_aggregate_id,
-          p_aggregate_seq, p_payload, p_error, 1, p_log_seq)
+          p_aggregate_seq, p_payload, p_error, 1, p_log_seq, p_exhausted)
   ON CONFLICT (consumer, event_id)
   DO UPDATE SET attempts = kernel.dead_letter.attempts + 1,
-                error = p_error, log_seq = p_log_seq
+                error = p_error, log_seq = p_log_seq,
+                exhausted = kernel.dead_letter.exhausted OR p_exhausted
   RETURNING attempts INTO v_attempts;
   RETURN v_attempts;
 END $$;
-ALTER FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint) OWNER TO owner_kernel;
-REVOKE ALL ON FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint) TO app_kernel;
+ALTER FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint, boolean) OWNER TO owner_kernel;
+REVOKE ALL ON FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kernel.consumer_dead_letter(text, uuid, uuid, uuid, bigint, jsonb, text, bigint, boolean) TO app_kernel;
 
 CREATE FUNCTION kernel.consumer_inbox_count(p_consumer text)
 RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path = kernel, public, pg_temp AS $$
@@ -358,16 +346,27 @@ RETURNS TABLE (
 $$;
 REVOKE ALL ON FUNCTION kernel.dlq_list(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kernel.dlq_list(text) TO ops_operator;
+-- dlq_list is read-only and needs neither migrator nor audit privileges: it is
+-- owned by the schema owner (which already reads dead_letter through owner_all).
+ALTER FUNCTION kernel.dlq_list(text) OWNER TO owner_kernel;
 
 CREATE FUNCTION kernel.dlq_skip(p_id uuid, p_reason text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = kernel, public, pg_temp AS $$
 DECLARE
-  v_tenant uuid;
+  v_tenant   uuid;
+  v_consumer text;
 BEGIN
   IF p_reason IS NULL OR length(btrim(p_reason)) = 0 THEN
     RAISE EXCEPTION 'dlq_skip requires a reason';
   END IF;
-  SELECT tenant_id INTO v_tenant FROM kernel.dead_letter WHERE id = p_id;
+  SELECT consumer INTO v_consumer FROM kernel.dead_letter WHERE id = p_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'dead_letter % not found', p_id;
+  END IF;
+  -- Same transaction lock key as the consumer batch (D-01): the poll and the
+  -- operator never interleave on one consumer's rows.
+  PERFORM pg_advisory_xact_lock(hashtextextended('kernel.consumer.' || v_consumer, 0));
+  SELECT tenant_id INTO v_tenant FROM kernel.dead_letter WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'dead_letter % not found', p_id;
   END IF;
@@ -385,27 +384,42 @@ RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = kernel, public, 
 DECLARE
   v_min_log bigint;
   v_tenant  uuid;
+  v_tenants int;
   v_count   int;
 BEGIN
-  SELECT min(log_seq) INTO v_min_log
+  -- Serialise with the consumer batch that holds the same transaction lock
+  -- (D-01): a poll that read the event before the rewind must not advance the
+  -- cursor past it after the replay commits, and the rewind must not be
+  -- overwritten by an in-flight batch.
+  PERFORM pg_advisory_xact_lock(hashtextextended('kernel.consumer.' || p_consumer, 0));
+
+  SELECT count(DISTINCT tenant_id) INTO v_tenants
     FROM kernel.dead_letter
    WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id AND skipped_reason IS NULL;
+  IF v_tenants = 0 THEN
+    RETURN 0;
+  END IF;
+  -- Replay is per aggregate; rows of one aggregate must belong to one tenant
+  -- so the rewound cursor, the cleared rows and the audit entry agree.
+  IF v_tenants > 1 THEN
+    RAISE EXCEPTION 'dlq_replay_aggregate: aggregate % has dead letters in % tenants',
+      p_aggregate_id, v_tenants;
+  END IF;
 
+  SELECT tenant_id, min(log_seq) INTO v_tenant, v_min_log
+    FROM kernel.dead_letter
+   WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id AND skipped_reason IS NULL
+   GROUP BY tenant_id;
   IF v_min_log IS NULL THEN
     RETURN 0;
   END IF;
-
-  SELECT tenant_id INTO v_tenant
-    FROM kernel.dead_letter
-   WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id AND skipped_reason IS NULL
-   ORDER BY created_at
-   LIMIT 1;
 
   PERFORM set_config('app.tenant_id', v_tenant::text, true);
 
   WITH cleared AS (
     DELETE FROM kernel.dead_letter
-     WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id AND skipped_reason IS NULL
+     WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id
+       AND skipped_reason IS NULL AND tenant_id = v_tenant
      RETURNING 1
   )
   SELECT count(*)::int INTO v_count FROM cleared;
@@ -414,7 +428,8 @@ BEGIN
    WHERE consumer = p_consumer AND log_seq >= v_min_log;
 
   DELETE FROM kernel.parked_event
-   WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id;
+   WHERE consumer = p_consumer AND aggregate_id = p_aggregate_id
+     AND tenant_id = v_tenant;
 
   PERFORM audit.append('MESSAGING.DLQ_REPLAY', 'aggregate', p_aggregate_id, NULL,
                        jsonb_build_object('consumer', p_consumer, 'replayed', v_count),

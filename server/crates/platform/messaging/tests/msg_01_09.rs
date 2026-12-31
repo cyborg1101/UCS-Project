@@ -391,7 +391,7 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
     let mut admin = db.client_as("postgres").expect("postgres client");
     apply_outbox_template(&mut admin, "tenancy", "app_tenancy");
     admin
-        .batch_execute(&consumer_sql("tenancy", "app_tenancy"))
+        .batch_execute(&consumer_sql("tenancy", "app_tenancy").expect("consumer template"))
         .expect("apply consumer template");
 
     // Ensure the partition for the 100-day-old event_log row exists.

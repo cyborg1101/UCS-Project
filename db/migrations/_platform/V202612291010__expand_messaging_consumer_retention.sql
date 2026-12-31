@@ -76,25 +76,6 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------
--- Consumers run as app_{schema} and subscribe at the log head on first use
--- (legacy K-09 `#registerSubscriptions`; SAD 12.2 grants read_subscribed and
--- subscribe to every app role, max_log_seq is the matching head probe).
--- ---------------------------------------------------------------------
-DO $$
-DECLARE
-  s text;
-BEGIN
-  FOREACH s IN ARRAY ARRAY[
-    'identity', 'tenancy', 'academic', 'cohort', 'facilities', 'attendance',
-    'qbank', 'exam', 'aigrading', 'integrity', 'payment', 'conversation',
-    'files', 'notification', 'reporting', 'kernel'
-  ]
-  LOOP
-    EXECUTE format('GRANT EXECUTE ON FUNCTION messaging.max_log_seq() TO %I', 'app_' || s);
-  END LOOP;
-END $$;
-
--- ---------------------------------------------------------------------
 -- Assertion: pinned search_path and no PUBLIC execute.
 -- ---------------------------------------------------------------------
 DO $$
