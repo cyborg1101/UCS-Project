@@ -5380,12 +5380,22 @@ dependencies = [
 name = "ums-kernel"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "postgres",
+ "serde_json",
+ "tokio",
  "ums-audit",
+ "ums-authn",
+ "ums-config",
  "ums-db",
  "ums-idempotency",
  "ums-kernel-api",
  "ums-messaging",
  "ums-problem",
+ "ums-tenancy-api",
+ "ums-test-kit",
+ "uuid",
 ]
 
 [[package]]
@@ -5649,6 +5659,7 @@ dependencies = [
  "ums-messaging",
  "ums-problem",
  "ums-public-id",
+ "uuid",
 ]
 
 [[package]]

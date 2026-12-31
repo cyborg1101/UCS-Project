@@ -11,3 +11,4 @@ workspace = true
 ums-problem = { version = "0.0.0", path = "../../platform/problem"  }
 ums-public-id = { version = "0.0.0", path = "../../platform/public-id"  }
 ums-messaging = { version = "0.0.0", path = "../../platform/messaging"  }
+uuid = { workspace = true }
