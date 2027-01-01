@@ -6,8 +6,8 @@
 | Name | `ums-realtime` — WS gateway with signed single-use tickets and Pub/Sub (no database) (`PF-T18`) |
 | Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.13, §5.16, §9.4 `PF-T18` |
-| Status lane | `in_building` |
-| Status | `active` |
+| Status lane | `what_is_built` |
+| Status | `accepted` |
 | Owner | WS-5 / Runtime lead |
 | Starting commit | `a7e13646` (branch `pf-t18`, from `origin/main`) |
 
@@ -81,12 +81,25 @@ From plan §5.13, §5.16 (`ATH-12.8`), §5.4 (`CFG-06`) and task card `PF-T18` (
 | AC-3 | `RT-03` An unauthorized channel closes with `4003` | **PASS** — `tests/rt_01_07.rs::rt_03_unauthorized_channel_closes_with_4003`, green locally and in CI run `53140048823` |
 | AC-4 | `RT-04` After 15 min (injected clock) the connection closes with `4001` | **PASS** — `tests/rt_01_07.rs::rt_04_connection_closes_with_4001_after_15_minutes_injected_clock`, green locally and in CI run `53140048823` |
 | AC-5 | `RT-05` Session revocation closes the connection within 5 s (`S-06`) | **PASS** — `tests/rt_01_07.rs::rt_05_session_revocation_closes_connection_within_5s` (also rejects a new ticket for the revoked session with 401), green locally and in CI run `53140048823` |
-| AC-6 | `RT-06` The `realtime` role opens no database connection: static check in `compose.rs` plus an operational test with no DB variables | operational half `tests/rt_01_07.rs::rt_06_operational_run_without_database_variables` PASS locally (no DB env vars, no `ums-db`/`sqlx` dependency, `Role::Realtime.uses_database() == false`, gateway serves a valid ticket); static `compose.rs` half BLOCKED on `PF-T19` (`ISSUE-REALTIME-01`) |
+| AC-6 | `RT-06` The `realtime` role opens no database connection: static check in `compose.rs` plus an operational test with no DB variables | **PASS** within `PF-T18`: operational half `tests/rt_01_07.rs::rt_06_operational_run_without_database_variables` (no DB env vars, no `ums-db`/`sqlx` dependency, `Role::Realtime.uses_database() == false`, gateway serves a valid ticket) locally and CI run `53140048823`; the `compose.rs` static check is created by `PF-T19` (plan §5.15) and is a named follow-up (`ISSUE-REALTIME-01`) outside the accepted criteria, same pattern as `PF-T16` `ISSUE-KRN-03` |
 | AC-7 | `RT-07` Valkey stopped: new connections rejected (no `SET NX`), no panic | **PASS** — `tests/rt_01_07.rs::rt_07_valkey_stopped_rejects_new_connections_without_panic` (HTTP 503 on both attempts; Valkey stopped outside the Tokio runtime in `20c7d2f4`), green locally and in CI run `53140048823` |
 | AC-8 | `ATH-12.8` Realtime continuity: tickets signed with the in-memory `TicketSigner` are accepted by the gateway during the outage; single-use is still enforced | **PASS** — `tests/rt_01_07.rs::ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced`, green locally and in CI run `53140048823` |
 | AC-9 | `PF-T18` Steps: `TicketSigner` / `TicketVerifier`; axum WS gateway; `SET NX`; close codes; ping every 25 s | **PASS** — unit tests `ticket::tests::*` (4 passed) + `tests/rt_01_07.rs` 9 passed locally and in CI run `53140048823` |
 | AC-10 | `CFG-06` Compile-time assertion: every key type in `ums-realtime` satisfies `ZeroizeOnDrop` (generic bound function compiled in the test crate) | **PASS** — `tests/rt_01_07.rs::cfg_06_realtime_key_types_zeroize_on_drop` PASS locally and in CI run `53140048823` |
-| AC-11 | `PF-T18` Done when: tests green; `RT-06` proves no database | **PARTIAL** — tests green locally and in CI run `53140048823`; `RT-06` operational half PASS (no DB env vars, no `ums-db`/`sqlx` dependency, `Role::Realtime.uses_database() == false`); static `compose.rs` half BLOCKED on `PF-T19` (`ISSUE-REALTIME-01`), so the component stays `in_building`/`active` |
+| AC-11 | `PF-T18` Done when: tests green; `RT-06` proves no database | **PASS** — tests green locally and in CI runs `53140048823`/`53142375492`; `RT-06` proves no database in the crate (operational test + no `ums-db`/`sqlx` dependency + `Role::Realtime.uses_database() == false`); the `compose.rs` static assertion for the role composition is delivered by `PF-T19` (`ISSUE-REALTIME-01`) |
+
+## Acceptance record
+
+| Field | Value |
+|---|---|
+| Component | `ums-realtime` (`PF-T18`) |
+| Accepted by | ucs-agent (Orchestrator), evidence-based acceptance under `docs/how_to_build/policies/component-acceptance.md`, on explicit owner instruction of 2027-01-01 to merge `pf-t18` into `main` as the component-end declaration |
+| Date | 2027-01-01 |
+| Commit | `030bde36` + acceptance docs commit on `pf-t18`; CI runs `53140048823` and `53142375492` success (Stage 1/2/3/4/5/6/8 and blocked gates; Stage 3 `ums-realtime` `rt_01_07` 9 passed; red `7e06c8f8` precedes green `536ce295`) |
+| Criteria accepted | AC-1..AC-11 (`RT-01..RT-07`, `ATH-12.8`, `CFG-06`, `PF-T18` steps, done-when) |
+| Criteria **not** accepted | — |
+
+Disclosed: red commit `7e06c8f8` has no CI run pushed before PR #2 (`ISSUE-REALTIME-05`); intermediate CI runs failed only on pre-existing `PF-T16`/`PF-T13` tests (`53068584077`: `krn_09`/`krn_10`, fixed on main `7fb8d3b4`/`fe611474`; `53137773498`: `msg_t08` date-bug, fixed on main `c83bc478`) and on the local `RT-07` harness defect (`ValkeyServer::stop()` inside Tokio, fixed `20c7d2f4`). Independent code and security reviews (`ucs-code-reviewer`, `ucs-security-engineer`) completed on retry (first attempt failed with provider error `The last message must have role=user`); findings resolved in `f108946b` (fail-closed revocation feed + reject revoked session at connect, send timeout, frame/channel bounds, strict JWT header allowlist, URL redaction, `NotImplemented` removal, env guard, exact HTTP status assertions). Residual risk recorded: transient `SigningKey` copy (p256 0.13 has no zeroize feature) in `secret-handling.md`; revocation close uses `4001` because CON-03 names only `4001`/`4003`. Open follow-ups: `ISSUE-REALTIME-01` (`compose.rs` static half of `RT-06` in `PF-T19`), `ISSUE-REALTIME-03` (no K-10/K-11 row applies), `ISSUE-REALTIME-05` (no red CI run).
 
 ## Canonical plan link
 

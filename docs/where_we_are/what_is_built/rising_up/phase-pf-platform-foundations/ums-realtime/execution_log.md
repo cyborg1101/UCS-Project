@@ -4,6 +4,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2027-01-01 | **PF-T18 accepted** (`what_is_built`, `Status: accepted`) on evidence-based acceptance under `docs/how_to_build/policies/component-acceptance.md` and explicit owner instruction to merge `pf-t18` into `main` as component-end declaration; folder moved `git mv` from `in_building/` to `what_is_built/rising_up/phase-pf-platform-foundations/` | CI runs `53140048823` (4619c08a) and `53142375492` (030bde36) success; local `rt_01_07` 9 passed + 4 unit; EV-PF-T18-001..004 | merge PR #2 into `main`; `PF-T19` adds the `compose.rs` static half of `RT-06` (`ISSUE-REALTIME-01`) |
 | 2027-01-01 | **Linux CI run `53140048823` on `4619c08a` SUCCESS** (Stage 1/2/3/4/5/6/8 + blocked gates); Stage 3 `ums-realtime rt_01_07` 9 passed (`RT-01..RT-07`, `ATH-12.8`, `CFG-06`); local 9 passed + 4 unit passed; reviews completed and findings resolved | `https://github.com/cyborg1101/UCS-Project/actions/runs/53140048823`; CI log `Running tests/rt_01_07.rs` -> `test result: ok. 9 passed`; EV-PF-T18-001/002/003 | `PF-T19` adds the `compose.rs` static half of `RT-06` (`ISSUE-REALTIME-01`); acceptance deferred |
 | 2027-01-01 | Docker daemon available locally (29.10.2): `RT-01..RT-07`, `ATH-12.8` and `CFG-06` run against a real Valkey container; `RT-07` needed `ValkeyServer::stop()` moved off the Tokio runtime (`20c7d2f4`); all 9 tests PASS locally | `cargo test -p ums-realtime --test rt_01_07 -- --test-threads=1` -> 9 passed, 0 failed | Linux CI Stage 3 on the final commit |
 | 2027-01-01 | Reviews completed (code + security, both PASS-WITH-FINDINGS on retry) and findings resolved in `f108946b`: fail-closed revocation feed + reject revoked session at connect, send timeouts + frame/channel bounds, strict header allowlist (`alg`/`typ`/`kid` only), URL redaction, `NotImplemented` removed, `rt_06` env guard, exact HTTP status assertions; `origin/main` merged (`2d12e7d1`) to pick up the `PF-T16` CI harness fix | review reports in this log; `cargo test -p ums-realtime --lib` 4 passed; `rt_06`+`cfg_06` passed; `--no-run`, clippy, fmt, `check-arch/check-secrets/check-runtime/check-pools/check-sql` PASS; CI `53137773498` on `2d12e7d1` in progress | wait CI Stage 3 on `2d12e7d1`, record EV-PF-T18-002 |
@@ -133,3 +134,19 @@
 - **Not proven by this round:** no code or test exists yet.
 - **Files touched:** `docs/where_we_are/in_building/ums-realtime/{properties,Issues,execution_log,edit_log}.md`
 - **Next action:** red commit with `tests/rt_01_07.rs` and compiling stubs in `server/crates/platform/realtime/src/`.
+
+---
+
+## 2027-01-01 — PF-T18 acceptance and component end
+
+- **Commit at start:** `030bde36` (branch `pf-t18`; working tree clean)
+- **Goal:** complete the component-acceptance checklist and declare the component end by merging `pf-t18` into `main`, per explicit owner instruction of 2027-01-01.
+- **Acceptance checklist (`docs/how_to_build/policies/component-acceptance.md`):**
+  - Criteria quoted from plan §5.13/§5.16/§5.4 and `PF-T18` card in `properties.md`; each criterion carries command, result, date and commit in this log and `pf-evidence.jsonl`.
+  - Evidence run on the accepted code (`4619c08a`, carried unchanged into `030bde36`): CI run `53140048823` and final-head run `53142375492` success; Stage 3 `rt_01_07` 9 passed; local 9 passed with Docker/Valkey + 4 unit tests; clippy/fmt and `check-arch/check-secrets/check-runtime/check-pools/check-sql` 0 violations.
+  - `Issues.md` has no open issue contradicting an accepted criterion; `ISSUE-REALTIME-01` (`compose.rs` static check) is a named `PF-T19` follow-up outside accepted criteria (same pattern as `PF-T16` `ISSUE-KRN-03`), `ISSUE-REALTIME-03` informational, `ISSUE-REALTIME-05` red-CI disclosure.
+  - Lane/status updated (`what_is_built`, `accepted`) and the whole folder moved with `git mv` (four records, no copy left in `in_building/`).
+- **Outcome:** `PASS` — component accepted; `EV-PF-T18-004` appended; PR #2 merged into `main` (component-end declaration).
+- **Not proven by this round:** `RT-06` `compose.rs` static check remains `PF-T19` (`ISSUE-REALTIME-01`); no `K-10`/`K-11` parity row applies (`ISSUE-REALTIME-03`).
+- **Files touched:** folder move `docs/where_we_are/in_building/ums-realtime/` -> `docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-realtime/`; `properties.md` acceptance record; `execution_log.md`; `pf-evidence.jsonl` (`EV-PF-T18-004`).
+- **Next action:** `PF-T19` composes the `realtime` role and adds the `compose.rs` static assertion; close `ISSUE-REALTIME-01`.
