@@ -97,13 +97,15 @@ impl JtiStore for DpopJtiStore {
         }
         let ttl = Ttl::new(ttl).map_err(|error| JtiError::Unavailable(error.to_string()))?;
 
-        // Valkey is an acceleration layer only: it may reject early, but its
-        // answer never replaces the authoritative PostgreSQL record (`P-03`).
-        let mut cache_already_used = false;
+        // Valkey is an acceleration layer only: a key already present means the
+        // `jti` was used within the retention window, so the answer is "not a
+        // first use" without a PostgreSQL round trip. A successful `SET NX` is
+        // never an accept: PostgreSQL decides (`P-03`).
         if let Some(cache) = self.cache.as_ref() {
             let key = cache_key(tenant, jti)?;
             match cache.set_nx_ex(&key, b"1", ttl).await {
-                Ok(first) => cache_already_used = !first,
+                Ok(true) => {}
+                Ok(false) => return Ok(false),
                 Err(error) => {
                     tracing::warn!(
                         %error,
@@ -113,9 +115,9 @@ impl JtiStore for DpopJtiStore {
             }
         }
 
-        // PostgreSQL is the sole source of truth: record the use on every call,
-        // even when Valkey already answered (`SAD` §15.1 "stored in Valkey and
-        // in identity.dpop_jti_used").
+        // PostgreSQL is the sole source of truth: record the use even when
+        // Valkey answered (`SAD` §15.1 "stored in Valkey and in
+        // identity.dpop_jti_used").
         let ctx = TxContext {
             tenant_id: *tenant,
             user_id: None,
@@ -135,9 +137,6 @@ impl JtiStore for DpopJtiStore {
         })
         .await
         .map_err(|error| JtiError::Db(error.to_string()))?;
-        if cache_already_used {
-            return Ok(false);
-        }
         Ok(inserted == 1)
     }
 }
