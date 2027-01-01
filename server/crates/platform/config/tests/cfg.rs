@@ -466,6 +466,7 @@ async fn cfg_09_exposure_paths_do_not_leak_canary() {
             user: "app_tenancy".to_string(),
             password: Secret::new(canary.as_bytes().to_vec()),
         }),
+        middleware: ums_config::MiddlewareSettings::default(),
     };
     let capture = Capture::default();
     let subscriber = tracing_subscriber::fmt()

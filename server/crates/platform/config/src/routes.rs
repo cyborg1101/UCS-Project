@@ -1,26 +1,28 @@
 //! Route-group classification read by the `ums-server` middleware (`PF-T17`).
 //!
 //! The exam group decides the reserved part of the concurrency quota
-//! (`DEC-PF-16`, SAD v3.2 §5.2, §7.1) and the upload group decides the 25 MB body
-//! limit (SAD v3.2 §5.2, §11.2). Both are configuration, never a hard-coded path
-//! inside the middleware.
+//! (`DEC-PF-16`, `DEC-PF-18`, SAD v3.2 §5.2, §7.1) and the upload group decides the
+//! 25 MB body limit (`DEC-PF-20`, SAD v3.2 §5.2, §11.2). Both are configuration,
+//! never a hard-coded path inside the middleware.
 //!
-//! trace: PF-T17, KRN-04, KRN-08, DEC-PF-16, SAD-5.2, SAD-7.1
+//! trace: PF-T17, KRN-04, KRN-08, DEC-PF-16, DEC-PF-18, DEC-PF-20, SAD-5.2, SAD-7.1
 
-use crate::ConfigError;
+use crate::settings::ConfigError;
 
-/// SAD v3.2 §7.1 exam group: `/sync/v1` and `/bff/v1/exam/*` (the unlock key is
-/// `/bff/v1/exam/{id}/key` and delivery is a `/sync/v1` path, both below these).
+/// SAD v3.2 §7.1 exam group (`DEC-PF-18`): `/sync/v1` and `/bff/v1/exam/*` (the
+/// unlock key is `/bff/v1/exam/{id}/key`; the SAD's unnamed "delivery" route is
+/// assumed under `/sync/v1`).
 pub const DEFAULT_EXAM_PREFIXES: [&str; 2] = ["/sync/v1", "/bff/v1/exam/"];
 
-/// The SAD fixes no upload route; the list is configuration and this default is a
-/// placeholder until the files/payment contracts land (`ISSUE-PF17-02`).
-pub const DEFAULT_UPLOAD_PREFIXES: [&str; 1] = ["/api/v1/files"];
+/// Upload prefixes of the 25 MB limit (`DEC-PF-20`). The SAD names no upload
+/// route: this is the approved working value to confirm against the real files
+/// endpoints (`ISSUE-PF17-02`).
+pub const DEFAULT_UPLOAD_PREFIXES: [&str; 2] = ["/api/v1/files/", "/bff/v1/files/"];
 
 /// Environment key overriding [`DEFAULT_EXAM_PREFIXES`] (comma-separated prefixes).
-pub const EXAM_PREFIXES_KEY: &str = "UCS_EXAM_ROUTE_PREFIXES";
+pub const EXAM_PREFIXES_KEY: &str = "UMS_EXAM_ROUTE_PREFIXES";
 /// Environment key overriding [`DEFAULT_UPLOAD_PREFIXES`] (comma-separated prefixes).
-pub const UPLOAD_PREFIXES_KEY: &str = "UCS_UPLOAD_ROUTE_PREFIXES";
+pub const UPLOAD_PREFIXES_KEY: &str = "UMS_UPLOAD_ROUTE_PREFIXES";
 
 /// The configured route prefixes of the two middleware route groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,7 +50,8 @@ impl RouteGroups {
     /// Build the groups from explicit prefix lists; every prefix must start with `/`.
     ///
     /// # Errors
-    /// Returns [`ConfigError::InvalidValue`] naming the offending list.
+    /// Returns [`ConfigError::InvalidValue`] naming `key` when a list is empty or
+    /// carries a prefix that does not start with `/`.
     pub fn new(
         key: &str,
         exam_prefixes: impl IntoIterator<Item = String>,
@@ -60,17 +63,21 @@ impl RouteGroups {
         })
     }
 
-    /// Read the groups from environment values (`UCS_EXAM_ROUTE_PREFIXES`,
-    /// `UCS_UPLOAD_ROUTE_PREFIXES`); an absent key keeps the SAD default.
+    /// Read the groups from environment values (`UMS_EXAM_ROUTE_PREFIXES`,
+    /// `UMS_UPLOAD_ROUTE_PREFIXES`); an absent key keeps the decision default.
     ///
     /// # Errors
     /// Returns [`ConfigError::InvalidValue`] when a list is present but empty or
-    /// carries a prefix that does not start with `/`.
-    pub fn from_env<F>(get: F) -> Result<Self, ConfigError>
+    /// carries a prefix that does not start with `/`; the value is never echoed.
+    pub fn from_env<F>(get: &F) -> Result<Self, ConfigError>
     where
         F: Fn(&str) -> Option<String>,
     {
-        let exam = list_or_default(get(EXAM_PREFIXES_KEY), EXAM_PREFIXES_KEY, &DEFAULT_EXAM_PREFIXES)?;
+        let exam = list_or_default(
+            get(EXAM_PREFIXES_KEY),
+            EXAM_PREFIXES_KEY,
+            &DEFAULT_EXAM_PREFIXES,
+        )?;
         let upload = list_or_default(
             get(UPLOAD_PREFIXES_KEY),
             UPLOAD_PREFIXES_KEY,
@@ -153,7 +160,7 @@ fn list_or_default(
 }
 
 /// A path belongs to a prefix when it equals it, or continues it at a `/`
-/// boundary (a prefix ending in `/` continues directly).
+/// boundary (a prefix that already ends in `/` continues directly).
 fn path_matches(path: &str, prefix: &str) -> bool {
     if path == prefix {
         return true;
@@ -174,9 +181,9 @@ mod tests {
         RouteGroups, DEFAULT_EXAM_PREFIXES, DEFAULT_UPLOAD_PREFIXES, EXAM_PREFIXES_KEY,
         UPLOAD_PREFIXES_KEY,
     };
-    use crate::ConfigError;
+    use crate::settings::ConfigError;
 
-    // trace: PF-T17, KRN-04, DEC-PF-16, SAD-7.1
+    // trace: PF-T17, KRN-04, DEC-PF-16, DEC-PF-18, SAD-7.1
     #[test]
     fn default_exam_group_matches_sad_7_1_prefixes() {
         let groups = RouteGroups::default();
@@ -190,21 +197,22 @@ mod tests {
         assert!(!groups.is_exam("/api/v1/probe"));
     }
 
-    // trace: PF-T17, KRN-08, SAD-5.2
+    // trace: PF-T17, KRN-08, DEC-PF-20, SAD-5.2
     #[test]
-    fn default_upload_group_is_configured_and_matched_on_a_boundary() {
+    fn default_upload_group_is_the_approved_working_value() {
         let groups = RouteGroups::default();
         assert_eq!(groups.upload_prefixes(), DEFAULT_UPLOAD_PREFIXES);
-        assert!(groups.is_upload("/api/v1/files"));
         assert!(groups.is_upload("/api/v1/files/upload"));
-        assert!(!groups.is_upload("/api/v1/filesx"));
+        assert!(groups.is_upload("/bff/v1/files/receipt"));
+        assert!(!groups.is_upload("/api/v1/files"));
+        assert!(!groups.is_upload("/api/v1/filesx/upload"));
         assert!(!groups.is_upload("/api/v1/probe"));
     }
 
-    // trace: PF-T17, KRN-04, KRN-08
+    // trace: PF-T17, KRN-04, KRN-08, DEC-PF-18, DEC-PF-20
     #[test]
     fn environment_overrides_replace_the_defaults() {
-        let groups = RouteGroups::from_env(|key| match key {
+        let groups = RouteGroups::from_env(&|key| match key {
             EXAM_PREFIXES_KEY => Some("/exam-probe, /bff/v1/exam/".to_string()),
             UPLOAD_PREFIXES_KEY => Some("/api/v1/uploads".to_string()),
             _ => None,
@@ -218,22 +226,24 @@ mod tests {
         assert!(groups.is_upload("/api/v1/uploads/1"));
         assert!(!groups.is_exam("/sync/v1"));
 
-        let defaulted = RouteGroups::from_env(|_| None).expect("defaults apply");
+        let defaulted = RouteGroups::from_env(&|_| None).expect("defaults apply");
         assert_eq!(defaulted, RouteGroups::default());
     }
 
     // trace: PF-T17, CFG-05, SAD-11.1
     #[test]
     fn invalid_prefix_lists_are_rejected_without_echoing_the_value() {
-        let err = RouteGroups::from_env(|key| match key {
+        let err = RouteGroups::from_env(&|key| match key {
             EXAM_PREFIXES_KEY => Some("sync/v1".to_string()),
             _ => None,
         })
         .expect_err("a prefix without a leading slash is rejected");
-        assert!(matches!(err, ConfigError::InvalidValue { ref key, .. } if key == EXAM_PREFIXES_KEY));
+        assert!(
+            matches!(err, ConfigError::InvalidValue { ref key, .. } if key == EXAM_PREFIXES_KEY)
+        );
         assert!(!err.to_string().contains("sync/v1"));
 
-        let empty = RouteGroups::from_env(|key| match key {
+        let empty = RouteGroups::from_env(&|key| match key {
             UPLOAD_PREFIXES_KEY => Some("  ,  ".to_string()),
             _ => None,
         })

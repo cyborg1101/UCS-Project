@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
+use crate::middleware::MiddlewareSettings;
 use crate::secret::Secret;
 
 /// The six `UMS_ROLE` values (SAD §7).
@@ -116,6 +117,9 @@ pub struct Settings {
     pub pools_file: Option<PathBuf>,
     /// Database settings; `None` for `realtime`.
     pub db: Option<DbSettings>,
+    /// The `PF-T17` middleware settings group (`DEC-PF-18`, `DEC-PF-20`, `DEC-PF-21`):
+    /// route groups and request timeout.
+    pub middleware: MiddlewareSettings,
 }
 
 impl fmt::Debug for Settings {
@@ -124,6 +128,7 @@ impl fmt::Debug for Settings {
             .field("role", &self.role)
             .field("pools_file", &self.pools_file)
             .field("db", &self.db)
+            .field("middleware", &self.middleware)
             .finish()
     }
 }
@@ -242,11 +247,14 @@ pub async fn load_with<F>(
 where
     F: Fn(&str) -> Option<String>,
 {
+    let middleware = MiddlewareSettings::from_env(&get)?;
+
     if !role.uses_database() {
         return Ok(Settings {
             role,
             pools_file: None,
             db: None,
+            middleware,
         });
     }
 
@@ -294,6 +302,7 @@ where
             user,
             password,
         }),
+        middleware,
     })
 }
 

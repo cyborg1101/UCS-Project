@@ -25,7 +25,7 @@ use ums_authn::{
 use ums_cache::{LocalLru, RateLimitConfig, RateLimiter, SystemClock};
 use ums_config::Secret;
 use ums_observability::metrics::Metrics;
-use ums_server::middleware::{stack, MiddlewareDeps, MiddlewareSettings};
+use ums_server::middleware::{stack, MiddlewareDeps, StackSettings};
 use ums_test_kit::issuer::TestIssuer;
 use uuid::Uuid;
 
@@ -256,11 +256,7 @@ pub struct Harness {
 }
 
 /// Wrap `router` with the stack using `settings` and `rate_limits`.
-pub fn harness(
-    router: Router,
-    settings: MiddlewareSettings,
-    rate_limits: RateLimitConfig,
-) -> Harness {
+pub fn harness(router: Router, settings: StackSettings, rate_limits: RateLimitConfig) -> Harness {
     let bed = TestBed::new();
     let metrics = Arc::new(Metrics::new());
     let rate_limiter = Arc::new(RateLimiter::new(
@@ -298,6 +294,14 @@ impl Reply {
         self.headers.get(name).and_then(|value| value.to_str().ok())
     }
 
+    /// The `code` field of the `problem+json` body (`DEC-PF-19`).
+    pub fn problem_code(&self) -> Option<String> {
+        let body: serde_json::Value = serde_json::from_str(&self.body).ok()?;
+        body.get("code")
+            .and_then(|code| code.as_str())
+            .map(str::to_string)
+    }
+
     /// True when the response is `application/problem+json` with the seven
     /// RFC 9457 fields of SAD v3.2 §11.1.
     pub fn is_problem_json(&self) -> bool {
@@ -313,9 +317,17 @@ impl Reply {
             Some(object) => object,
             None => return false,
         };
-        ["type", "title", "status", "detail", "instance", "code", "correlation_id"]
-            .iter()
-            .all(|field| object.contains_key(*field))
+        [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "correlation_id",
+        ]
+        .iter()
+        .all(|field| object.contains_key(*field))
     }
 }
 

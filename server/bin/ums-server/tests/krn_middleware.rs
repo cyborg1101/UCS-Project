@@ -22,7 +22,7 @@ use serde_json::json;
 use tokio::sync::{watch, Barrier};
 use ums_cache::{RateLimitClass, RateLimitConfig};
 use ums_server::middleware::tenant::TenantContext;
-use ums_server::middleware::MiddlewareSettings;
+use ums_server::middleware::StackSettings;
 
 async fn ok() -> &'static str {
     "ok"
@@ -38,7 +38,11 @@ fn body_request(method: &str, path: &str, len: usize) -> Request<Body> {
         .expect("request builds")
 }
 
-fn with_header(mut request: Request<Body>, name: &'static str, value: &'static str) -> Request<Body> {
+fn with_header(
+    mut request: Request<Body>,
+    name: &'static str,
+    value: &'static str,
+) -> Request<Body> {
     request
         .headers_mut()
         .insert(name, HeaderValue::from_static(value));
@@ -66,17 +70,21 @@ async fn krn_04_257th_non_exam_request_gets_503_while_an_exam_route_is_still_ser
     let release = Arc::new(release);
     let router = Router::new()
         .route("/api/v1/probe", get(hold))
+        .route("/api/v1/ping", get(ok))
         .route("/sync/v1/probe", get(ok))
         .with_state(HoldState {
             entered: entered.clone(),
             release: release.clone(),
         });
 
-    let mut settings = MiddlewareSettings::default();
-    settings.public_prefixes = vec![
-        "/api/v1/probe".to_string(),
-        "/sync/v1/probe".to_string(),
-    ];
+    let settings = StackSettings {
+        public_prefixes: vec![
+            "/api/v1/probe".to_string(),
+            "/api/v1/ping".to_string(),
+            "/sync/v1/probe".to_string(),
+        ],
+        ..StackSettings::default()
+    };
     let harness = harness(router, settings, RateLimitConfig::new());
 
     // 256 concurrent non-exam requests hold every general permit (DEC-PF-16).
@@ -93,6 +101,11 @@ async fn krn_04_257th_non_exam_request_gets_503_while_an_exam_route_is_still_ser
     assert_eq!(refused.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refused.header("retry-after"), Some("1"));
     assert!(refused.is_problem_json(), "the 503 body is problem+json");
+    assert_eq!(
+        refused.problem_code().as_deref(),
+        Some("KERNEL-004"),
+        "DEC-PF-19: the quota refusal carries the registered code"
+    );
 
     // The exam group keeps its 256 reserved permits while the general pool is full.
     let exam = send(&harness.app, harness.bed.anonymous("GET", "/sync/v1/probe")).await;
@@ -107,8 +120,12 @@ async fn krn_04_257th_non_exam_request_gets_503_while_an_exam_route_is_still_ser
         let reply = task.await.expect("probe task");
         assert_eq!(reply.status, StatusCode::OK, "every held request completes");
     }
-    let after = send(&harness.app, harness.bed.anonymous("GET", "/api/v1/probe")).await;
-    assert_eq!(after.status, StatusCode::OK, "permits return once the requests end");
+    let after = send(&harness.app, harness.bed.anonymous("GET", "/api/v1/ping")).await;
+    assert_eq!(
+        after.status,
+        StatusCode::OK,
+        "a general permit returns once the held requests end"
+    );
 }
 
 // trace: PF-T17, KRN-05, SAD-7.5, S-09
@@ -121,11 +138,10 @@ async fn krn_05_a_handler_panic_returns_500_increments_the_metric_and_the_proces
     let router = Router::new()
         .route("/api/v1/panic", get(panics))
         .route("/api/v1/probe", get(ok));
-    let mut settings = MiddlewareSettings::default();
-    settings.public_prefixes = vec![
-        "/api/v1/panic".to_string(),
-        "/api/v1/probe".to_string(),
-    ];
+    let settings = StackSettings {
+        public_prefixes: vec!["/api/v1/panic".to_string(), "/api/v1/probe".to_string()],
+        ..StackSettings::default()
+    };
     let harness = harness(router, settings, RateLimitConfig::new());
 
     let first = send(&harness.app, harness.bed.anonymous("GET", "/api/v1/panic")).await;
@@ -134,6 +150,11 @@ async fn krn_05_a_handler_panic_returns_500_increments_the_metric_and_the_proces
     assert!(
         !first.body.contains("deliberate probe panic"),
         "the panic message must never reach the response body (S-09)"
+    );
+    assert_eq!(
+        first.problem_code().as_deref(),
+        Some(""),
+        "no error code is assigned to a 500 yet (ISSUE-PF17-01)"
     );
     assert_eq!(harness.metrics.captured_panics_total(), 1);
     assert!(
@@ -161,7 +182,7 @@ async fn krn_05_a_handler_panic_returns_500_increments_the_metric_and_the_proces
 async fn krn_06_an_unauthenticated_request_consumes_nothing_from_the_rate_limit() {
     let router = Router::new().route("/api/v1/probe", get(ok).post(ok));
     let rate_limits = RateLimitConfig::new().with_override(TENANT_A, RateLimitClass::Api, 2);
-    let harness = harness(router, MiddlewareSettings::default(), rate_limits);
+    let harness = harness(router, StackSettings::default(), rate_limits);
 
     let unauthenticated = send(&harness.app, harness.bed.anonymous("GET", "/api/v1/probe")).await;
     assert_eq!(
@@ -183,6 +204,7 @@ async fn krn_06_an_unauthenticated_request_consumes_nothing_from_the_rate_limit(
     let limited = send(&harness.app, harness.bed.builder("GET", "/api/v1/probe")).await;
     assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
     assert!(limited.is_problem_json(), "the 429 body is problem+json");
+    assert_eq!(limited.problem_code().as_deref(), Some("KERNEL-003"));
     let retry_after: u32 = limited
         .header("retry-after")
         .expect("Retry-After on 429 (SAD §11.3)")
@@ -198,12 +220,21 @@ async fn krn_08_a_body_over_the_limit_is_rejected_with_413_problem_json() {
         .route("/api/v1/probe", post(ok))
         .route("/bff/v1/probe", post(ok))
         .route("/api/v1/files/upload", post(ok));
-    let harness = harness(router, MiddlewareSettings::default(), RateLimitConfig::new());
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
 
     // 1 MB for /api: one byte over is rejected before authentication runs.
-    let over_api = send(&harness.app, body_request("POST", "/api/v1/probe", 1_048_577)).await;
+    let over_api = send(
+        &harness.app,
+        body_request("POST", "/api/v1/probe", 1_048_577),
+    )
+    .await;
     assert_eq!(over_api.status, StatusCode::PAYLOAD_TOO_LARGE);
     assert!(over_api.is_problem_json(), "the 413 body is problem+json");
+    assert_eq!(
+        over_api.problem_code().as_deref(),
+        Some("KERNEL-002"),
+        "DEC-PF-19: the body-limit refusal carries the registered code"
+    );
     assert!(
         over_api.header("x-correlation-id").is_some(),
         "the correlation id is echoed on a middleware rejection"
@@ -211,7 +242,11 @@ async fn krn_08_a_body_over_the_limit_is_rejected_with_413_problem_json() {
 
     // The limit is inclusive: exactly 1 MB passes the body layer and then meets
     // authentication (401), so it is not a 413.
-    let at_api_limit = send(&harness.app, body_request("POST", "/api/v1/probe", 1_048_576)).await;
+    let at_api_limit = send(
+        &harness.app,
+        body_request("POST", "/api/v1/probe", 1_048_576),
+    )
+    .await;
     assert_eq!(at_api_limit.status, StatusCode::UNAUTHORIZED);
 
     // 256 KB for /bff.
@@ -239,7 +274,7 @@ async fn krn_08_a_body_over_the_limit_is_rejected_with_413_problem_json() {
 #[tokio::test]
 async fn idm_07_a_write_without_an_idempotency_key_is_rejected_with_problem_json() {
     let router = Router::new().route("/api/v1/item", get(ok).post(ok).patch(ok).delete(ok));
-    let harness = harness(router, MiddlewareSettings::default(), RateLimitConfig::new());
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
 
     for method in ["POST", "PATCH", "DELETE"] {
         let reply = send(&harness.app, harness.bed.builder(method, "/api/v1/item")).await;
@@ -249,6 +284,11 @@ async fn idm_07_a_write_without_an_idempotency_key_is_rejected_with_problem_json
             "{method} without Idempotency-Key"
         );
         assert!(reply.is_problem_json(), "the 400 body is problem+json");
+        assert_eq!(
+            reply.problem_code().as_deref(),
+            Some("KERNEL-001"),
+            "DEC-PF-19: a missing Idempotency-Key carries the registered code"
+        );
     }
 
     let blank = with_header(
@@ -283,8 +323,10 @@ async fn idm_07_a_write_without_an_idempotency_key_is_rejected_with_problem_json
 #[tokio::test]
 async fn correlation_id_is_reused_when_valid_and_replaced_otherwise() {
     let router = Router::new().route("/api/v1/probe", get(ok));
-    let mut settings = MiddlewareSettings::default();
-    settings.public_prefixes = vec!["/api/v1/probe".to_string()];
+    let settings = StackSettings {
+        public_prefixes: vec!["/api/v1/probe".to_string()],
+        ..StackSettings::default()
+    };
     let harness = harness(router, settings, RateLimitConfig::new());
 
     let valid = with_header(
@@ -321,7 +363,7 @@ async fn tenant_comes_from_the_verified_token_and_never_from_a_client_header() {
     }
 
     let router = Router::new().route("/api/v1/tenant", get(tenant_probe));
-    let harness = harness(router, MiddlewareSettings::default(), RateLimitConfig::new());
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
 
     let spoofed = with_header(
         harness.bed.builder("GET", "/api/v1/tenant"),
@@ -341,9 +383,11 @@ async fn tenant_comes_from_the_verified_token_and_never_from_a_client_header() {
 #[tokio::test]
 async fn a_nonce_challenge_returns_401_with_a_fresh_dpop_nonce_header() {
     let router = Router::new().route("/api/v1/probe", get(ok));
-    let harness = harness(router, MiddlewareSettings::default(), RateLimitConfig::new());
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
 
-    let token = harness.bed.token_for(uuid::Uuid::parse_str(TENANT_A).expect("tenant"));
+    let token = harness
+        .bed
+        .token_for(uuid::Uuid::parse_str(TENANT_A).expect("tenant"));
     let stale_proof = harness
         .bed
         .issuer
@@ -374,22 +418,32 @@ async fn a_nonce_challenge_returns_401_with_a_fresh_dpop_nonce_header() {
     );
 }
 
-// trace: PF-T17, SAD-7.5, SAD-13.3
+// trace: PF-T17, DEC-PF-21, SAD-7.5, SAD-13.3
 #[tokio::test]
-async fn a_handler_that_exceeds_the_request_timeout_gets_503_with_retry_after() {
+async fn a_handler_that_exceeds_the_request_timeout_gets_504_with_the_timeout_code() {
     async fn slow() -> &'static str {
         tokio::time::sleep(Duration::from_secs(5)).await;
         "too late"
     }
 
     let router = Router::new().route("/api/v1/slow", get(slow));
-    let mut settings = MiddlewareSettings::default();
-    settings.public_prefixes = vec!["/api/v1/slow".to_string()];
-    settings.request_timeout = Duration::from_millis(50);
+    let settings = StackSettings {
+        public_prefixes: vec!["/api/v1/slow".to_string()],
+        config: ums_config::MiddlewareSettings::new(
+            ums_config::RouteGroups::default(),
+            Duration::from_millis(50),
+        ),
+        ..StackSettings::default()
+    };
     let harness = harness(router, settings, RateLimitConfig::new());
 
     let reply = send(&harness.app, harness.bed.anonymous("GET", "/api/v1/slow")).await;
-    assert_eq!(reply.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        reply.status,
+        StatusCode::GATEWAY_TIMEOUT,
+        "DEC-PF-21: a timed-out request answers 504"
+    );
     assert!(reply.is_problem_json());
-    assert_eq!(reply.header("retry-after"), Some("1"));
+    assert_eq!(reply.problem_code().as_deref(), Some("KERNEL-005"));
+    assert!(reply.header("x-correlation-id").is_some());
 }

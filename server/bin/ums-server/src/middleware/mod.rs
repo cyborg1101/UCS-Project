@@ -10,31 +10,31 @@
 //! trace: PF-T17, KRN-04, KRN-05, KRN-06, KRN-07, KRN-08, IDM-07, DEC-PF-16, ADR-52
 #![forbid(unsafe_code)]
 
+pub mod authn;
+pub mod body_limit;
 pub mod correlation;
+pub mod idempotency;
+pub mod panic_capture;
+pub mod problem;
 pub mod quota;
+pub mod rate_limit;
 pub mod stack;
 pub mod tenant;
+pub mod timeout;
 
-pub use stack::{stack, MiddlewareDeps, MiddlewareSettings};
-
-use std::time::Duration;
+pub use stack::{stack, MiddlewareDeps, StackSettings};
 
 /// Body-size limit for `/api` and `/sync` (SAD v3.2 §5.2, §11.2): 1 MB.
 pub const BODY_LIMIT_API_BYTES: usize = 1_048_576;
 /// Body-size limit for `/bff` (SAD v3.2 §5.2, §11.2): 256 KB.
 pub const BODY_LIMIT_BFF_BYTES: usize = 262_144;
-/// Body-size limit for the upload group (SAD v3.2 §5.2, §11.2): 25 MB.
+/// Body-size limit for the upload group (SAD v3.2 §5.2, §11.2; `DEC-PF-20`): 25 MB.
 pub const BODY_LIMIT_UPLOAD_BYTES: usize = 26_214_400;
 
 /// Concurrency quota per instance (`DEC-PF-16`, SAD v3.2 §5.2, §7.1): 512 in-flight.
 pub const CONCURRENCY_QUOTA_TOTAL: usize = 512;
 /// Of those, reserved for the exam group (`DEC-PF-16`): 256.
 pub const EXAM_QUOTA_RESERVED: usize = 256;
-
-/// Default request timeout: the maximum configurable `statement_timeout` of SAD
-/// v3.2 §13.3 (30 s). There is no other numeric source for a request timeout, so
-/// the middleware keeps the database ceiling and never outlives it.
-pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// `Retry-After` value sent with a `503` (SAD v3.2 §11.3 headers row).
 pub const RETRY_AFTER_SECONDS: &str = "1";

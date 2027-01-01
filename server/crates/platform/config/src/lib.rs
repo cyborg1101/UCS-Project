@@ -3,11 +3,13 @@
 #![forbid(unsafe_code)]
 #![allow(unused_crate_dependencies)]
 
+pub mod middleware;
 pub mod openbao;
 pub mod routes;
 pub mod secret;
 pub mod settings;
 
+pub use middleware::MiddlewareSettings;
 pub use openbao::OpenBaoSource;
 pub use routes::RouteGroups;
 pub use secret::Secret;

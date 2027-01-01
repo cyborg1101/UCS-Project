@@ -7,50 +7,35 @@ Global issue status is owned by `where_we_are/remediation/MASTER_REMEDIATION_TRA
 
 ## Open
 
-### ISSUE-PF17-01 — Platform middleware error codes are not in the error registry
+### ISSUE-PF17-01 — The `500` internal-error refusal has no registered error code
 
 | Field | Value |
 |---|---|
 | ID | `ISSUE-PF17-01` |
-| Severity | `Medium` |
+| Severity | `Low` |
 | Status | `OPEN` |
-| Impact | `contracts/errors/error-codes.json` still holds only the `EXAM-012` format exemplar, so the middleware rejections (`400` missing `Idempotency-Key`, `413` body too large, `429` rate limited, `503` quota/timeout, `500` internal) carry `"code": ""` in the `problem+json` body, exactly as `ums_problem::Problem::internal` already does. A client that switches on `code` cannot tell the `503` causes apart. |
-| Evidence | `contracts/errors/error-codes.json` (`codes` has one entry); `server/bin/ums-server/src/middleware/problem.rs`; `server/crates/platform/problem/src/lib.rs:188-204` |
-| Root cause | The registry has no assigned platform code; assigning one needs a code number and an Arabic `title_ar` (registry rule 4), which is an owner/contract decision (`DR-01`: no code is invented). |
-| Master Tracker row | `docs/where_we_are/remediation/MASTER_REMEDIATION_TRACKER.md` (to be added with the other registry gaps ISSUE-KRN-02, ISSUE-IDEM-01, ISSUE-AUDIT-04) |
+| Impact | `DEC-PF-19` registered `KERNEL-001..005` for the `400`, `413`, `429`, `503` and `504` refusals (each now carries its code and Arabic `title_ar` in the `problem+json` body). The `500` returned by the panic-capture layer is still `ums_problem::Problem::internal`, which carries `"code": ""`; a client switching on `code` cannot separate a captured panic from another internal failure. |
+| Evidence | `contracts/errors/error-codes.json` (`KERNEL-001..005`, no `500` code); `server/bin/ums-server/src/middleware/problem.rs` (`response` returns `Problem::internal` for `500`); `krn_middleware.rs` asserts the empty code |
+| Root cause | `DEC-PF-19` assigned five codes and none for `500`; no further code is invented (`DR-01`). |
+| Master Tracker row | — (residual of the closed registry gap) |
 
-**Resolution:** register the platform/idempotency codes in `contracts/errors/error-codes.json`, run `cargo xtask gen`, and map them in the middleware `problem` helper; prove it with a test asserting the `code` of each rejection.
-**Reopen condition:** the error-registry task (PF-T17/P1) assigns the codes.
+**Resolution:** an owner decision assigns a `5xx` kernel code (number and Arabic `title_ar`), `cargo xtask gen` regenerates the registry, and `problem::response` maps it.
+**Reopen condition:** an error-registry decision covers the `500` refusal.
 
-### ISSUE-PF17-02 — The SAD fixes no upload route path for the 25 MB body limit
+### ISSUE-PF17-02 — Upload route prefixes are working defaults (`DEC-PF-20`)
 
 | Field | Value |
 |---|---|
 | ID | `ISSUE-PF17-02` |
 | Severity | `Medium` |
 | Status | `OPEN` |
-| Impact | SAD v3.2 §5.2 fixes the sizes (1 MB `/api` and `/sync`, 256 KB `/bff`, 25 MB upload) but no source names an upload path. The upload group is therefore configuration (`ums_config::routes::RouteGroups`, `UCS_UPLOAD_ROUTE_PREFIXES`) with the placeholder default `/api/v1/files`; an upload route added under a different prefix would get the 1 MB limit until the list is configured. |
-| Evidence | `server/crates/platform/config/src/routes.rs` (`DEFAULT_UPLOAD_PREFIXES`); `docs/what_to_build/SAD/SAD_v3.2.md:430,1237`; `contracts/openapi/*.json` path objects are empty |
+| Impact | SAD v3.2 §5.2 fixes the sizes (1 MB `/api` and `/sync`, 256 KB `/bff`, 25 MB upload) but no source names an upload path. `DEC-PF-20` fixes the working defaults `/api/v1/files/` and `/bff/v1/files/` (`UCS_UPLOAD_ROUTE_PREFIXES`), so an upload route added under a different prefix would get the 1 MB limit until the list is configured. |
+| Evidence | `server/crates/platform/config/src/routes.rs` (`DEFAULT_UPLOAD_PREFIXES`); `DEC-PF-20`; `docs/what_to_build/SAD/SAD_v3.2.md:430,1237`; `contracts/openapi/*.json` path objects are empty |
 | Root cause | The files/payment upload contracts do not exist yet (PF has no business endpoint, `NI-02`). |
 | Master Tracker row | — (PF scope note) |
 
-**Resolution:** when the files or payment-notification upload route lands, set the confirmed prefix in `DEFAULT_UPLOAD_PREFIXES` (or through `UCS_UPLOAD_ROUTE_PREFIXES`) and add it to `krn_08`.
+**Resolution:** when the files or payment-notification upload route lands, confirm the prefix in `DEFAULT_UPLOAD_PREFIXES` (or through `UMS_UPLOAD_ROUTE_PREFIXES`) and add it to `krn_08`.
 **Reopen condition:** the files/payment contract names an upload path.
-
-### ISSUE-PF17-03 — Request-timeout value and status are not fixed by a source
-
-| Field | Value |
-|---|---|
-| ID | `ISSUE-PF17-03` |
-| Severity | `Low` |
-| Status | `OPEN` |
-| Impact | Plan §5.14 layer 9 requires a request timeout but neither the SAD nor the plan states a value or a status. The stack uses 30 s (the maximum configurable `statement_timeout` of SAD §13.3, so a request never outlives its database work) and answers `503` with `Retry-After: 1` (the SAD §12 overload shape) rather than `408`/`504`. A different owner choice changes one constant and one status. |
-| Evidence | `server/bin/ums-server/src/middleware/mod.rs` (`DEFAULT_REQUEST_TIMEOUT`), `server/bin/ums-server/src/middleware/timeout.rs`; `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.14 (no number); SAD v3.2 §13.3, §12 |
-| Root cause | Not established — no source decides it. |
-| Master Tracker row | — |
-
-**Resolution:** the owner confirms the timeout value and the status (or an ADR records them); adjust `DEFAULT_REQUEST_TIMEOUT` and the timeout layer, and `a_handler_that_exceeds_the_request_timeout_gets_503_with_retry_after`.
-**Reopen condition:** owner decision.
 
 ### ISSUE-PF17-04 — The `KRN-07` container half is BLOCKED on this host (no Docker)
 
@@ -116,4 +101,5 @@ Global issue status is owned by `where_we_are/remediation/MASTER_REMEDIATION_TRA
 
 | ID | Title | Closed by | Evidence | Commit | Date |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| `ISSUE-PF17-01` (registry gap) | Middleware error codes were absent from the registry | `DEC-PF-19`: `KERNEL-001..005` registered and regenerated | `contracts/errors/error-codes.json`; `problem::tests::each_middleware_status_maps_to_its_registered_kernel_code`; `KERNEL-001..005` asserted in `krn_middleware.rs`. The `500` residual is tracked above as the reopened `ISSUE-PF17-01` | `9a8ef8c8` (codes), green commit (mapping) | 2027-01-01 |
+| `ISSUE-PF17-03` | Request-timeout value and status | `DEC-PF-21`: 45 s (`UMS_REQUEST_TIMEOUT_MS`, max 75 000), `504` `KERNEL-005` | `server/crates/platform/config/src/middleware.rs`; `middleware::timeout`; `a_handler_that_exceeds_the_request_timeout_gets_504_with_the_timeout_code` | green commit | 2027-01-01 |

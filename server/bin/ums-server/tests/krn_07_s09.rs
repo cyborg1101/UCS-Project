@@ -46,10 +46,7 @@ fn krn_07_s09_rls_bypass_search_path_hijack_and_session_set_are_rejected() {
     // 1a. A connection with no tenant context sees no row and cannot insert.
     app.batch_execute("BEGIN").expect("begin");
     let visible: i64 = app
-        .query_one(
-            "SELECT count(*)::bigint FROM kernel.idempotency_key",
-            &[],
-        )
+        .query_one("SELECT count(*)::bigint FROM kernel.idempotency_key", &[])
         .expect("count without a tenant context")
         .get(0);
     assert_eq!(
@@ -203,12 +200,19 @@ fn krn_07_s09_rls_bypass_search_path_hijack_and_session_set_are_rejected() {
         )
         .expect("acquire_lease must resolve the real table")
         .get(0);
-    assert_eq!(epoch, Some(1), "the lease function works with a temp shadow present");
+    assert_eq!(
+        epoch,
+        Some(1),
+        "the lease function works with a temp shadow present"
+    );
     let shadow_rows: i64 = app
         .query_one("SELECT count(*)::bigint FROM pg_temp.leader_lease", &[])
         .expect("temp shadow count")
         .get(0);
-    assert_eq!(shadow_rows, 1, "the temp shadow must not receive the lease write");
+    assert_eq!(
+        shadow_rows, 1,
+        "the temp shadow must not receive the lease write"
+    );
     let real_rows: i64 = superuser
         .query_one(
             "SELECT count(*)::bigint FROM kernel.leader_lease WHERE name = 'krn07.lease'",
@@ -229,8 +233,11 @@ fn krn_07_s09_rls_bypass_search_path_hijack_and_session_set_are_rejected() {
     )
     .expect("simulate a session-level tenant context");
     app.batch_execute("BEGIN").expect("begin");
-    app.execute("SELECT set_config('app.tenant_id', $1, true)", &[&TENANT_AA])
-        .expect("transaction-local tenant context, as tenant_tx does");
+    app.execute(
+        "SELECT set_config('app.tenant_id', $1, true)",
+        &[&TENANT_AA],
+    )
+    .expect("transaction-local tenant context, as tenant_tx does");
     let own: i64 = app
         .query_one(
             "SELECT count(*)::bigint FROM kernel.idempotency_key WHERE key = 'krn07-key'",
@@ -250,7 +257,10 @@ fn krn_07_s09_rls_bypass_search_path_hijack_and_session_set_are_rejected() {
         )
         .expect("cross-tenant select under the transaction context")
         .get(0);
-    assert_eq!(other, 0, "the session-level value grants no cross-tenant read");
+    assert_eq!(
+        other, 0,
+        "the session-level value grants no cross-tenant read"
+    );
     app.batch_execute("COMMIT").expect("commit");
     let after: String = app
         .query_one("SELECT current_setting('app.tenant_id', true)", &[])

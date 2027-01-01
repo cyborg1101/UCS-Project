@@ -1,53 +1,56 @@
 //! Assembly of the §5.14 middleware stack (`PF-T17`; `DEC-PF-16` / ADR-52).
 //!
 //! One call to [`stack`] wraps a router with the nine layers in the order the
-//! plan fixes. The composition root (`PF-T19`) calls it for the `api` role; the
-//! acceptance tests call it around probe routes.
+//! plan fixes. The composition root (`PF-T19`) calls it for the `api` role with
+//! `ums_config::Settings`; the acceptance tests call it around probe routes.
 //!
-//! trace: PF-T17, KRN-04, KRN-05, KRN-06, KRN-08, IDM-07, DEC-PF-16, ADR-52
+//! trace: PF-T17, KRN-04, KRN-05, KRN-06, KRN-08, IDM-07, DEC-PF-16, DEC-PF-18, ADR-52
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::Duration;
 
+use axum::middleware::from_fn_with_state;
 use axum::Router;
 use ums_authn::AuthnDeps;
 use ums_cache::RateLimiter;
-use ums_config::RouteGroups;
+use ums_config::MiddlewareSettings;
 use ums_observability::metrics::Metrics;
 
 use crate::middleware::quota::ConcurrencyQuota;
-use crate::middleware::{matches_prefix, CONCURRENCY_QUOTA_TOTAL, DEFAULT_REQUEST_TIMEOUT, EXAM_QUOTA_RESERVED};
+use crate::middleware::{
+    authn, body_limit, correlation, idempotency, matches_prefix, panic_capture, quota, rate_limit,
+    tenant, timeout, CONCURRENCY_QUOTA_TOTAL, EXAM_QUOTA_RESERVED,
+};
 
 /// Paths that need no credentials (SAD v3.2 §7.1: in PF only health, readiness
 /// and metrics exist). A later task adds the public login/portal paths.
 pub const DEFAULT_PUBLIC_PREFIXES: [&str; 2] = ["/health", "/metrics"];
 
-/// Configuration of the middleware stack (SAD v3.2 §5.2, §7.1, §11.2; DEC-PF-16).
+/// Configuration of the `ums-server` middleware stack: the `ums-config` group
+/// (`DEC-PF-18`, `DEC-PF-20`, `DEC-PF-21`) plus the PF-wide quota numbers
+/// (`DEC-PF-16`) and the two path lists that are not owner decisions.
 #[derive(Debug, Clone)]
-pub struct MiddlewareSettings {
-    /// Exam and upload route groups, read from `ums-config` (`PF-T17`).
-    pub routes: RouteGroups,
+pub struct StackSettings {
+    /// The `ums-config` middleware group: route groups and request timeout.
+    pub config: MiddlewareSettings,
     /// Total in-flight permits per instance (`DEC-PF-16`: 512).
     pub quota_total: usize,
     /// Permits reserved for the exam group (`DEC-PF-16`: 256).
     pub exam_quota_reserved: usize,
-    /// Request timeout of layer 9.
-    pub request_timeout: Duration,
     /// Path prefixes served without credentials.
     pub public_prefixes: Vec<String>,
     /// Path prefixes exempt from the rate limit (SAD v3.2 §11.2: `/sync/v1`
-    /// delivery and the return event). Empty until the sync contract names them.
+    /// delivery and the return event; empty until the sync contract names them,
+    /// `ISSUE-PF17-07`).
     pub rate_limit_exempt_prefixes: Vec<String>,
 }
 
-impl Default for MiddlewareSettings {
+impl Default for StackSettings {
     fn default() -> Self {
         Self {
-            routes: RouteGroups::default(),
+            config: MiddlewareSettings::default(),
             quota_total: CONCURRENCY_QUOTA_TOTAL,
             exam_quota_reserved: EXAM_QUOTA_RESERVED,
-            request_timeout: DEFAULT_REQUEST_TIMEOUT,
             public_prefixes: DEFAULT_PUBLIC_PREFIXES
                 .iter()
                 .map(|prefix| (*prefix).to_string())
@@ -57,7 +60,7 @@ impl Default for MiddlewareSettings {
     }
 }
 
-impl MiddlewareSettings {
+impl StackSettings {
     /// Whether `path` is served without credentials (and without a rate limit).
     #[must_use]
     pub fn is_public(&self, path: &str) -> bool {
@@ -82,7 +85,7 @@ pub struct MiddlewareDeps {
     /// Process metrics registry (`ums-observability`, `DEC-PF-10`).
     pub metrics: Arc<Metrics>,
     /// Middleware configuration.
-    pub settings: MiddlewareSettings,
+    pub settings: StackSettings,
 }
 
 impl fmt::Debug for MiddlewareDeps {
@@ -94,12 +97,21 @@ impl fmt::Debug for MiddlewareDeps {
 }
 
 /// Per-instance state shared by the layers.
-pub(crate) struct StackState {
+pub struct StackState {
     pub(crate) authn: AuthnDeps,
     pub(crate) rate_limiter: Arc<RateLimiter>,
     pub(crate) metrics: Arc<Metrics>,
-    pub(crate) settings: MiddlewareSettings,
+    pub(crate) settings: StackSettings,
     pub(crate) quota: ConcurrencyQuota,
+}
+
+impl fmt::Debug for StackState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StackState")
+            .field("settings", &self.settings)
+            .field("quota", &self.quota)
+            .finish_non_exhaustive()
+    }
 }
 
 impl StackState {
@@ -119,19 +131,27 @@ impl StackState {
 /// Wrap `router` with the nine §5.14 layers, outermost first.
 ///
 /// `axum::Router::layer` makes the layer added last the outermost one, so the
-/// layers are applied from 9 back to 1: correlation-id ends up wrapping
-/// everything, including the responses produced by the other layers.
-#[must_use]
+/// layers are applied from 9 back to 1: the correlation id wraps everything,
+/// including the responses produced by the other layers.
 pub fn stack(router: Router, deps: MiddlewareDeps) -> Router {
-    // RED stub (PF-T17): the public API exists, the §5.14 layers are not wired
-    // yet. Green replaces this body with the nine `from_fn_with_state` layers.
     let state = Arc::new(StackState::new(deps));
-    let _ = (
-        &state.authn,
-        &state.rate_limiter,
-        &state.metrics,
-        &state.settings,
-        &state.quota,
-    );
     router
+        // 9. Request timeout and cancellation
+        .layer(from_fn_with_state(state.clone(), timeout::layer))
+        // 8. Idempotency-Key mandatory for POST, PATCH, DELETE
+        .layer(from_fn_with_state(state.clone(), idempotency::layer))
+        // 7. Rate limit
+        .layer(from_fn_with_state(state.clone(), rate_limit::layer))
+        // 6. Tenant
+        .layer(from_fn_with_state(state.clone(), tenant::layer))
+        // 5. Authentication via ums-authn
+        .layer(from_fn_with_state(state.clone(), authn::layer))
+        // 4. Concurrency quota (DEC-PF-16: before authentication)
+        .layer(from_fn_with_state(state.clone(), quota::layer))
+        // 3. Panic capture
+        .layer(from_fn_with_state(state.clone(), panic_capture::layer))
+        // 2. Body size limit
+        .layer(from_fn_with_state(state.clone(), body_limit::layer))
+        // 1. Correlation-ID
+        .layer(from_fn_with_state(state, correlation::layer))
 }
