@@ -104,11 +104,11 @@ From plan §5.12 and task card `PF-T14` (quoted):
 | AC-5 | `ATH-05` `iat` outside ±300 s rejected; exact boundaries tested with an injected clock | **PASS** — `tests/ath_unit.rs` `ath_05_*` (exact ±300/±301 boundaries, injected clock), locally PASS and CI run `52622458817` |
 | AC-6 | `ATH-06` Nonce from the previous window: expectation per `DEC-PF-06` (current window only) | **PASS** — `tests/ath_unit.rs` `ath_06_*` (`DEC-PF-06` (a) current window only; fresh Nonce retry accepted), locally PASS and CI run `52622458817` |
 | AC-7 | `ATH-07` Key rotation: a token signed with the previous key is accepted for 24 h, then rejected; `VerificationKeys::replace` is atomic under concurrent verification | **PASS** — `tests/ath_unit.rs` `ath_07_*` (24 h previous-key validity; atomic `replace` under 4 concurrent verifiers), locally PASS and CI run `52622458817` |
-| AC-8 | `ATH-08` A reused `jti` with Valkey stopped is caught through `identity.dpop_jti_used` (SAD §14.4) | **PASS** — `tests/ath_01_08.rs` `ath_08_*` PASS in CI run `52622458817` Stage 3 (container, BLOCKED locally) |
+| AC-8 | `ATH-08` A reused `jti` with Valkey stopped is caught through `identity.dpop_jti_used` (SAD §14.4) | **PASS** — `tests/ath_01_08.rs`: `ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used` PASS in CI run `52622458817` Stage 3; `ath_08_jti_is_written_to_dpop_jti_used_while_valkey_answers_and_survives_a_valkey_restart` (post-acceptance security fix, PR #3) red in CI run `53174823417` at `4f8dbbc5` and PASS in CI run `53179239552` at `a1311ca7` (container, BLOCKED locally) |
 | AC-9 | `ATH-11` `permission_scope`: `identity.permissions_changed` invalidates the cache within seconds (SAD §7.4.3, §14.3) | **PASS** — `tests/ath_01_08.rs` `ath_11_*` PASS in CI run `52622458817` Stage 3 (container, BLOCKED locally) |
 | AC-10 | `ATH-12.5` Nonce continuity (unit): Nonce windows roll over with no OpenBao dependency (`Y-10`), injected clock across window boundaries and a 24 h derivation boundary | **PASS** — `tests/ath_unit.rs` `ath_12_5_*` (window rollover + 24 h derivation boundary), locally PASS and CI run `52622458817` |
 | AC-11 | `ATH-12.6` No rotation during outage: a rotation attempted while OpenBao is down is deferred, never partially applied; current and previous keys keep verifying; a metric/alert is raised | **PASS** — `tests/ath_12.rs` `ath_12_6_*` (deferred rotation, keys untouched, `ucs_openbao_rejected_operations_total` >= 1 + `tracing::warn!`), locally PASS and CI run `52622458817` |
-| AC-12 | `ATH-12.8` Realtime continuity: tickets signed with the in-memory `TicketSigner` are accepted by the gateway during the outage; single-use is still enforced | **DEFERRED to `PF-T18`** (`ums-realtime` `TicketSigner` not implemented in this worktree; card says "`ATH-12.8` (with T18)"). Not faked; `ISSUE-AUTHN-01` |
+| AC-12 | `ATH-12.8` Realtime continuity: tickets signed with the in-memory `TicketSigner` are accepted by the gateway during the outage; single-use is still enforced | **SATISFIED BY `PF-T18`** (`ums-realtime`, accepted and merged on `main` before this fix): `server/crates/platform/realtime/tests/rt_01_07.rs::ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced`, green in CI run `53140048823` (see `ums-realtime/properties.md` AC-8). `PF-T14` itself delivered no realtime code; not faked here (`ISSUE-AUTHN-01` closed by `PF-T18`) |
 | AC-13 | `ATH-12.10` Object operations during outage: behaviour per `DEC-PF-15` (`OBJ-07`); authentication and session paths unaffected | **PASS (authn half)** — `tests/ath_12.rs` `ath_12_10_*` locally PASS and CI run `52622458817` (auth and signing unaffected while OpenBao unreachable); object-store half `OBJ-07` owned by accepted `PF-T15` |
 | AC-14 | `ATH-13` `purge_security_tables` deletes `token_revocation` rows 24 h after `revoked_at` and `dpop_jti_used` rows after 10 min (injected clock); scheduling is `KRN-09` | **PASS** — `tests/ath_01_08.rs` `ath_13_*` PASS in CI run `52622458817` Stage 3 (container, BLOCKED locally) |
 | AC-15 | `ATH-14` `TokenSigner` output verifies with `VerificationKeys` and with the independent JOSE reference (`DEC-PF-01`) | **PASS** — `tests/ath_unit.rs` `ath_14_*` (`VerificationKeys` + independent Node `jose@6.3.1`), locally PASS and CI run `52622458817` |
@@ -141,6 +141,36 @@ subagent provider error `The last message must have role=user`; no independent f
 follow-ups: `ISSUE-AUTHN-01` (`ATH-12.8` with `PF-T18`), `ISSUE-AUTHN-02` (container tests Linux CI only),
 `ISSUE-AUTHN-04` (test-only idempotency grant bridge until `DEC-PF-05` (a) per-schema tables in P1),
 `ISSUE-AUTHN-05` (intermediate CI failures disclosed), `ISSUE-AUTHN-06` (independent review not obtained).
+
+## Post-acceptance security review fix (2027-01-01)
+
+The independent read-only reviews disclosed above were re-requested when the subagent provider recovered and completed on the T14 change set
+(`git diff 1c427ff5..489b6b67`):
+
+- `ucs-code-reviewer`: **APPROVE WITH FINDINGS** — minor: HKDF failure fell back to an all-zero Nonce key in `nonce.rs`; five dead
+  `NotImplemented` error variants in `error.rs`; nits: `htm` compared case-insensitively, only one previous key retained, empty root
+  secret at composition, `htu` normalisation is `PF-T17`'s job. Rules 1-11 verified clean.
+- `ucs-security-engineer`: **CHANGES REQUIRED** — major: `DpopJtiStore::first_use` returned on the Valkey `SET NX EX` answer and never
+  read or wrote `identity.dpop_jti_used` while Valkey answered, violating SAD §15.1 ("Stored in Valkey and in identity.dpop_jti_used")
+  and P-03 ("PostgreSQL is the sole source of truth, and Valkey is for acceleration only, including for security"); a proof accepted
+  during a Valkey outage was recorded only in PostgreSQL, so after a Valkey restart the same `jti` was accepted again (DPoP replay,
+  S-03 class). Minor: HKDF fallback (same as above); error `Display` embeds downstream detail and must not reach `problem+json`
+  (`PF-T17`, recorded as `ISSUE-AUTHN-07`). Questions 1-10 otherwise verified clean; `xtask check-secrets --root ..` PASS.
+
+Fix (PR #3, branch `pf-t14-jti-fix`, base `593e5250`, worktree `UCS-Project-t14fix`):
+
+| Phase | Commit | Evidence |
+|---|---|---|
+| Red (test only) | `4f8dbbc5` | CI run `53174823417` failed Stage 3 only: `ath_08_jti_is_written_to_dpop_jti_used_while_valkey_answers_and_survives_a_valkey_restart` (5 passed, 1 failed; `identity.dpop_jti_used` count 0 while Valkey answers) |
+| Green | `9cd9881e`, refined by `a1311ca7` | `jti.rs`: PostgreSQL insert through `tenant_tx` is authoritative on every first use; Valkey `SET NX EX` only rejects early; DB error fails closed with `JtiError::Db`. `nonce.rs`: HKDF failure returns `AuthnError::Key` (no zero key); `current_nonce`/`verify`/`is_valid` now `Result`. `error.rs`: dead `NotImplemented` variants removed. CI run `53179239552` at `a1311ca7` success |
+| Re-review | `593e5250..9cd9881e` | `ucs-code-reviewer`: **APPROVE** (control flow, API churn, variant removal, red→green test fidelity, scope all clean). `ucs-security-engineer`: **APPROVE WITH FINDINGS** (no security defect; low: reject a Valkey hit before the DB write, applied in `a1311ca7`) |
+
+Local gates on the fix: `cargo fmt --all -- --check` PASS, `cargo clippy -p ums-authn --all-targets -- -D warnings` PASS,
+`cargo test -p ums-authn --test ath_unit` 18 PASS, `--test ath_12` 2 PASS, `ath_01_08`/`s07_authn` compile PASS,
+`cargo xtask check-arch/check-sql/check-pools/check-runtime/check-secrets/check-contracts/check-legacy/check-doc/check-trace --root ..`
+PASS (0 violations). Container tests remain BLOCKED locally (no Docker, `DEC-17`) and are proven in Linux CI runs
+`53174823417` (red) and `53179239552` (green). `ISSUE-AUTHN-06` closed by these reviews; `ISSUE-AUTHN-01` closed by accepted
+`PF-T18` (`ums-realtime` `ATH-12.8`); review nits recorded as `ISSUE-AUTHN-07`.
 
 ## Canonical plan link
 

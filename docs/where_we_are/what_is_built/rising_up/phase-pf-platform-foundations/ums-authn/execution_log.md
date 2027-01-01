@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2027-01-01 | Independent reviews obtained: `ucs-code-reviewer` APPROVE WITH FINDINGS, `ucs-security-engineer` **CHANGES REQUIRED** (major: `DpopJtiStore::first_use` short-circuited on Valkey and never touched `identity.dpop_jti_used`, violating SAD §15.1 / P-03; replay after a Valkey restart accepted). Fixed in PR #3 (red `4f8dbbc5` run `53174823417`, green `a1311ca7` run `53179239552`): PostgreSQL authoritative on every first use, Valkey reject-only, HKDF failure fails closed, dead `NotImplemented` variants removed. Re-review: APPROVE / APPROVE WITH FINDINGS (low note applied). `ISSUE-AUTHN-06` and `ISSUE-AUTHN-01` (closed by accepted `PF-T18`) closed; nits in `ISSUE-AUTHN-07`; `EV-PF-T14-003/004` recorded | `pf-evidence.jsonl` EV-PF-T14-003/004; `properties.md` "Post-acceptance security review fix" | merge PR #3 into `main` |
 | 2026-12-30 | CI run `52622458817` on `7e3c9a89` success (Stage 1/2/4/6/3/5/8); reviews requested but subagent provider unavailable (`ISSUE-AUTHN-06`), orchestrator self-review recorded; K-03 23 rows classified (`16 EQ`, `5 DIFF-D`, `2 N/A`); **PF-T14 accepted** (AC-1..11, AC-13..16; AC-12 deferred to `PF-T18`); EV-PF-T14-001/002 recorded; folder moved to `what_is_built` with `Status: accepted` | `pf-evidence.jsonl` EV-PF-T14-001/002; `properties.md` acceptance record | merge `pf-t14` into `main` and push |
 | 2026-12-29 | S-07 harnesses added (issuance, refresh fixture store, test write route); `K-03` parity rows classified; CI run `52617118585` on `7f829c4b` failed on two defects (fixture SQL in a Rust literal, nested Tokio runtime in container tests) fixed in `ee7efa12`; CI rerun pending | local `ath_unit` 18 passed, `ums-system-tests --lib` 3 passed, `ath_01_08 --no-run` PASS, `check-sql` PASS; container tests BLOCKED locally (no Docker, `DEC-17`) | CI green on `ee7efa12`, reviews, evidence, acceptance |
 | 2026-12-29 | Green phase committed: all `ums-authn` modules implemented; unit/clock tests green locally | `ath_unit` 17 passed, `ath_12` 2 passed; `fmt`/`clippy`/`check-secrets`/`check-arch` PASS | S-07 harnesses, parity rows, evidence |
@@ -182,3 +183,44 @@
   `PF-T18`); long Compose `ATH-12.1..12.4`, `12.7`, `12.9` (`PF-T20`).
 - **Evidence:** `EV-PF-T14-001` (red), `EV-PF-T14-002` (green/CI) in `pf-evidence.jsonl`.
 - **Next action:** merge `pf-t14` into `main` (fast-forward) after CI green and push; move records done.
+
+---
+
+## 2027-01-01 - Post-acceptance security review and the `jti`/PostgreSQL fix
+
+- **Reviews retried and obtained** (read-only, on `git diff 1c427ff5..489b6b67`): `ucs-code-reviewer` **APPROVE WITH
+  FINDINGS** (minor: HKDF zero-key fallback in `nonce.rs`, five dead `NotImplemented` error variants; nits: `htm`
+  case-insensitive compare, one previous key only, empty root secret, `htu` normalisation for `PF-T17`; rules 1-11
+  clean). `ucs-security-engineer` **CHANGES REQUIRED**: major - `DpopJtiStore::first_use` returned on the Valkey
+  `SET NX EX` answer and never read or wrote `identity.dpop_jti_used` while Valkey answered (SAD §15.1 "Stored in
+  Valkey and in identity.dpop_jti_used"; P-03 "PostgreSQL is the sole source of truth, and Valkey is for
+  acceleration only, including for security"), so a proof accepted during a Valkey outage was recorded only in
+  PostgreSQL and a replay after a Valkey restart was accepted (DPoP replay, S-03 class). Minor: error `Display`
+  embeds downstream detail and must not reach `problem+json` (`PF-T17`); questions 1-10 otherwise clean,
+  `check-secrets --root ..` PASS.
+- **Confirmed before acting:** `jti.rs:97-108` returned `Ok(first)` from `cache.set_nx_ex`; the only `ATH-08` test
+  covered "Valkey stopped" (`ath_01_08.rs`), so the hole was untested. AC-8/AC-16 evidence had overstated the
+  dual-write; `ISSUE-AUTHN-06` was the disclosure.
+- **Red (test only, `4f8dbbc5`):** added
+  `ath_08_jti_is_written_to_dpop_jti_used_while_valkey_answers_and_survives_a_valkey_restart` (`ath_01_08.rs`,
+  container test). CI run `53174823417` failed Stage 3 only on it (5 passed, 1 failed; assertion on
+  `identity.dpop_jti_used` count while Valkey answers). Container tests remain BLOCKED locally (no Docker, `DEC-17`).
+- **Green (`9cd9881e`, refined by `a1311ca7`):** `jti.rs` - Valkey `SET NX EX` only rejects early; the
+  `identity.dpop_jti_used` insert through `tenant_tx` (`ON CONFLICT (tenant_id, jti) DO NOTHING`) is the accept
+  signal on every first use and a PostgreSQL error fails closed with `JtiError::Db` even when Valkey answers;
+  `nonce.rs` - HKDF failure returns `AuthnError::Key` instead of an all-zero daily key (`current_nonce`/`verify`/
+  `is_valid` now `Result`, `authenticate.rs` propagates with `?`); `error.rs` - dead `NotImplemented` variants
+  removed; test call sites adapted with `.expect`.
+- **Re-review of `593e5250..9cd9881e`:** `ucs-code-reviewer` **APPROVE** (control flow, API churn, variant removal,
+  red-to-green test fidelity, scope clean); `ucs-security-engineer` **APPROVE WITH FINDINGS** (no security defect;
+  low: reject a Valkey hit before the authoritative insert - applied in `a1311ca7`).
+- **Local gates on the fix (fresh worktree `UCS-Project-t14fix`, branch `pf-t14-jti-fix` from `593e5250`):**
+  `cargo fmt --all -- --check` PASS; `cargo clippy -p ums-authn --all-targets -- -D warnings` PASS;
+  `cargo test -p ums-authn --test ath_unit` 18 PASS; `--test ath_12` 2 PASS; `ath_01_08`/`s07_authn` compile PASS;
+  `cargo xtask check-arch/check-sql/check-pools/check-runtime/check-secrets/check-contracts/check-legacy/check-doc/check-trace --root ..`
+  PASS (0 violations). Main working tree and its uncommitted `PF-T13`/`PF-T16` files untouched.
+- **CI on the final green commit:** run `53179239552` at `a1311ca7` (PR #3) - see `EV-PF-T14-004`.
+- **Records:** AC-8 evidence updated with the new test and runs; AC-12 now cites accepted `PF-T18` (`ums-realtime`
+  `rt_01_07.rs::ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced`, CI run `53140048823`);
+  `ISSUE-AUTHN-01` and `ISSUE-AUTHN-06` closed; review nits in `ISSUE-AUTHN-07`; `EV-PF-T14-003/004` added.
+- **Next action:** merge PR #3 into `main` after the green CI run.
