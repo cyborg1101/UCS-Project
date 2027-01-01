@@ -97,7 +97,7 @@ aws-sdk-s3 = { version = "1", default-features = false, features = ["sigv4a", "h
 chrono = "0.4"
 # Added by PF-T18 (ums-realtime, plan §5.13; SAD §3.4 backend stack lists axum):
 # axum WS gateway, Tokio runtime/IO and futures-util streams.
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio", "ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 futures-util = "0.3"
 
