@@ -48,10 +48,27 @@ pub(crate) fn validate_identifier(kind: &str, value: &str) -> Result<(), KernelE
 /// and a supported unit (`second(s)`, `minute(s)`, `hour(s)`, `day(s)`,
 /// `week(s)`, `month(s)`, `year(s)`).
 ///
-/// Red-phase stub: accepts everything until the green implementation.
+/// # Errors
+/// Returns [`KernelError::InvalidArgument`] for anything else, so a malformed
+/// recurrence never reaches the SQL `interval` cast or the positivity check in
+/// `kernel.schedule_job` (which would surface as a retryable database error).
 pub(crate) fn validate_recurrence(value: &str) -> Result<(), KernelError> {
-    let _ = value;
-    Ok(())
+    const UNITS: [&str; 14] = [
+        "second", "seconds", "minute", "minutes", "hour", "hours", "day", "days", "week", "weeks",
+        "month", "months", "year", "years",
+    ];
+    let valid = value.split_once(' ').is_some_and(|(count, unit)| {
+        count.bytes().all(|b| b.is_ascii_digit())
+            && matches!(count.parse::<u64>(), Ok(n) if n > 0)
+            && UNITS.contains(&unit)
+    });
+    if valid {
+        Ok(())
+    } else {
+        Err(KernelError::InvalidArgument(format!(
+            "recurrence must be a positive number and a supported unit (e.g. \"1 hour\"): {value:?}"
+        )))
+    }
 }
 
 /// Schedule (or idempotently re-schedule) a job for `tenant`.
@@ -67,12 +84,10 @@ pub async fn schedule_job(
 ) -> Result<Uuid, KernelError> {
     validate_identifier("module", request.module)?;
     validate_identifier("job_type", request.job_type)?;
-    let recurrence = request.recurrence.unwrap_or_default();
-    if request.recurrence.is_some() && recurrence.trim().is_empty() {
-        return Err(KernelError::InvalidArgument(
-            "recurrence must not be empty or whitespace".to_string(),
-        ));
+    if let Some(recurrence) = request.recurrence {
+        validate_recurrence(recurrence)?;
     }
+    let recurrence = request.recurrence.unwrap_or_default();
     let unique_key = request.unique_key.unwrap_or_default();
     let due = request.due_at.to_rfc3339_opts(SecondsFormat::AutoSi, true);
     let payload = serde_json::to_string(&request.payload)

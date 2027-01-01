@@ -37,8 +37,10 @@ GRANT EXECUTE ON FUNCTION messaging.purge_dead_letter(text, timestamptz, int) TO
 GRANT EXECUTE ON FUNCTION kernel.purge_dead_letter(timestamptz, int) TO app_kernel;
 
 -- ---------------------------------------------------------------------
--- Assertion: app_kernel holds EXECUTE on exactly the seven maintenance
--- functions and PUBLIC holds none of them.
+-- Assertion: app_kernel holds EXECUTE on the seven maintenance functions
+-- listed below, PUBLIC holds EXECUTE on none of them, and app_kernel holds
+-- USAGE on schema tenancy. (This does not enumerate every routine app_kernel
+-- can execute; it checks the grants this migration adds.)
 -- ---------------------------------------------------------------------
 DO $$
 DECLARE

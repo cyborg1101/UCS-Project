@@ -1,8 +1,12 @@
 //! `tenancy.tenant` reader for the tenant-directory trait (`PF-T16`, `DEC-05`).
 //!
 //! The list is read outside any transaction on the Kernel pool (`app_kernel`
-//! holds `SELECT` on `tenancy.tenant`). PF's implementation reads the technical
-//! registry (`DEC-05`) and is replaced by the real module interface in P1.
+//! holds `SELECT` on `tenancy.tenant`). Every tenant is returned regardless of
+//! `status` (`ACTIVE`, `SUSPENDED`, `ARCHIVED`): retention and security purges
+//! (`IDM-06`, `MSG-T08`, `MSG-T09`, `ATH-13`, `AUD-09`) remain due for
+//! suspended and archived tenants as well. PF's implementation reads the
+//! technical registry (`DEC-05`) and is replaced by the real module interface
+//! in P1.
 
 use std::future::Future;
 use std::pin::Pin;

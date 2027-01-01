@@ -123,8 +123,10 @@ where
 ///
 /// Platform transaction boundary for module crates (`DR-A6`, `PF-T16`) that
 /// must operate without a tenant context: the Kernel timer's lease renewal +
-/// `kernel.publish_due_jobs` transaction and the tenant-directory read. The
-/// same nesting rule as [`tenant_tx`] applies.
+/// `kernel.publish_due_jobs` transaction. The tenant-directory read does **not**
+/// use this helper: `PgTenantDirectory` reads `tenancy.tenant` outside any
+/// transaction through [`ModulePool::query_scalar_text`] (`SAD` §7.6). The same
+/// nesting rule as [`tenant_tx`] applies.
 ///
 /// # Errors
 /// Returns [`DbError::NestedTransaction`] when called inside a transaction,
