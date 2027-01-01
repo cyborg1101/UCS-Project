@@ -47,6 +47,20 @@ pub const IDEMPOTENCY_HEADER: &str = "idempotency-key";
 /// `DPoP-Nonce` response header (SAD v3.2 §11.3).
 pub const DPOP_NONCE_HEADER: &str = "dpop-nonce";
 
+/// Whether `path` is a canonical request target: it starts with `/`, has no
+/// empty segment (`//`), no `.` or `..` segment and no backslash. Layer 1 refuses
+/// any other path with `400`, so a classification (`public`, exam, upload) never
+/// runs on a path the router would read differently.
+#[must_use]
+pub fn is_canonical_path(path: &str) -> bool {
+    path.starts_with('/')
+        && !path.contains('\\')
+        && !path.contains("//")
+        && !path
+            .split('/')
+            .any(|segment| segment == "." || segment == "..")
+}
+
 /// Whether `path` equals any of `prefixes` or continues it at a `/` boundary.
 #[must_use]
 pub fn matches_prefix(path: &str, prefixes: &[String]) -> bool {
@@ -67,7 +81,7 @@ pub fn matches_prefix(path: &str, prefixes: &[String]) -> bool {
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use super::{matches_prefix, BODY_LIMIT_API_BYTES, BODY_LIMIT_BFF_BYTES};
+    use super::{is_canonical_path, matches_prefix, BODY_LIMIT_API_BYTES, BODY_LIMIT_BFF_BYTES};
 
     // trace: PF-T17, KRN-08, SAD-5.2, SAD-11.2
     #[test]
@@ -90,5 +104,37 @@ mod tests {
         let exam = vec!["/bff/v1/exam/".to_string()];
         assert!(matches_prefix("/bff/v1/exam/01J9/key", &exam));
         assert!(!matches_prefix("/bff/v1/exam", &exam));
+    }
+
+    // trace: PF-T17, KRN-06, S-09, SAD-15.1
+    #[test]
+    fn non_canonical_paths_are_refused_before_classification() {
+        for path in [
+            "/health",
+            "/api/v1/probe",
+            "/bff/v1/exam/01J9/key",
+            "/",
+            "/api/v1/files/upload",
+        ] {
+            assert!(is_canonical_path(path), "{path} is canonical");
+        }
+        for path in [
+            "",
+            "health",
+            "/health/../api/v1/probe",
+            "/api/./v1/probe",
+            "/api//v1/probe",
+            "//health",
+            "/api\\v1\\probe",
+        ] {
+            assert!(!is_canonical_path(path), "{path} is not canonical");
+        }
+        // A non-canonical path that would otherwise match a public prefix is
+        // refused by layer 1 rather than classified as public.
+        assert!(matches_prefix(
+            "/health/../api/v1/probe",
+            &["/health".to_string()]
+        ));
+        assert!(!is_canonical_path("/health/../api/v1/probe"));
     }
 }

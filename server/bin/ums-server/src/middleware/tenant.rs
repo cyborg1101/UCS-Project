@@ -47,8 +47,9 @@ pub async fn layer(
             next.run(request).await
         }
         None => {
+            let method = request.method().clone();
             let path = request.uri().path().to_string();
-            if state.settings.is_public(&path) {
+            if state.settings.is_public(&method, &path) {
                 return next.run(request).await;
             }
             let correlation_id = Correlation::of(request.extensions());

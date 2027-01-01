@@ -9,6 +9,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 use axum::Router;
 use ums_authn::AuthnDeps;
@@ -18,8 +19,8 @@ use ums_observability::metrics::Metrics;
 
 use crate::middleware::quota::ConcurrencyQuota;
 use crate::middleware::{
-    authn, body_limit, correlation, idempotency, matches_prefix, panic_capture, quota, rate_limit,
-    tenant, timeout, CONCURRENCY_QUOTA_TOTAL, EXAM_QUOTA_RESERVED,
+    authn, body_limit, correlation, idempotency, is_canonical_path, matches_prefix, panic_capture,
+    quota, rate_limit, tenant, timeout, CONCURRENCY_QUOTA_TOTAL, EXAM_QUOTA_RESERVED,
 };
 
 /// Paths that need no credentials (SAD v3.2 §7.1: in PF only health, readiness
@@ -61,10 +62,14 @@ impl Default for StackSettings {
 }
 
 impl StackSettings {
-    /// Whether `path` is served without credentials (and without a rate limit).
+    /// Whether `method` on `path` is served without credentials (and without a
+    /// rate limit). Only `GET` and `HEAD` are public, and only on a canonical
+    /// path: a probe prefix never exempts a write (`IDM-07`, SAD v3.2 §7.1).
     #[must_use]
-    pub fn is_public(&self, path: &str) -> bool {
-        matches_prefix(path, &self.public_prefixes)
+    pub fn is_public(&self, method: &Method, path: &str) -> bool {
+        matches!(*method, Method::GET | Method::HEAD)
+            && is_canonical_path(path)
+            && matches_prefix(path, &self.public_prefixes)
     }
 
     /// Whether `path` is exempt from the rate limit (SAD v3.2 §11.2).

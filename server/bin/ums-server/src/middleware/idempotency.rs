@@ -40,7 +40,7 @@ pub async fn layer(
     next: Next,
 ) -> Response {
     let path = request.uri().path().to_string();
-    if state.settings.is_public(&path) || !requires_key(request.method()) {
+    if state.settings.is_public(request.method(), &path) || !requires_key(request.method()) {
         return next.run(request).await;
     }
     let correlation_id = Correlation::of(request.extensions());

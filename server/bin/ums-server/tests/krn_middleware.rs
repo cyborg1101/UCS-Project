@@ -418,6 +418,83 @@ async fn a_nonce_challenge_returns_401_with_a_fresh_dpop_nonce_header() {
     );
 }
 
+// trace: PF-T17, KRN-06, SAD-15.1, S-09
+#[tokio::test]
+async fn a_legitimate_request_with_a_query_string_authenticates_with_a_bare_path_htu() {
+    let router = Router::new().route("/api/v1/probe", get(ok));
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
+
+    let token = harness
+        .bed
+        .token_for(uuid::Uuid::parse_str(TENANT_A).expect("tenant"));
+    let proof = harness.bed.proof("GET", "/api/v1/probe", &token);
+    let request = Request::builder()
+        .method("GET")
+        .uri("/api/v1/probe?page=2")
+        .header("host", HOST)
+        .header("authorization", format!("Bearer {token}"))
+        .header("dpop", proof)
+        .body(Body::empty())
+        .expect("request builds");
+
+    let reply = send(&harness.app, request).await;
+    assert_eq!(
+        reply.status,
+        StatusCode::OK,
+        "RFC 9449 htu excludes the query string; a query must not fail DPoP"
+    );
+}
+
+// trace: PF-T17, S-09, KRN-06, SAD-15.1
+#[tokio::test]
+async fn a_non_canonical_path_is_refused_400_and_never_classified_public() {
+    let router = Router::new()
+        .route("/health", get(ok))
+        .route("/api/v1/probe", get(ok));
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
+
+    for path in [
+        "/health/../api/v1/probe",
+        "/api//v1/probe",
+        "/api/./v1/probe",
+    ] {
+        let reply = send(&harness.app, harness.bed.anonymous("GET", path)).await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{path}");
+        assert!(reply.is_problem_json(), "{path} body is problem+json");
+        assert_eq!(
+            reply.problem_code().as_deref(),
+            Some("KERNEL-001"),
+            "{path} carries the registered 400 code"
+        );
+        assert!(
+            reply.header("x-correlation-id").is_some(),
+            "{path} echoes the correlation id"
+        );
+    }
+
+    let canonical = send(&harness.app, harness.bed.anonymous("GET", "/health")).await;
+    assert_eq!(
+        canonical.status,
+        StatusCode::OK,
+        "the canonical public probe is still served"
+    );
+}
+
+// trace: PF-T17, IDM-07, KRN-06, SAD-7.1
+#[tokio::test]
+async fn a_public_probe_prefix_does_not_exempt_a_post() {
+    let router = Router::new().route("/health", get(ok).post(ok));
+    let harness = harness(router, StackSettings::default(), RateLimitConfig::new());
+
+    let post = send(&harness.app, harness.bed.anonymous("POST", "/health")).await;
+    assert_eq!(
+        post.status,
+        StatusCode::UNAUTHORIZED,
+        "a write under a public prefix still needs credentials"
+    );
+    assert!(post.is_problem_json());
+}
+
 // trace: PF-T17, DEC-PF-21, SAD-7.5, SAD-13.3
 #[tokio::test]
 async fn a_handler_that_exceeds_the_request_timeout_gets_504_with_the_timeout_code() {

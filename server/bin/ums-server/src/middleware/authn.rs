@@ -8,8 +8,8 @@
 //! answered as `problem+json`, with a fresh `DPoP-Nonce` header for a challenge
 //! (`DEC-PF-06`).
 //!
-//! A public path (`/health`, `/readiness`, `/metrics` in PF) passes without
-//! credentials.
+//! A public path (`/health`, `/metrics` in PF; `GET`/`HEAD` only, canonical path
+//! only) passes without credentials.
 //!
 //! trace: PF-T17, KRN-06, SAD-15.1, SAD-7.4.3, DEC-PF-06
 
@@ -24,7 +24,7 @@ use ums_problem::CorrelationId;
 
 use crate::middleware::correlation::Correlation;
 use crate::middleware::stack::StackState;
-use crate::middleware::{problem, DPOP_NONCE_HEADER, IDEMPOTENCY_HEADER};
+use crate::middleware::{problem, DPOP_NONCE_HEADER, IDEMPOTENCY_HEADER, RETRY_AFTER_SECONDS};
 
 fn header(request: &Request, name: &str) -> Option<String> {
     request
@@ -34,18 +34,17 @@ fn header(request: &Request, name: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The `htu` of the DPoP proof: scheme and host plus the request target.
+/// The `htu` of the DPoP proof: scheme and host plus the request path.
 ///
-/// TLS terminates at Nginx (SAD v3.2 §5.2), so the scheme is `https`; the host
-/// comes from the `Host` header the proxy preserves.
+/// RFC 9449 defines `htu` as the HTTP URI without query and fragment, so a
+/// request target with a query string compares equal to a proof signed for the
+/// bare path. TLS terminates at Nginx (SAD v3.2 §5.2), so the scheme is
+/// `https`; the host comes from the `Host` header the proxy preserves (the
+/// trusted-proxy assumption recorded in `ISSUE-PF17-08`).
 fn request_uri(request: &Request) -> String {
     let host = header(request, "host").unwrap_or_else(|| "localhost".to_string());
-    let target = request
-        .uri()
-        .path_and_query()
-        .map(|path| path.as_str())
-        .unwrap_or("/");
-    format!("https://{host}{target}")
+    let path = request.uri().path();
+    format!("https://{host}{path}")
 }
 
 fn request_parts(request: &Request, correlation_id: &CorrelationId) -> RequestParts {
@@ -67,7 +66,7 @@ pub async fn layer(
     next: Next,
 ) -> Response {
     let path = request.uri().path().to_string();
-    if state.settings.is_public(&path) {
+    if state.settings.is_public(request.method(), &path) {
         return next.run(request).await;
     }
     let correlation_id = Correlation::of(request.extensions());
@@ -78,11 +77,15 @@ pub async fn layer(
             next.run(request).await
         }
         Err(error) => {
-            let mut response = problem::response(error.status(), &correlation_id);
+            let status = error.status();
+            let mut response = problem::response(status, &correlation_id);
+            if status == StatusCode::SERVICE_UNAVAILABLE {
+                response = problem::with_retry_after(response, RETRY_AFTER_SECONDS);
+            }
             if let Some(nonce) = error.challenge_nonce() {
                 problem::insert_header(&mut response, DPOP_NONCE_HEADER, nonce);
             }
-            if error.status() == StatusCode::INTERNAL_SERVER_ERROR {
+            if status == StatusCode::INTERNAL_SERVER_ERROR {
                 tracing::error!(correlation_id = %correlation_id, "authentication failed internally");
             }
             response
