@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2027-01-01 | `PF-T16` `ums-kernel` **re-accepted** (`what_is_built`, `accepted`) after the re-open round: independent re-review of `3a7518bc..e76680bd` returned **APPROVE** (13/13 prior findings resolved, 3 Nits: `ISSUE-KRN-08` interval magnitude, plan §0.6 label `1.5`->`1.6` fixed, confirmation) | re-review verdict recorded in this file and `EV-PF-T16-005`; CI run `53174708305` at `d0d0c43c` success, CI run `53177025991` at `e76680bd` success; folder moved with `git mv` to `what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel` | next PF-M5 tasks: `PF-T17` (middleware and concurrency quota), `PF-T18` accepted in parallel, `PF-T19` wiring (`ISSUE-KRN-03`), `PF-T20..T26` |
 | 2027-01-01 | `PF-T16` re-open round resolved: recurrence validated in Rust (`InvalidArgument`/400), `KRN-01`/`K12-T03.1`/`K12-T08.1` run N = 20 (plan §7.5), `krn_02` deterministic lease expiry, doc/comment corrections; `DEC-PF-22` records `PF-T16` ownership of `kernel.ensure_job_schedule` | red `f08191b3`, green `d0d0c43c` (rebased onto `origin/main` `593e5250`); CI run `53174708305` at `d0d0c43c` **success** (all stages); `cargo fmt --all -- --check` exit 0; `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0; `cargo test -p ums-db --lib` 8 passed; `cargo test -p ums-migrate` 11 passed; ten xtask gates exit 0; `cargo test -p ums-kernel` BLOCKED locally (no Docker; local zig/`ring` link `LNK1143` also hits unchanged `ums-object-store`) | independent re-review of `a0f2bf12..HEAD`; on APPROVE write the final acceptance record and move the folder to `what_is_built` |
 | 2027-01-01 | `PF-T16` `ums-kernel` **re-opened** (`in_building`, `active`) after independent review `CHANGES REQUESTED`; `DEC-PF-22` records `PF-T16` ownership of `kernel.ensure_job_schedule`; review findings being resolved | owner decision `pf-t16-ensure-job-schedule-ownership-2027-01-01.md`; plan §6.1.2 amendment; review findings triaged in the entry below | red/green fix round: KRN-01/K12-T03.1/K12-T08.1 20 runs, recurrence validation, doc corrections; re-verify in CI; re-review; re-accept |
 | 2027-01-01 | `PF-T16` `ums-kernel` **accepted** (`what_is_built`): `KRN-01/02/03/09/10` green, K-12 parity closed (11 `EQ`, 5 `N/A`, 0 `GAP`), `DBM-06` documented redefinition, ISSUE-KRN-04/05 and ISSUE-AUDIT-03/12 closed | CI run `53138254986` at `c83bc478` **success** (all stages incl. Stage 3); `cargo test -p ums-migrate` PASS; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PostgreSQL 17.12 SQL checks | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel`; next PF-M5 task `PF-T17` (middleware and concurrency quota) — superseded by the re-open |
@@ -286,3 +287,33 @@
 - **Not proven by this round:** independent re-review of the fix range; final acceptance record; folder move.
 - **Next action:** independent `ucs-code-reviewer` re-review of `a0f2bf12..HEAD`; on APPROVE, final acceptance
   record and `git mv` to `what_is_built`.
+
+---
+
+## 2027-01-01 — Independent re-review APPROVE and final acceptance
+
+- **Commit at start:** `e76680bd` (branch `main`, tree clean except pre-existing untracked graphify files).
+- **Independent re-review:** `ucs-code-reviewer` (read-only, separate session) on `3a7518bc..e76680bd` with the
+  full range `a0f2bf12..e76680bd` re-checked for regressions -> **APPROVE**: all 13 prior findings `RESOLVED`,
+  no Major/Minor regressions. Three Nits: (1) `validate_recurrence` bounds no count magnitude, so
+  `"2147483648 days"` would pass Rust validation and fail in PostgreSQL as `interval out of range` (same class as
+  finding 3 for an extreme magnitude) -> recorded as `ISSUE-KRN-08` (open, Low; the stated spec is met);
+  (2) the plan §0.6 amendment row duplicated the `1.5` label -> corrected to `1.6`
+  (`docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md`); (3) confirmation that the records
+  honestly stated acceptance was not yet re-issued.
+- **Reviewer's own checks:** `cargo check -p ums-kernel --all-targets` exit 0; `cargo fmt --all -- --check`
+  exit 0; `cargo test -p ums-kernel --lib` 5 passed on the reviewer host (the test binary linked there, unlike the
+  orchestrator host record); `docker version` -> daemon unavailable, container tests BLOCKED; CI runs
+  `53174708305`/`53177025991` and the ten xtask gates not verifiable from its read-only position.
+- **Acceptance:** final acceptance record written in `properties.md` (Status lane `what_is_built`, Status
+  `accepted`), the first acceptance kept as the superseded subsection. Component folder moved with
+  `git mv docs/where_we_are/in_building/ums-kernel docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel`;
+  `in_building/` empty.
+- **Evidence:** `EV-PF-T16-005` appended (re-review APPROVE + re-acceptance; code commit `d0d0c43c`, records
+  `e76680bd`, acceptance docs commit recorded in `EV-PF-T16-005` notes as this commit).
+- **Commands run:** `cargo xtask check-doc --root ..` and `check-trace --root ..` after the docs edits (see
+  the acceptance commit); CI on the acceptance commit is checked after the push.
+- **Outcome:** `ACCEPT` — `PF-T16` re-accepted at `d0d0c43c` (CI run `53174708305`) on 2027-01-01.
+- **Not proven by this round:** container tests locally (no Docker; local `ring` `LNK1143`); the `PF-T19`
+  role wiring; `ISSUE-KRN-02/03/06/07/08` remain open outside the accepted criteria.
+- **Next action:** `PF-T17` (middleware and concurrency quota) per plan order (PF-T18 accepted in parallel).

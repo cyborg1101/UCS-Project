@@ -6,8 +6,8 @@
 | Name | `ums-kernel` — Technical Kernel: epoch-fenced timer leader, `kernel.job_due` publication, tenant-list trait, maintenance job schedules and job runner (`PF-T16`) |
 | Parent General plan | `what_to_build/General_plans/rising_up/rising_up.md` |
 | Parent Mini plan | `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.14, §9.5 `PF-T16` |
-| Status lane | `in_building` |
-| Status | `active` (re-opened 2027-01-01 after independent review returned `CHANGES REQUESTED`) |
+| Status lane | `what_is_built` |
+| Status | `accepted` (2027-01-01; re-accepted after the same-day re-open round) |
 | Owner | WS-5 / Runtime lead |
 
 ## Purpose
@@ -92,13 +92,18 @@ From plan §5.14 and task card `PF-T16` (quoted):
 
 ## Acceptance record
 
-**Re-opened 2027-01-01** (`in_building`, `active`). The earlier acceptance at `c83bc478` / `3a7518bc`
-was re-opened after independent review (`ucs-code-reviewer`, range `a0f2bf12..3a7518bc`) returned
-`CHANGES REQUESTED` with 2 major, 4 minor and 7 nit findings. The resolution round and its evidence
-are in `execution_log.md`; the final acceptance record is written there and here when the findings
-are resolved, CI is green on the new commit, and the independent review is re-run.
+| Field | Value |
+|---|---|
+| Component | `ums-kernel` (`PF-T16`) |
+| Accepted by | ucs-agent (Orchestrator), evidence-based acceptance under `docs/how_to_build/policies/component-acceptance.md` |
+| Date | 2027-01-01 (re-accepted after the same-day re-open round) |
+| Commit | `d0d0c43c` (CI run `53174708305` success; re-open red `f08191b3` precedes green `d0d0c43c`; owner decision `DEC-PF-22` and reopen docs `883255d1`; evidence docs `e76680bd`, CI run `53177025991` success). First acceptance at `c83bc478` / `3a7518bc` (CI run `53138254986` success). |
+| Criteria accepted | AC-1..AC-7 (`KRN-01`, `KRN-02`, `KRN-03`, `KRN-09`, `KRN-10`, done-when, deliverables) |
+| Criteria **not** accepted | — |
 
-Previous acceptance (superseded by the re-open):
+Re-acceptance disclosure: the first acceptance (2027-01-01, `c83bc478`/`3a7518bc`) was re-opened the same day after the independent read-only review (`ucs-code-reviewer`, range `a0f2bf12..3a7518bc`) returned **CHANGES REQUESTED** with 2 major, 4 minor and 7 nit findings (triage in `execution_log.md`). The re-open round — `883255d1` (`DEC-PF-22`: `PF-T16` owns `kernel.ensure_job_schedule` and the corrective expand migrations for migrated Kernel objects it consumes; plan §6.1.2 and §0.6 amended; folder moved back to `in_building`), `f08191b3` (red: `KRN-01`, `K12-T03.1`, `K12-T08.1` run N = 20 per plan §7.5; deterministic `krn_02` lease expiry through the admin connection; new `krn_03_schedule_job_rejects_an_invalid_recurrence_as_invalid_argument`; `validate_recurrence` stub), `d0d0c43c` (green: `schedule_job` validates the recurrence literal in Rust and returns `KernelError::InvalidArgument` — 400, no retry, no row written — instead of a retryable `Db` error; `background_tx` doc correction; `tenants.rs` all-status rationale; comment-only correction of the unreleased `_platform/V202701011000` assertion comment) and `e76680bd` (records, edit logs, `EV-PF-T16-003/004`) — resolved all 13 findings. The independent re-review of `3a7518bc..e76680bd` returned **APPROVE** (all 13 findings `RESOLVED`, no Major/Minor regressions) with three Nits: `validate_recurrence` bounds no count magnitude (`"2147483648 days"` would reach PostgreSQL and fail as `interval out of range`, the same class as re-open finding 3) — recorded as `ISSUE-KRN-08` (open, Low, not blocking: the stated spec is met); the plan §0.6 amendment row duplicated the `1.5` label — corrected to `1.6`; and a confirmation that this record honestly stated the acceptance was not yet re-issued. The three re-open commits were rebased onto `origin/main` `593e5250` (parallel `PF-T18` acceptance) before the push. The comment-only amendment of the unreleased `_platform/V202701011000` changed the migration checksum a second time (unreleased: fresh CI databases only, no shared environment; disclosed in `EV-PF-T16-004`). The reviewer could not verify CI runs `53174708305`/`53177025991` from the repository and could not run container tests (no Docker on its host); local `cargo test -p ums-kernel --lib` linked and passed 5 tests on the reviewer host, which does not change the orchestrator host record (local `ring` link `LNK1143` also affecting unchanged `ums-object-store`; container tests BLOCKED without Docker and verified in Linux CI, `DEC-17`). Open follow-ups outside the accepted criteria (`Issues.md`): `ISSUE-KRN-02` (error codes not yet in the registry), `ISSUE-KRN-03` (`PF-T19` role wiring and readiness), `ISSUE-KRN-06` (`background_tx` does not raise the P-05 in-transaction flag), `ISSUE-KRN-07` (`MaintenanceJobs` uses `Utc::now()`), `ISSUE-KRN-08` (recurrence count magnitude bound).
+
+### First acceptance (2027-01-01; re-opened the same day)
 
 | Field | Value |
 |---|---|
@@ -108,10 +113,9 @@ Previous acceptance (superseded by the re-open):
 | Commit | `c83bc478` (CI run `53138254986` success; red `aeeb3393` precedes green `a7e13646`; CI harness fixes `7fb8d3b4`, `fe611474`, `c83bc478`) |
 | Criteria accepted | AC-1..AC-7 (`KRN-01`, `KRN-02`, `KRN-03`, `KRN-09`, `KRN-10`, done-when, deliverables) |
 | Criteria **not** accepted | — |
-| Re-opened | 2027-01-01 — independent review `CHANGES REQUESTED` (findings recorded in `execution_log.md`) |
+| Re-opened | 2027-01-01 — independent review of `a0f2bf12..3a7518bc` returned `CHANGES REQUESTED` (findings recorded in `execution_log.md`) |
 
 Disclosed: CI run `53057991374` (red `aeeb3393`) failed as intended (Stage 3 stubs) and also flagged `DR-A6` in the red test harness (direct `pool.begin` in module-crate tests), fixed in green; CI runs `53062635503` (`a7e13646`: `publish_due_jobs` int4 read as bigint; blocking admin client inside the Tokio runtime), `53065055503` (`7fb8d3b4`: `app_kernel` lacked `USAGE` on schema `tenancy`; the consumer subscribed after the events, seeding the cursor at the head) and `53069287443` (`fe611474`: `msg_t08` seeded a back-dated `event_log` row into a month with no partition on 2027-01-01 — a pre-existing date-boundary fragility of the PF-T12 test, fixed by ensuring the seeded months' partitions without weakening any assertion) all failed only Stage 3 and are fixed in `7fb8d3b4`, `fe611474` and `c83bc478`. The red-phase embedded PostgreSQL 17.12 probes found and fixed a cross-tenant defect in the migrated `kernel.cancel_job` (tenant BB cancelled tenant AA's job; forward migration `kernel/V202701011010` + DBM-06 documented redefinition; ISSUE-KRN-04 closed) and the missing `app_kernel` EXECUTE grants for the maintenance functions (`_platform/V202701011000`; ISSUE-KRN-05 closed; closes ISSUE-AUDIT-03/12 for the scheduling path). Independent code/security review could not be completed: the subagent reviewer tool errored three times in this environment; the orchestrator performed a self-review of `a0f2bf12..c83bc478` instead (recorded as a residual gap). Residual risks recorded in `Issues.md`: ISSUE-KRN-01 (`kernel.ensure_job_schedule` is a new owner-rights function beyond the migrated set), ISSUE-KRN-02 (error codes not in the registry), ISSUE-KRN-03 (PF-T19 role wiring), ISSUE-KRN-06 (`background_tx` does not raise the P-05 in-transaction flag), ISSUE-KRN-07 (`MaintenanceJobs` uses `Utc::now()` rather than an injected clock). `app_kernel` now holds EXECUTE on the messaging purge and partition functions and USAGE on `tenancy` — the least-privilege resolution of ISSUE-AUDIT-12 (not a member of any `owner_*`, no BYPASSRLS, no table privilege on `kernel.outbox`/`kernel.job_schedule`). Container tests are BLOCKED on the Windows host (no Docker; the local zig/`ring` link fails with `LNK1143`, also affecting unchanged `ums-object-store`) and verified in Linux CI (`DEC-17`). Nightly workflow failures predate PF-T16 and are not part of this acceptance.
-
 ## Canonical plan link
 
 - Plan: `what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md` §5.14, §9.5 `PF-T16`
