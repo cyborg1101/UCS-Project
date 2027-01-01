@@ -4,11 +4,30 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2027-01-01 | **Linux CI run `53140048823` on `4619c08a` SUCCESS** (Stage 1/2/3/4/5/6/8 + blocked gates); Stage 3 `ums-realtime rt_01_07` 9 passed (`RT-01..RT-07`, `ATH-12.8`, `CFG-06`); local 9 passed + 4 unit passed; reviews completed and findings resolved | `https://github.com/cyborg1101/UCS-Project/actions/runs/53140048823`; CI log `Running tests/rt_01_07.rs` -> `test result: ok. 9 passed`; EV-PF-T18-001/002/003 | `PF-T19` adds the `compose.rs` static half of `RT-06` (`ISSUE-REALTIME-01`); acceptance deferred |
 | 2027-01-01 | Docker daemon available locally (29.10.2): `RT-01..RT-07`, `ATH-12.8` and `CFG-06` run against a real Valkey container; `RT-07` needed `ValkeyServer::stop()` moved off the Tokio runtime (`20c7d2f4`); all 9 tests PASS locally | `cargo test -p ums-realtime --test rt_01_07 -- --test-threads=1` -> 9 passed, 0 failed | Linux CI Stage 3 on the final commit |
 | 2027-01-01 | Reviews completed (code + security, both PASS-WITH-FINDINGS on retry) and findings resolved in `f108946b`: fail-closed revocation feed + reject revoked session at connect, send timeouts + frame/channel bounds, strict header allowlist (`alg`/`typ`/`kid` only), URL redaction, `NotImplemented` removed, `rt_06` env guard, exact HTTP status assertions; `origin/main` merged (`2d12e7d1`) to pick up the `PF-T16` CI harness fix | review reports in this log; `cargo test -p ums-realtime --lib` 4 passed; `rt_06`+`cfg_06` passed; `--no-run`, clippy, fmt, `check-arch/check-secrets/check-runtime/check-pools/check-sql` PASS; CI `53137773498` on `2d12e7d1` in progress | wait CI Stage 3 on `2d12e7d1`, record EV-PF-T18-002 |
 | 2027-01-01 | `PF-T18` green `536ce295`: ES256 tickets, `SET NX`, axum WS gateway, close codes, ping, injected clock, `identity.tokens_revoked`; local unit 4 passed, `rt_06` + `cfg_06` passed, clippy/fmt/gates 0 violations; container tests BLOCKED locally (no Docker, `DEC-17`); CI run `53068584077` on `536ce295` failed Stage 3 only on pre-existing `PF-T16` kernel tests `krn_09`/`krn_10` (fixed on `main` in `7fb8d3b4`/`fe611474`), not on `ums-realtime` | `cargo test -p ums-realtime --lib`; `cargo test -p ums-realtime --test rt_01_07 rt_06`; `cargo clippy -p ums-realtime --all-targets -- -D warnings`; `cargo xtask check-arch/check-secrets/check-runtime/check-pools --root ..`; CI run `53068584077` annotations | merge `origin/main`, resolve reviews, re-run CI |
 | 2027-01-01 | `PF-T18` red `7e06c8f8`: `tests/rt_01_07.rs` (`RT-01..07`, `ATH-12.8`, `CFG-06`) and compiling stubs (`error.rs`, `ticket.rs`, `gateway.rs`); local red observed: `rt_06` FAILED with `NotImplemented("TicketKey::from_secret")`, `cfg_06` passed, all test binaries compile | `cargo test -p ums-realtime --no-run`; `cargo test -p ums-realtime --test rt_01_07 rt_06` (FAILED as intended) | green implementation |
 | 2027-01-01 | `PF-T18` claimed: component records created in `in_building/` (`Status: active`, starting commit `a7e13646`) | `git worktree add ..\UCS-Project-t18 -b pf-t18 origin/main` | red tests `RT-01..07` + `ATH-12.8` and compiling stubs |
+
+---
+
+## 2027-01-01 — PF-T18 Linux CI on 4619c08a
+
+- **Commit at start:** `4619c08a` (branch `pf-t18`, tree clean before evidence edits)
+- **Goal:** confirm the green implementation and review fixes in Linux CI (`DEC-17`).
+- **Commands run:**
+
+  | Command | Exit | Observed |
+  |---|---|---|
+  | GitHub Actions CI run `53140048823` on `4619c08a` (PR #2) | `0` (success) | Stages 1, 2/4/6, 3, 5, 8 and blocked gates success; Stage 3 `tests/rt_01_07.rs`: `rt_01`..`rt_07`, `ath_12_8`, `cfg_06` all ok (`test result: ok. 9 passed; 0 failed`) |
+
+- **Disclosed intermediate CI failures (not hidden):** run `53068584077` (`536ce295`) failed Stage 3 only on pre-existing `PF-T16` `krn_09`/`krn_10` (fixed on `main` in `7fb8d3b4`/`fe611474`); run `53137773498` (`2d12e7d1`) failed Stage 3 only on pre-existing `PF-T13` `msg_t08` date-bug (fixed on `main` in `c83bc478`, merged in `59399e57`); run `53139139035` (`59399e57`) failed `RT-07` locally-caught `ValkeyServer::stop()` inside the Tokio runtime (fixed in `20c7d2f4`). None was hidden or waived; all fixed upstream or in this branch.
+- **Outcome:** `PASS` — CI success with all PF-T18 tests green; EV-PF-T18-001/002/003 appended to `pf-evidence.jsonl`.
+- **Not proven by this round:** `RT-06` static `compose.rs` half BLOCKED on `PF-T19` (`ISSUE-REALTIME-01`); no `K-10`/`K-11` parity row applies (`ISSUE-REALTIME-03`).
+- **Files touched:** component records, `parity-matrix.md`, `pf-evidence.jsonl`.
+- **Next action:** `PF-T19` composes the `realtime` role and adds the `compose.rs` static assertion; then evidence-based acceptance.
 
 ---
 
