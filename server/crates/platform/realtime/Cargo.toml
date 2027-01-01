@@ -9,6 +9,27 @@ workspace = true
 
 [dependencies]
 ums-problem = { version = "0.0.0", path = "../problem"  }
+ums-config = { version = "0.0.0", path = "../config"  }
 ums-observability = { version = "0.0.0", path = "../observability"  }
+ums-cache = { version = "0.0.0", path = "../cache"  }
 ums-messaging = { version = "0.0.0", path = "../messaging"  }
 ums-authn = { version = "0.0.0", path = "../authn"  }
+async-trait = { workspace = true }
+axum = { workspace = true }
+base64 = "0.23"
+chrono = { workspace = true }
+futures-util = { workspace = true }
+http = { workspace = true }
+p256 = { workspace = true }
+redis = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = "0.1"
+uuid = { workspace = true, features = ["serde"] }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+ums-test-kit = { version = "0.0.0", path = "../test-kit" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tokio-tungstenite = "0.29"

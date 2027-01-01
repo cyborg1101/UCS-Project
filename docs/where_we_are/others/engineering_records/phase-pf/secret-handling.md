@@ -30,6 +30,7 @@ server/crates/platform/crypto/src/aead.rs      # AES-256-GCM cipher key from Dek
 server/crates/platform/db/src/pool.rs          # DbSettings.password passed to sqlx PgConnectOptions
 server/crates/platform/authn/src/keys.rs       # KeySet P-256 scalar → SigningKey; transit-unwrapped key material
 server/crates/platform/authn/src/nonce.rs      # HKDF daily Nonce key passed to ums_crypto::hmac_sha256
+server/crates/platform/realtime/src/ticket.rs  # TicketKey P-256 scalar → SigningKey (PF-T18)
 ```
 
 ## Third-party copies (accepted residual risks)
