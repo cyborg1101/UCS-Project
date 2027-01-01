@@ -20,6 +20,14 @@
 
 SET LOCAL lock_timeout = '2s';
 
+-- The tenant directory (`ums-kernel` `PgTenantDirectory`, DEC-05) reads the
+-- technical registry `tenancy.tenant` on the app_kernel pool. V202612061035
+-- grants SELECT on the table to every app_{schema} role but V202612061010 only
+-- grants USAGE on a module schema to its own app_{schema} role, so app_kernel
+-- could not reach the table. USAGE is granted to app_kernel only (least
+-- privilege); the table's directory policy is already readable.
+GRANT USAGE ON SCHEMA tenancy TO app_kernel;
+
 GRANT EXECUTE ON FUNCTION audit.ensure_month_partition(timestamptz) TO app_kernel;
 GRANT EXECUTE ON FUNCTION messaging.ensure_month_partition(timestamptz) TO app_kernel;
 GRANT EXECUTE ON FUNCTION messaging.purge_event_dedup(timestamptz, int) TO app_kernel;
@@ -64,6 +72,10 @@ BEGIN
    WHERE has_function_privilege('public', f::regprocedure, 'EXECUTE');
   IF n <> 0 THEN
     RAISE EXCEPTION '% maintenance function(s) executable by PUBLIC', n;
+  END IF;
+
+  IF NOT has_schema_privilege('app_kernel', 'tenancy', 'USAGE') THEN
+    RAISE EXCEPTION 'app_kernel cannot read the tenancy schema (tenant directory)';
   END IF;
 
   RAISE NOTICE 'maintenance scheduler: maintenance functions executable by app_kernel';

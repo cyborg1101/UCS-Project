@@ -363,6 +363,32 @@ fn krn_09_maintenance_jobs_are_emitted_per_tenant_and_executed_by_the_jobs_role_
                 .expect("ensure idempotent");
         assert_eq!(again, 0, "a second registration creates nothing");
 
+        // The jobs-role runner subscribes first: `subscribe` seeds the cursor
+        // at the head of the log, so the events appended afterwards are the
+        // ones it consumes (a consumer starts at the head, K09-T19).
+        let consumer_pool = common::pool_for(
+            &db,
+            "app_kernel",
+            ModuleName::Kernel,
+            1,
+            TxProfile::Background,
+        )
+        .await;
+        let identity_pool = common::pool_for(
+            &db,
+            "app_identity",
+            ModuleName::Identity,
+            1,
+            TxProfile::Background,
+        )
+        .await;
+        let jobs = MaintenanceJobs::new(MaintenancePools {
+            kernel: kernel_pool.clone(),
+            identity: identity_pool,
+        });
+        let consumer = job_consumer(consumer_pool, jobs).expect("job consumer");
+        consumer.subscribe().await.expect("subscribe kernel_jobs");
+
         let mut leader = TimerLeader::new(
             kernel_pool.clone(),
             HolderId::new("krn09-timer").expect("holder"),
@@ -406,30 +432,6 @@ fn krn_09_maintenance_jobs_are_emitted_per_tenant_and_executed_by_the_jobs_role_
             }
             other => panic!("expected Drained, got {other:?}"),
         }
-
-        // The jobs-role runner consumes kernel.job_due on the kernel schema.
-        let consumer_pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            1,
-            TxProfile::Background,
-        )
-        .await;
-        let identity_pool = common::pool_for(
-            &db,
-            "app_identity",
-            ModuleName::Identity,
-            1,
-            TxProfile::Background,
-        )
-        .await;
-        let jobs = MaintenanceJobs::new(MaintenancePools {
-            kernel: kernel_pool.clone(),
-            identity: identity_pool,
-        });
-        let consumer = job_consumer(consumer_pool, jobs).expect("job consumer");
-        consumer.subscribe().await.expect("subscribe kernel_jobs");
 
         let mut handled = 0_u64;
         let mut dead_lettered = 0_u64;
@@ -572,6 +574,23 @@ fn krn_10_partition_precreation_runs_on_schedule_and_forced_failure_raises_metri
             .expect("ensure schedules");
         assert_eq!(created, 5, "the five maintenance jobs are registered");
 
+        // The jobs-role runner subscribes before the events are appended: the
+        // cursor seeds at the head of the log on first use (K09-T19).
+        let consumer_pool = common::pool_for(
+            &db,
+            "app_kernel",
+            ModuleName::Kernel,
+            1,
+            TxProfile::Background,
+        )
+        .await;
+        let jobs = MaintenanceJobs::new(MaintenancePools {
+            kernel: kernel_pool.clone(),
+            identity: identity_pool.clone(),
+        });
+        let consumer = job_consumer(consumer_pool.clone(), jobs).expect("job consumer");
+        consumer.subscribe().await.expect("subscribe kernel_jobs");
+
         let mut leader = TimerLeader::new(
             kernel_pool.clone(),
             HolderId::new("krn10-timer").expect("holder"),
@@ -605,20 +624,6 @@ fn krn_10_partition_precreation_runs_on_schedule_and_forced_failure_raises_metri
         .expect("relay");
         relay.run_once().await.expect("relay tick");
 
-        let consumer_pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            1,
-            TxProfile::Background,
-        )
-        .await;
-        let jobs = MaintenanceJobs::new(MaintenancePools {
-            kernel: kernel_pool.clone(),
-            identity: identity_pool.clone(),
-        });
-        let consumer = job_consumer(consumer_pool.clone(), jobs).expect("job consumer");
-        consumer.subscribe().await.expect("subscribe kernel_jobs");
         let (handled, dead_lettered, retried) = drain(&consumer).await;
         assert_eq!(handled, 5, "the five scheduled maintenance jobs ran");
         assert_eq!(dead_lettered, 0);
