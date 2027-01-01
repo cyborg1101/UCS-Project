@@ -5,8 +5,8 @@
 //! functions. Both require the tenant context in `app.tenant_id` and operate on
 //! the Kernel pool (`app_kernel`).
 
-use chrono::{DateTime, Utc};
-use ums_db::ModulePool;
+use chrono::{DateTime, SecondsFormat, Utc};
+use ums_db::{tenant_tx, ModulePool, TenantTx, TxContext, TxProfile};
 use ums_problem::CorrelationId;
 use uuid::Uuid;
 
@@ -50,14 +50,51 @@ pub(crate) fn validate_identifier(kind: &str, value: &str) -> Result<(), KernelE
 /// Returns [`KernelError::InvalidArgument`] for an invalid module/type/recurrence
 /// and [`KernelError::Db`] for a database failure.
 pub async fn schedule_job(
-    _pool: &ModulePool,
-    _tenant: Uuid,
+    pool: &ModulePool,
+    tenant: Uuid,
     request: &ScheduleRequest<'_>,
-    _correlation: &CorrelationId,
+    correlation: &CorrelationId,
 ) -> Result<Uuid, KernelError> {
     validate_identifier("module", request.module)?;
     validate_identifier("job_type", request.job_type)?;
-    Err(KernelError::NotImplemented("schedule_job"))
+    let recurrence = request.recurrence.unwrap_or_default();
+    if request.recurrence.is_some() && recurrence.trim().is_empty() {
+        return Err(KernelError::InvalidArgument(
+            "recurrence must not be empty or whitespace".to_string(),
+        ));
+    }
+    let unique_key = request.unique_key.unwrap_or_default();
+    let due = request.due_at.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+    let payload = serde_json::to_string(&request.payload)
+        .map_err(|err| KernelError::InvalidArgument(format!("payload is not valid JSON: {err}")))?;
+
+    let ctx = TxContext {
+        tenant_id: tenant,
+        user_id: None,
+        correlation_id: correlation.clone(),
+        profile: TxProfile::Background,
+    };
+    let created = tenant_tx(pool, &ctx, async |tx: &mut TenantTx| {
+        tx.query_scalar_text_with(
+            "SELECT kernel.schedule_job($1::text, $2::text, $3::text::timestamptz, \
+             $4::text::jsonb, NULLIF($5::text, '')::interval, NULLIF($6::text, ''))::text",
+            &[
+                request.module,
+                request.job_type,
+                due.as_str(),
+                payload.as_str(),
+                recurrence,
+                unique_key,
+            ],
+        )
+        .await
+    })
+    .await?;
+    let created =
+        created.ok_or_else(|| KernelError::Db("kernel.schedule_job returned NULL".to_string()))?;
+    Uuid::parse_str(&created).map_err(|err| {
+        KernelError::Db(format!("kernel.schedule_job returned an invalid id: {err}"))
+    })
 }
 
 /// Cancel a pending job of `tenant`; `false` when it is not pending for that
@@ -66,12 +103,24 @@ pub async fn schedule_job(
 /// # Errors
 /// Returns [`KernelError::Db`] for a database failure.
 pub async fn cancel_job(
-    _pool: &ModulePool,
-    _tenant: Uuid,
-    _job_id: Uuid,
-    _correlation: &CorrelationId,
+    pool: &ModulePool,
+    tenant: Uuid,
+    job_id: Uuid,
+    correlation: &CorrelationId,
 ) -> Result<bool, KernelError> {
-    Err(KernelError::NotImplemented("cancel_job"))
+    let ctx = TxContext {
+        tenant_id: tenant,
+        user_id: None,
+        correlation_id: correlation.clone(),
+        profile: TxProfile::Background,
+    };
+    let id = job_id.to_string();
+    let cancelled = tenant_tx(pool, &ctx, async |tx: &mut TenantTx| {
+        tx.query_scalar_bool_with("SELECT kernel.cancel_job($1::text::uuid)", &[id.as_str()])
+            .await
+    })
+    .await?;
+    Ok(cancelled)
 }
 
 #[cfg(test)]

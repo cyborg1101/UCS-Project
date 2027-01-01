@@ -10,7 +10,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use ums_db::lease::{HolderId, Lease, LeaseName};
+use ums_db::lease::{acquire, release, HolderId, Lease, LeaseName};
 use ums_db::ModulePool;
 
 use crate::KernelError;
@@ -126,8 +126,68 @@ impl TimerLeader {
     /// # Errors
     /// Returns [`KernelError::Db`] on a database failure.
     pub async fn run_once(&mut self) -> Result<TimerOutcome, KernelError> {
-        let _ = &self.lease_pool;
-        Err(KernelError::NotImplemented("timer leader tick"))
+        let epoch = match self.lease.as_ref() {
+            Some(lease) => lease.epoch(),
+            None => {
+                let acquired = acquire(
+                    &self.lease_pool,
+                    &self.lease_name,
+                    &self.holder,
+                    self.lease_ttl,
+                )
+                .await?;
+                match acquired {
+                    Some(lease) => {
+                        let epoch = lease.epoch();
+                        self.lease = Some(lease);
+                        epoch
+                    }
+                    None => return Ok(TimerOutcome::NotLeader),
+                }
+            }
+        };
+
+        let lease_name = self.lease_name.as_str().to_string();
+        let holder = self.holder.as_str().to_string();
+        let epoch_text = epoch.to_string();
+        let ttl_text = self.lease_ttl.as_secs().to_string();
+        let batch_text = self.batch.to_string();
+
+        let step = ums_db::background_tx(&self.lease_pool, async |tx: &mut ums_db::Tx<'static>| {
+            // Renewing the lease inside the publish transaction is the epoch
+            // fence: a frozen leader resuming after expiry is rejected here.
+            let renewed = tx
+                .query_scalar_i64_with(
+                    "SELECT CASE WHEN kernel.renew_lease($1::text, $2::text::bigint, \
+                     $3::text::int) THEN 1 ELSE 0 END::bigint",
+                    &[lease_name.as_str(), epoch_text.as_str(), ttl_text.as_str()],
+                )
+                .await?;
+            if renewed != 1 {
+                return Ok(None);
+            }
+            let published = tx
+                .query_scalar_i64_with(
+                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint",
+                    &[batch_text.as_str(), holder.as_str()],
+                )
+                .await?;
+            Ok(Some(published))
+        })
+        .await?;
+
+        match step {
+            Some(published) => {
+                let published = u32::try_from(published).map_err(|_| {
+                    KernelError::Db("publish_due_jobs returned an out-of-range count".to_string())
+                })?;
+                Ok(TimerOutcome::Published { published, epoch })
+            }
+            None => {
+                self.lease = None;
+                Ok(TimerOutcome::LeaseLost)
+            }
+        }
     }
 
     /// Release the held lease (graceful shutdown).
@@ -135,8 +195,10 @@ impl TimerLeader {
     /// # Errors
     /// Returns [`KernelError::Db`] when the release call fails.
     pub async fn release_lease(&mut self) -> Result<(), KernelError> {
-        let _ = self.lease.take();
-        Err(KernelError::NotImplemented("timer leader release"))
+        if let Some(lease) = self.lease.take() {
+            release(lease).await?;
+        }
+        Ok(())
     }
 }
 

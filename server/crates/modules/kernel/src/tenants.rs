@@ -35,6 +35,31 @@ impl TenantDirectory for PgTenantDirectory {
     fn tenant_ids(
         &self,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<Uuid>, TenantDirectoryError>> + Send + '_>> {
-        Box::pin(async { Err(TenantDirectoryError::new("not implemented")) })
+        Box::pin(async move {
+            let failure = |error: ums_db::DbError| TenantDirectoryError::new(error.to_string());
+            // Read outside any transaction through the platform pool reader
+            // (DR-A6; SAD §7.6: the tenant list is read outside any transaction).
+            let raw = self
+                .pool
+                .query_scalar_text(
+                    "SELECT coalesce(string_agg(id::text, ',' ORDER BY id), '') \
+                     FROM tenancy.tenant",
+                )
+                .await
+                .map_err(failure)?
+                .unwrap_or_default();
+
+            let mut tenants = Vec::new();
+            for part in raw.split(',') {
+                let value = part.trim();
+                if value.is_empty() {
+                    continue;
+                }
+                let id = Uuid::parse_str(value)
+                    .map_err(|err| TenantDirectoryError::new(err.to_string()))?;
+                tenants.push(id);
+            }
+            Ok(tenants)
+        })
     }
 }

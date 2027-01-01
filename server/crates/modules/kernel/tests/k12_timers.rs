@@ -308,24 +308,23 @@ fn k12_t03_1_two_workers_publish_a_due_job_once() {
         )
         .await;
 
-        let mut tx_a = pool.begin(TxProfile::Background).await.expect("tx a");
-        let mut tx_b = pool.begin(TxProfile::Background).await.expect("tx b");
-        let a = tx_a
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["10", "worker-a"],
-            )
-            .await
-            .expect("publish a");
-        let b = tx_b
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["10", "worker-b"],
-            )
-            .await
-            .expect("publish b");
-        tx_a.commit().await.expect("commit a");
-        tx_b.commit().await.expect("commit b");
+        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+        let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
+        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)";
+        let (a, b) = tokio::join!(
+            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                let count = tx.query_scalar_i64_with(sql, &["10", "worker-a"]).await?;
+                let _ = barrier_a.wait().await;
+                Ok(count)
+            }),
+            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                let count = tx.query_scalar_i64_with(sql, &["10", "worker-b"]).await?;
+                let _ = barrier_b.wait().await;
+                Ok(count)
+            }),
+        );
+        let a = a.expect("publish a");
+        let b = b.expect("publish b");
         assert_eq!(a + b, 1, "only one concurrent publisher acquires the row");
         job
     });
@@ -534,22 +533,23 @@ fn k12_t07_1_duplicate_claim_in_same_transaction_publishes_nothing_twice() {
         )
         .await;
 
-        let mut tx = pool.begin(TxProfile::Background).await.expect("tx");
-        let first = tx
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["100", "claim-a"],
-            )
-            .await
-            .expect("first claim");
-        let second = tx
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["100", "claim-b"],
-            )
-            .await
-            .expect("second claim");
-        tx.commit().await.expect("commit");
+        let (first, second) = ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+            let claimed_once = tx
+                .query_scalar_i64_with(
+                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
+                    &["100", "claim-a"],
+                )
+                .await?;
+            let claimed_twice = tx
+                .query_scalar_i64_with(
+                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
+                    &["100", "claim-b"],
+                )
+                .await?;
+            Ok((claimed_once, claimed_twice))
+        })
+        .await
+        .expect("duplicate claim");
         assert!(first >= 1, "the first claim publishes the job");
         assert_eq!(second, 0, "the duplicate claim publishes nothing");
         job
@@ -601,24 +601,23 @@ fn k12_t08_1_two_concurrent_workers_publish_each_recurring_job_once() {
         let unique: std::collections::BTreeSet<Uuid> = created.iter().copied().collect();
         assert_eq!(unique.len(), 12, "twelve distinct jobs are scheduled");
 
-        let mut tx_a = pool.begin(TxProfile::Background).await.expect("tx a");
-        let mut tx_b = pool.begin(TxProfile::Background).await.expect("tx b");
-        let a = tx_a
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["100", "worker-a"],
-            )
-            .await
-            .expect("publish a");
-        let b = tx_b
-            .query_scalar_i64_with(
-                "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
-                &["100", "worker-b"],
-            )
-            .await
-            .expect("publish b");
-        tx_a.commit().await.expect("commit a");
-        tx_b.commit().await.expect("commit b");
+        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+        let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
+        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)";
+        let (a, b) = tokio::join!(
+            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                let count = tx.query_scalar_i64_with(sql, &["100", "worker-a"]).await?;
+                let _ = barrier_a.wait().await;
+                Ok(count)
+            }),
+            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                let count = tx.query_scalar_i64_with(sql, &["100", "worker-b"]).await?;
+                let _ = barrier_b.wait().await;
+                Ok(count)
+            }),
+        );
+        let a = a.expect("publish a");
+        let b = b.expect("publish b");
         assert_eq!(a + b, 12, "the due set is split without duplication");
         created
     });
@@ -662,10 +661,11 @@ fn k12_6_module_role_cannot_read_kernel_outbox() {
             TxProfile::Background,
         )
         .await;
-        let mut tx = pool.begin(TxProfile::Background).await.expect("tx");
-        let result = tx
-            .query_scalar_i64("SELECT count(*)::bigint FROM kernel.outbox")
-            .await;
+        let result = ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+            tx.query_scalar_i64("SELECT count(*)::bigint FROM kernel.outbox")
+                .await
+        })
+        .await;
         assert!(
             result.is_err(),
             "a module role must not read kernel.outbox directly"

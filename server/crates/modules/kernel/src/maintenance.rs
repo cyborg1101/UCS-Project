@@ -17,8 +17,8 @@
 use std::fmt;
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
-use ums_db::{ModulePool, TenantTx};
+use chrono::{DateTime, Months, SecondsFormat, Utc};
+use ums_db::{tenant_tx, ModulePool, TenantTx, TxContext, TxProfile};
 use ums_messaging::{
     Consumer, ConsumerConfig, Handler, HandlerError, RawEnvelope, SchemaName, SubscriptionId,
 };
@@ -120,13 +120,74 @@ impl MaintenanceJobs {
     }
 }
 
+/// The first day of the month after `at` (UTC); `at` itself when the month
+/// cannot be represented.
+fn next_month(at: DateTime<Utc>) -> DateTime<Utc> {
+    at.checked_add_months(Months::new(1)).unwrap_or(at)
+}
+
+/// A required string field of the `kernel.job_due` payload.
+fn payload_text<'a>(ev: &'a RawEnvelope, key: &str) -> Result<&'a str, HandlerError> {
+    ev.payload
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            HandlerError::Contract(format!("{JOB_DUE_EVENT} payload missing string {key}"))
+        })
+}
+
 #[async_trait]
 impl Handler for MaintenanceJobs {
-    async fn handle(&self, _tx: &mut TenantTx, _ev: &RawEnvelope) -> Result<(), HandlerError> {
-        let _ = &self.pools;
-        Err(HandlerError::Temporary(
-            "maintenance dispatcher not implemented".to_string(),
-        ))
+    async fn handle(&self, _tx: &mut TenantTx, ev: &RawEnvelope) -> Result<(), HandlerError> {
+        if ev.event_type != JOB_DUE_EVENT {
+            return Err(HandlerError::Contract(format!(
+                "jobs runner received unexpected event type {:?}",
+                ev.event_type
+            )));
+        }
+        let module = payload_text(ev, "module")?;
+        let job_type = payload_text(ev, "jobType")?;
+        let now = Utc::now();
+        // Every executor failure is retried: the job runs again on the next
+        // poll with backoff (`DEC-PF-04`; `krn_10` expects a retry, not a DLQ).
+        let executed: Result<(), String> = match (module, job_type) {
+            ("kernel", "idempotency_purge") => {
+                ums_idempotency::purge_expired(&self.pools.kernel, now, DEFAULT_MAINTENANCE_BATCH)
+                    .await
+                    .map(|_deleted| ())
+                    .map_err(|err| err.to_string())
+            }
+            ("messaging", "purge_retention") => {
+                ums_messaging::purge_retention(&self.pools.kernel, now)
+                    .await
+                    .map(|_report| ())
+                    .map_err(|err| err.to_string())
+            }
+            ("identity", "purge_security_tables") => {
+                ums_authn::purge_security_tables(&self.pools.identity, now)
+                    .await
+                    .map(|_report| ())
+                    .map_err(|err| err.to_string())
+            }
+            ("audit", "ensure_month_partition") => {
+                ums_audit::ensure_partition(&self.pools.kernel, next_month(now))
+                    .await
+                    .map(|_report| ())
+                    .map_err(|err| err.to_string())
+            }
+            ("messaging", "ensure_event_log_partition") => {
+                ums_messaging::ensure_event_log_partitions(&self.pools.kernel, next_month(now))
+                    .await
+                    .map(|_report| ())
+                    .map_err(|err| err.to_string())
+            }
+            _ => {
+                return Err(HandlerError::Permanent(format!(
+                    "unknown maintenance job {module}/{job_type}"
+                )))
+            }
+        };
+        executed.map_err(HandlerError::Temporary)
     }
 }
 
@@ -138,12 +199,49 @@ impl Handler for MaintenanceJobs {
 /// # Errors
 /// Returns [`KernelError::Db`] for a database failure.
 pub async fn ensure_maintenance_schedules(
-    _pool: &ModulePool,
-    _tenants: &[Uuid],
-    _first_due: DateTime<Utc>,
-    _correlation: &CorrelationId,
+    pool: &ModulePool,
+    tenants: &[Uuid],
+    first_due: DateTime<Utc>,
+    correlation: &CorrelationId,
 ) -> Result<usize, KernelError> {
-    Err(KernelError::NotImplemented("maintenance schedules"))
+    let due = first_due.to_rfc3339_opts(SecondsFormat::AutoSi, true);
+    let mut created = 0usize;
+    for &tenant in tenants {
+        let ctx = TxContext {
+            tenant_id: tenant,
+            user_id: None,
+            correlation_id: correlation.clone(),
+            profile: TxProfile::Background,
+        };
+        let created_for_tenant = tenant_tx(pool, &ctx, async |tx: &mut TenantTx| {
+            let mut created_here = 0usize;
+            for job in MAINTENANCE_JOBS {
+                // `kernel.ensure_job_schedule` inserts only when the tenant has
+                // no row for this (module, unique_key); an existing schedule
+                // keeps its due_at (KRN-09 restart safety).
+                let inserted = tx
+                    .query_scalar_bool_with(
+                        "SELECT kernel.ensure_job_schedule($1::text, $2::text, \
+                         $3::text::timestamptz, '{}'::jsonb, $4::text::interval, $5::text)",
+                        &[
+                            job.module,
+                            job.job_type,
+                            due.as_str(),
+                            job.recurrence,
+                            job.unique_key,
+                        ],
+                    )
+                    .await?;
+                if inserted {
+                    created_here += 1;
+                }
+            }
+            Ok(created_here)
+        })
+        .await?;
+        created += created_for_tenant;
+    }
+    Ok(created)
 }
 
 /// Ensure the maintenance schedules for every tenant returned by `directory`
@@ -152,12 +250,16 @@ pub async fn ensure_maintenance_schedules(
 /// # Errors
 /// Returns [`KernelError::Db`] when reading the directory or the database fails.
 pub async fn ensure_maintenance_schedules_for_directory(
-    _pool: &ModulePool,
-    _directory: &dyn TenantDirectory,
-    _first_due: DateTime<Utc>,
-    _correlation: &CorrelationId,
+    pool: &ModulePool,
+    directory: &dyn TenantDirectory,
+    first_due: DateTime<Utc>,
+    correlation: &CorrelationId,
 ) -> Result<usize, KernelError> {
-    Err(KernelError::NotImplemented("maintenance schedules"))
+    let tenants = directory
+        .tenant_ids()
+        .await
+        .map_err(|err| KernelError::Db(err.to_string()))?;
+    ensure_maintenance_schedules(pool, &tenants, first_due, correlation).await
 }
 
 /// Build the jobs-role consumer for `kernel.job_due` over `pool` (`app_kernel`).
@@ -167,17 +269,17 @@ pub async fn ensure_maintenance_schedules_for_directory(
 /// identifiers cannot be built, and [`KernelError::Db`] when the consumer
 /// cannot be constructed.
 pub fn job_consumer(
-    _pool: ModulePool,
-    _jobs: MaintenanceJobs,
+    pool: ModulePool,
+    jobs: MaintenanceJobs,
 ) -> Result<Consumer<MaintenanceJobs>, KernelError> {
-    let _config = ConsumerConfig::new(
+    let config = ConsumerConfig::new(
         SubscriptionId::new(JOBS_SUBSCRIPTION)
             .map_err(|err| KernelError::InvalidArgument(err.to_string()))?,
         SchemaName::new(JOBS_SCHEMA)
             .map_err(|err| KernelError::InvalidArgument(err.to_string()))?,
         vec![JOB_DUE_EVENT.to_string()],
     );
-    Err(KernelError::NotImplemented("job consumer"))
+    Consumer::new(pool, config, jobs).map_err(|err| KernelError::Db(err.to_string()))
 }
 
 #[cfg(test)]

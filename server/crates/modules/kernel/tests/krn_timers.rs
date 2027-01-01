@@ -617,12 +617,16 @@ fn krn_10_partition_precreation_runs_on_schedule_and_forced_failure_raises_metri
             kernel: kernel_pool.clone(),
             identity: identity_pool.clone(),
         });
-        let consumer = job_consumer(consumer_pool, jobs).expect("job consumer");
+        let consumer = job_consumer(consumer_pool.clone(), jobs).expect("job consumer");
         consumer.subscribe().await.expect("subscribe kernel_jobs");
         let (handled, dead_lettered, retried) = drain(&consumer).await;
         assert_eq!(handled, 5, "the five scheduled maintenance jobs ran");
         assert_eq!(dead_lettered, 0);
         assert_eq!(retried, 0);
+        // Release the phase-one connection before the failing consumer opens one
+        // (app_kernel CONNECTION LIMIT is 4).
+        drop(consumer);
+        consumer_pool.close().await;
 
         // Forced failure: the same partition jobs on a role without EXECUTE.
         let audit_before = ums_audit::partition_failure_metrics().audit_partition_failures_total();
@@ -665,24 +669,8 @@ fn krn_10_partition_precreation_runs_on_schedule_and_forced_failure_raises_metri
         }
         leader.release_lease().await.expect("release second lease");
 
-        let relay_pool = common::pool_for(
-            &db,
-            "app_relay",
-            ModuleName::Relay,
-            1,
-            TxProfile::Background,
-        )
-        .await;
-        let mut relay = Relay::new(
-            relay_pool,
-            RelayConfig {
-                holder: HolderId::new("krn10-relay-2").expect("holder"),
-                schemas: vec![SchemaName::new("kernel").expect("kernel schema")],
-                batch: 100,
-                lease_ttl: Duration::from_secs(15),
-            },
-        )
-        .expect("second relay");
+        // The same relay instance drains the two new events (app_relay has
+        // CONNECTION LIMIT 1 and its lease is still held).
         relay.run_once().await.expect("second relay tick");
 
         let failing_pool = common::pool_for(
@@ -711,13 +699,26 @@ fn krn_10_partition_precreation_runs_on_schedule_and_forced_failure_raises_metri
             .subscribe()
             .await
             .expect("subscribe kernel_jobs");
-        let (handled, dead_lettered, retried) = drain(&failing_consumer).await;
-        assert_eq!(handled, 2, "both partition jobs were attempted");
-        assert_eq!(
-            dead_lettered, 0,
-            "a permission failure is retryable, not dead"
-        );
-        assert_eq!(retried, 2, "both partition jobs fail and wait for retry");
+        // One poll only: a retry rewinds the cursor, so further polls would
+        // retry the same two jobs again and raise the metrics once more.
+        let outcome = failing_consumer
+            .poll_once()
+            .await
+            .expect("failing poll kernel.job_due");
+        match outcome {
+            PollOutcome::Processed {
+                handled: h,
+                parked,
+                dead_lettered: d,
+                retried: r,
+            } => {
+                assert_eq!(parked, 0);
+                assert_eq!(h, 0, "both partition jobs were attempted and failed");
+                assert_eq!(d, 0, "a permission failure is retryable, not dead");
+                assert_eq!(r, 2, "both partition jobs fail and wait for retry");
+            }
+            other => panic!("expected Processed with retries, got {other:?}"),
+        }
 
         assert_eq!(
             ums_audit::partition_failure_metrics().audit_partition_failures_total(),

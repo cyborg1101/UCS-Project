@@ -118,6 +118,38 @@ where
         .await
 }
 
+/// Run `f` inside one background-profile transaction on `pool` and commit on
+/// success (rollback on error). No tenant GUC is set.
+///
+/// Platform transaction boundary for module crates (`DR-A6`, `PF-T16`) that
+/// must operate without a tenant context: the Kernel timer's lease renewal +
+/// `kernel.publish_due_jobs` transaction and the tenant-directory read. The
+/// same nesting rule as [`tenant_tx`] applies.
+///
+/// # Errors
+/// Returns [`DbError::NestedTransaction`] when called inside a transaction,
+/// and the closure or database error otherwise.
+pub async fn background_tx<F, T>(pool: &ModulePool, f: F) -> Result<T, DbError>
+where
+    F: for<'t> AsyncFnOnce(&'t mut Tx<'static>) -> Result<T, DbError> + Send,
+    T: Send,
+{
+    if crate::guard::in_transaction() {
+        return Err(DbError::NestedTransaction);
+    }
+    let mut tx = pool.begin(TxProfile::Background).await?;
+    match f(&mut tx).await {
+        Ok(value) => {
+            tx.commit().await?;
+            Ok(value)
+        }
+        Err(err) => {
+            let _ = tx.rollback().await;
+            Err(err)
+        }
+    }
+}
+
 /// Validate a savepoint name: a plain PostgreSQL identifier
 /// (`[A-Za-z_][A-Za-z0-9_]*`, at most 63 bytes). Savepoint names are
 /// interpolated into SQL text (PostgreSQL cannot bind an identifier), so the

@@ -81,19 +81,15 @@ pub fn setup() -> (TestDb, Client) {
 /// Publish due jobs in one committed transaction on an `app_kernel` pool.
 pub async fn publish(pool: &ModulePool, limit: i32, worker: &str) -> i64 {
     let limit_text = limit.to_string();
-    let mut tx = pool
-        .begin(TxProfile::Background)
-        .await
-        .expect("begin publish");
-    let published = tx
-        .query_scalar_i64_with(
+    ums_db::background_tx(pool, async |tx: &mut ums_db::Tx<'static>| {
+        tx.query_scalar_i64_with(
             "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
             &[limit_text.as_str(), worker],
         )
         .await
-        .expect("publish_due_jobs");
-    tx.commit().await.expect("commit publish");
-    published
+    })
+    .await
+    .expect("publish_due_jobs")
 }
 
 /// One `kernel.outbox` row for a job, read as the superuser.

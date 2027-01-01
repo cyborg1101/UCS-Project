@@ -18,8 +18,6 @@ pub enum KernelError {
     InvalidArgument(String),
     /// The database call failed; the caller may retry after `Retry-After`.
     Db(String),
-    /// The capability is not implemented yet (red-phase stub, PF-T16).
-    NotImplemented(&'static str),
 }
 
 impl KernelError {
@@ -29,7 +27,6 @@ impl KernelError {
         match self {
             Self::InvalidArgument(_) => "kernel_invalid_argument",
             Self::Db(_) => "kernel_db",
-            Self::NotImplemented(_) => "kernel_not_implemented",
         }
     }
 
@@ -39,7 +36,6 @@ impl KernelError {
         match self {
             Self::InvalidArgument(_) => 400,
             Self::Db(_) => 503,
-            Self::NotImplemented(_) => 501,
         }
     }
 
@@ -48,7 +44,7 @@ impl KernelError {
     pub fn retry_after_seconds(&self) -> Option<u32> {
         match self {
             Self::Db(_) => Some(RETRY_AFTER_SECONDS),
-            Self::InvalidArgument(_) | Self::NotImplemented(_) => None,
+            Self::InvalidArgument(_) => None,
         }
     }
 }
@@ -64,7 +60,6 @@ impl fmt::Display for KernelError {
         match self {
             Self::InvalidArgument(detail) => write!(f, "invalid kernel argument: {detail}"),
             Self::Db(detail) => write!(f, "kernel database error: {detail}"),
-            Self::NotImplemented(what) => write!(f, "kernel capability not implemented: {what}"),
         }
     }
 }

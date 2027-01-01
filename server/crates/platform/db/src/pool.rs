@@ -401,6 +401,16 @@ impl ModulePool {
             .map_err(map_sqlx_error)
     }
 
+    /// Run one nullable scalar text query directly on the pool (one statement,
+    /// no transaction). Platform boundary for module crates (DR-A6) that read
+    /// outside any transaction, e.g. the tenant-directory read (`PF-T16`).
+    pub async fn query_scalar_text(&self, sql: &str) -> Result<Option<String>, DbError> {
+        sqlx::query_scalar::<_, Option<String>>(sql)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_sqlx_error)
+    }
+
     /// Close the pool, waiting for checked-out connections.
     pub async fn close(&self) {
         self.pool.close().await;

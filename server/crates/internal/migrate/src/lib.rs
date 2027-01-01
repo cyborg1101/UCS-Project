@@ -339,11 +339,18 @@ pub fn validate(migrations: &[Migration], applied: &[Applied]) -> Vec<Issue> {
 /// forward-only migration (SAD §12.9 forbids editing an applied file), so the
 /// duplicate creation is allowed and recorded here instead of being silently
 /// accepted. Tuple: `object`, creating file, corrective file.
-const DOCUMENTED_REDEFINITIONS: &[(&str, &str, &str)] = &[(
-    "audit.ensure_month_partition",
-    "db/migrations/_platform/V202612061020__expand_platform_audit.sql",
-    "db/migrations/_platform/V202612061100__expand_audit_partition_guards.sql",
-)];
+const DOCUMENTED_REDEFINITIONS: &[(&str, &str, &str)] = &[
+    (
+        "audit.ensure_month_partition",
+        "db/migrations/_platform/V202612061020__expand_platform_audit.sql",
+        "db/migrations/_platform/V202612061100__expand_audit_partition_guards.sql",
+    ),
+    (
+        "kernel.cancel_job",
+        "db/migrations/_platform/V202612061040__expand_platform_kernel.sql",
+        "db/migrations/kernel/V202701011010__expand_kernel_cancel_job_tenant.sql",
+    ),
+];
 
 fn is_documented_redefinition(object: &str, first: &str, later: &str) -> bool {
     DOCUMENTED_REDEFINITIONS
@@ -1010,6 +1017,30 @@ mod tests {
             "doc-b",
             "db/migrations/_platform/V202612061100__expand_audit_partition_guards.sql",
             "202612061100",
+            sql,
+        )?;
+        let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
+        assert!(
+            !rules.contains(&"MIGRATE-DUPLICATE-OBJECT"),
+            "rules: {rules:?}"
+        );
+        Ok(())
+    }
+
+    // trace: PF-T16, DBM-06, K12-T01.2, SAD-12.9
+    #[test]
+    fn kernel_cancel_job_redefinition_pair_is_allowed() -> Result<(), Box<dyn std::error::Error>> {
+        let sql = "SET LOCAL lock_timeout = '2s';\nCREATE OR REPLACE FUNCTION kernel.cancel_job(p_id uuid) RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN RETURN false; END $$;\n";
+        let a = temp_migration(
+            "cancel-job-a",
+            "db/migrations/_platform/V202612061040__expand_platform_kernel.sql",
+            "202612061040",
+            sql,
+        )?;
+        let b = temp_migration(
+            "cancel-job-b",
+            "db/migrations/kernel/V202701011010__expand_kernel_cancel_job_tenant.sql",
+            "202701011010",
             sql,
         )?;
         let rules: Vec<_> = validate(&[a, b], &[]).iter().map(|v| v.rule).collect();
