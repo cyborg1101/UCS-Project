@@ -59,7 +59,7 @@ async fn ath_01_invalid_correlation_is_replaced_with_server_ulid() {
     let bed = TestBed::new("2026-12-27T12:00:00Z");
     let claims = bed.claims("tok-correlation");
     let token = bed.token(&claims);
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = bed.proof(&token, Some(&nonce), "proof-correlation");
     let mut req = bed.request_parts(METHOD, URI, &token, &proof);
     req.correlation_id = Some("not-a-ulid".to_string());
@@ -90,7 +90,7 @@ async fn ath_01_absent_empty_and_uuid_correlation_are_replaced_with_server_ulid(
     {
         let claims = bed.claims(&format!("tok-correlation-{index}"));
         let token = bed.token(&claims);
-        let nonce = bed.nonces.current_nonce();
+        let nonce = bed.nonces.current_nonce().expect("current nonce");
         let proof = bed.proof(&token, Some(&nonce), &format!("proof-correlation-{index}"));
         let mut req = bed.request_parts(METHOD, URI, &token, &proof);
         req.correlation_id = incoming.clone();
@@ -141,7 +141,7 @@ async fn ath_02_expired_token_is_401() {
     claims.exp = bed.now().timestamp() - 1;
     claims.iat = claims.exp - 900;
     let token = bed.token(&claims);
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = bed.proof(&token, Some(&nonce), "proof-expired");
     let req = bed.request_parts(METHOD, URI, &token, &proof);
 
@@ -159,7 +159,7 @@ async fn ath_02_wrong_signature_is_401() {
     let claims = bed.claims("tok-tampered");
     let token = bed.token(&claims);
     let tampered = TestIssuer::tamper_signature(&token).expect("tamper signature");
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = bed.proof(&tampered, Some(&nonce), "proof-tampered");
     let req = bed.request_parts(METHOD, URI, &tampered, &proof);
 
@@ -181,7 +181,7 @@ async fn ath_02_alg_none_is_401() {
         "kid": "k1",
     });
     let token = raw_jws(&header, &claims, &[]);
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = bed.proof(&token, Some(&nonce), "proof-none");
     let req = bed.request_parts(METHOD, URI, &token, &proof);
 
@@ -205,7 +205,7 @@ async fn ath_02_alg_hs256_confusion_is_401() {
     // A symmetric MAC presented where ES256 is required: the algorithm must be
     // pinned before any signature work.
     let token = raw_jws(&header, &claims, &[0x5au8; 32]);
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = bed.proof(&token, Some(&nonce), "proof-hs256");
     let req = bed.request_parts(METHOD, URI, &token, &proof);
 
@@ -223,7 +223,7 @@ async fn ath_04_cnf_jkt_mismatch_is_401() {
     let claims = bed.claims("tok-stolen");
     let token = bed.token(&claims);
     let other_dpop_key = TestIssuer::with_seed("attacker", 2);
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let proof = other_dpop_key
         .sign_dpop_proof(
             METHOD,
@@ -247,7 +247,7 @@ async fn ath_04_cnf_jkt_mismatch_is_401() {
 #[tokio::test]
 async fn ath_05_proof_iat_skew_boundaries_are_exact() {
     let bed = TestBed::new("2026-12-27T12:00:00Z");
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
 
     let cases: [(i64, bool); 4] = [(-300, true), (300, true), (-301, false), (301, false)];
     for (offset, accepted) in cases {
@@ -284,7 +284,7 @@ async fn ath_05_proof_iat_skew_boundaries_are_exact() {
 async fn ath_05_htm_and_htu_mismatch_are_401() {
     let bed = TestBed::new("2026-12-27T12:00:00Z");
     let token = bed.token(&bed.claims("tok-binding"));
-    let nonce = bed.nonces.current_nonce();
+    let nonce = bed.nonces.current_nonce().expect("current nonce");
     let ath = TestIssuer::ath(&token);
 
     let wrong_htm = bed
@@ -328,7 +328,7 @@ async fn ath_05_htm_and_htu_mismatch_are_401() {
 #[tokio::test]
 async fn ath_06_previous_window_nonce_is_rejected_with_fresh_challenge() {
     let bed = TestBed::new("2026-12-27T12:02:00Z");
-    let old_nonce = bed.nonces.current_nonce();
+    let old_nonce = bed.nonces.current_nonce().expect("current nonce");
     assert!(
         !old_nonce.is_empty(),
         "the Nonce issuer must produce a value"
@@ -340,8 +340,11 @@ async fn ath_06_previous_window_nonce_is_rejected_with_fresh_challenge() {
     // 300 s later the old Nonce is the previous window: DEC-PF-06 (a) current
     // window only, so it must be challenged with a fresh Nonce.
     bed.clock.advance(ChronoDuration::seconds(300));
-    assert_eq!(bed.nonces.verify(&old_nonce), NonceVerdict::PreviousWindow);
-    assert!(!bed.nonces.is_valid(&old_nonce));
+    assert_eq!(
+        bed.nonces.verify(&old_nonce).expect("nonce verdict"),
+        NonceVerdict::PreviousWindow
+    );
+    assert!(!bed.nonces.is_valid(&old_nonce).expect("nonce validity"));
 
     let req = bed.request_parts(METHOD, URI, &token, &proof_old);
     let err = authenticate(&req, &bed.deps)
@@ -353,7 +356,7 @@ async fn ath_06_previous_window_nonce_is_rejected_with_fresh_challenge() {
         .expect("the 401 must carry a fresh DPoP-Nonce")
         .to_string();
     assert_ne!(fresh, old_nonce);
-    assert_eq!(fresh, bed.nonces.current_nonce());
+    assert_eq!(fresh, bed.nonces.current_nonce().expect("current nonce"));
 
     // Automatic retry with the fresh Nonce succeeds.
     let proof_retry = bed.proof(&token, Some(&fresh), "proof-fresh-window");
@@ -369,10 +372,8 @@ async fn ath_06_previous_window_nonce_is_rejected_with_fresh_challenge() {
         .await
         .expect_err("proof without Nonce must be challenged");
     assert_eq!(err.status(), 401);
-    assert_eq!(
-        err.challenge_nonce(),
-        Some(bed.nonces.current_nonce().as_str())
-    );
+    let expected_nonce = bed.nonces.current_nonce().expect("current nonce");
+    assert_eq!(err.challenge_nonce(), Some(expected_nonce.as_str()));
 }
 
 // trace: PF-T14, ATH-07, DEC-PF-11, SAD-15.1, K-03
@@ -466,13 +467,19 @@ fn ath_07_replace_is_atomic_under_concurrent_verification() {
 #[tokio::test]
 async fn ath_12_5_nonce_rolls_over_window_boundary_without_openbao() {
     let bed = TestBed::new("2026-12-27T12:02:00Z");
-    let first = bed.nonces.current_nonce();
+    let first = bed.nonces.current_nonce().expect("current nonce");
     bed.clock.advance(ChronoDuration::seconds(300));
-    let second = bed.nonces.current_nonce();
+    let second = bed.nonces.current_nonce().expect("current nonce");
 
     assert_ne!(first, second, "a new window derives a new Nonce");
-    assert_eq!(bed.nonces.verify(&first), NonceVerdict::PreviousWindow);
-    assert_eq!(bed.nonces.verify(&second), NonceVerdict::Valid);
+    assert_eq!(
+        bed.nonces.verify(&first).expect("nonce verdict"),
+        NonceVerdict::PreviousWindow
+    );
+    assert_eq!(
+        bed.nonces.verify(&second).expect("nonce verdict"),
+        NonceVerdict::Valid
+    );
 
     let req = bed.valid_request("tok-roll", "proof-roll");
     authenticate(&req, &bed.deps)
@@ -484,18 +491,21 @@ async fn ath_12_5_nonce_rolls_over_window_boundary_without_openbao() {
 #[test]
 fn ath_12_5_nonce_crosses_24h_derivation_boundary() {
     let bed = TestBed::new("2026-12-27T12:00:00Z");
-    let day_one = bed.nonces.current_nonce();
+    let day_one = bed.nonces.current_nonce().expect("current nonce");
     assert!(!day_one.is_empty());
 
     bed.clock.advance(ChronoDuration::hours(24));
-    let day_two = bed.nonces.current_nonce();
+    let day_two = bed.nonces.current_nonce().expect("current nonce");
 
     assert_ne!(
         day_one, day_two,
         "the daily derivation boundary yields a new Nonce"
     );
-    assert_eq!(bed.nonces.verify(&day_two), NonceVerdict::Valid);
-    assert!(!bed.nonces.is_valid(&day_one));
+    assert_eq!(
+        bed.nonces.verify(&day_two).expect("nonce verdict"),
+        NonceVerdict::Valid
+    );
+    assert!(!bed.nonces.is_valid(&day_one).expect("nonce validity"));
 }
 
 // trace: PF-T14, ATH-14, DEC-PF-01, SAD-15.1, K-03

@@ -111,7 +111,7 @@ fn ath_01_integration_complete_context_with_postgres_jti_store() {
         let signer = TokenSigner::new(key_set("k1", 1));
         let claims = standard_claims(&issuer, clock.now(), "tok-int-1");
         let token = signer.sign_access(&claims).expect("sign access token");
-        let nonce = nonces.current_nonce();
+        let nonce = nonces.current_nonce().expect("current nonce");
         let proof = issuer
             .sign_dpop_proof(
                 METHOD,
@@ -190,7 +190,7 @@ fn ath_03_replayed_proof_missing_nonce_wrong_ath_rejected_and_retry_accepted() {
             .challenge_nonce()
             .expect("the 401 carries a fresh nonce")
             .to_string();
-        assert_eq!(fresh, nonces.current_nonce());
+        assert_eq!(fresh, nonces.current_nonce().expect("current nonce"));
 
         // A proof with the wrong ath is rejected even with a valid Nonce.
         let wrong_ath = proof(Some(&fresh), Some("wrong-ath"), "jti-wrong-ath");
@@ -300,7 +300,7 @@ fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
         let signer = TokenSigner::new(key_set("k1", 1));
         let claims = standard_claims(&issuer, clock.now(), "tok-ath08");
         let token = signer.sign_access(&claims).expect("sign token");
-        let nonce = nonces.current_nonce();
+        let nonce = nonces.current_nonce().expect("current nonce");
         let proof = issuer
             .sign_dpop_proof(
                 METHOD,
