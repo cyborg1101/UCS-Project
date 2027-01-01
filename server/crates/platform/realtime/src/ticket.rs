@@ -33,6 +33,8 @@ pub const CLOSE_CODE_LIFETIME: u16 = 4001;
 pub const CLOSE_CODE_UNAUTHORIZED: u16 = 4003;
 /// Accepted future `iat` skew in seconds (clock jitter only).
 const MAX_IAT_FUTURE_SKEW_SECS: i64 = 5;
+/// Maximum channels per ticket or subscribe frame (`contracts/realtime/ws-messages.schema.json` `maxItems: 32`).
+pub const MAX_CHANNELS: usize = 32;
 
 fn b64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
@@ -186,8 +188,10 @@ fn validate_jti(jti: &str) -> Result<(), RealtimeError> {
 }
 
 fn validate_channels(channels: &[String]) -> Result<(), RealtimeError> {
-    if channels.is_empty() {
-        return Err(RealtimeError::InvalidTicket("ticket has no channels"));
+    if channels.is_empty() || channels.len() > MAX_CHANNELS {
+        return Err(RealtimeError::InvalidTicket(
+            "ticket must carry 1..=32 channels",
+        ));
     }
     if channels
         .iter()
@@ -293,10 +297,25 @@ struct TicketHeader {
     alg: Option<String>,
     typ: Option<String>,
     kid: Option<String>,
-    #[serde(default)]
-    jku: Option<serde_json::Value>,
-    #[serde(default)]
-    x5u: Option<serde_json::Value>,
+}
+
+/// Only `alg`, `typ` and `kid` are allowed in the ticket header; any other
+/// member (`jku`, `x5u`, `jwk`, `x5c`, `crit`, ...) is rejected, including
+/// explicit JSON `null` values.
+fn parse_ticket_header(bytes: &[u8]) -> Result<TicketHeader, RealtimeError> {
+    let value: serde_json::Value = serde_json::from_slice(bytes)
+        .map_err(|_| RealtimeError::InvalidTicket("header is not a JSON object"))?;
+    let object = value
+        .as_object()
+        .ok_or(RealtimeError::InvalidTicket("header is not a JSON object"))?;
+    for key in object.keys() {
+        if !matches!(key.as_str(), "alg" | "typ" | "kid") {
+            return Err(RealtimeError::InvalidTicket(
+                "unsupported ticket header member",
+            ));
+        }
+    }
+    serde_json::from_value(value).map_err(|_| RealtimeError::InvalidTicket("header is malformed"))
 }
 
 fn split_jws(jws: &str) -> Option<(&str, &str, &str)> {
@@ -332,13 +351,7 @@ impl TicketVerifier {
             split_jws(ticket).ok_or(RealtimeError::InvalidTicket("malformed compact JWS"))?;
         let header_bytes = b64_decode(header_b64)
             .ok_or(RealtimeError::InvalidTicket("header is not base64url"))?;
-        let header: TicketHeader = serde_json::from_slice(&header_bytes)
-            .map_err(|_| RealtimeError::InvalidTicket("header is not a JSON object"))?;
-        if header.jku.is_some() || header.x5u.is_some() {
-            return Err(RealtimeError::InvalidTicket(
-                "jku/x5u headers are not allowed",
-            ));
-        }
+        let header = parse_ticket_header(&header_bytes)?;
         if header.alg.as_deref() != Some("ES256") {
             return Err(RealtimeError::InvalidTicket("unsupported ticket algorithm"));
         }
@@ -379,12 +392,13 @@ impl TicketVerifier {
         if claims.iat > now_ts.saturating_add(MAX_IAT_FUTURE_SKEW_SECS) {
             return Err(RealtimeError::InvalidTicket("ticket issued in the future"));
         }
-        if claims.exp <= claims.iat {
+        let lifetime = claims.exp.saturating_sub(claims.iat);
+        if lifetime <= 0 {
             return Err(RealtimeError::InvalidTicket(
                 "ticket lifetime is not positive",
             ));
         }
-        if claims.exp - claims.iat > TICKET_TTL_SECS {
+        if lifetime > TICKET_TTL_SECS {
             return Err(RealtimeError::InvalidTicket("ticket lifetime exceeds 30 s"));
         }
         Ok(claims)
@@ -396,9 +410,9 @@ impl TicketVerifier {
 /// A channel must be listed in the ticket's authorized channels and match the
 /// ticket's exam/tenant scope when the channel names one.
 pub fn authorize_channels(claims: &TicketClaims, channels: &[String]) -> Result<(), RealtimeError> {
-    if channels.is_empty() {
+    if channels.is_empty() || channels.len() > MAX_CHANNELS {
         return Err(RealtimeError::UnauthorizedChannel(
-            "empty channel list".to_string(),
+            "channel list must be 1..=32 entries".to_string(),
         ));
     }
     for channel in channels {
@@ -553,6 +567,9 @@ mod tests {
                 "ES256",
                 serde_json::json!({"x5u": "https://evil.example/cert"}),
             ),
+            ("ES256", serde_json::json!({"jku": null})),
+            ("ES256", serde_json::json!({"jwk": {"kty": "EC"}})),
+            ("ES256", serde_json::json!({"crit": ["exp"]})),
         ] {
             let mut header = serde_json::json!({"alg": alg, "typ": "JWT", "kid": "k1"});
             if let (Some(map), Some(extra_map)) = (header.as_object_mut(), extra.as_object()) {
@@ -627,6 +644,13 @@ mod tests {
         ];
         assert!(matches!(
             authorize_channels(&wrong_tenant, &wrong_tenant.channels),
+            Err(RealtimeError::UnauthorizedChannel(_))
+        ));
+        let too_many: Vec<String> = (0..=MAX_CHANNELS)
+            .map(|index| format!("exam:{index}"))
+            .collect();
+        assert!(matches!(
+            authorize_channels(&claims, &too_many),
             Err(RealtimeError::UnauthorizedChannel(_))
         ));
     }

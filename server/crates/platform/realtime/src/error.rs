@@ -23,10 +23,12 @@ pub enum RealtimeError {
     /// The single-use store (Valkey) is unreachable; new connections are
     /// rejected without panicking (`RT-07`).
     StoreUnavailable(String),
+    /// The session was revoked (`RT-05`).
+    Revoked,
+    /// The revocation feed is unhealthy; the gateway fails closed.
+    RevocationUnavailable,
     /// Signing/verification key material is invalid.
     InvalidKey(String),
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl RealtimeError {
@@ -34,12 +36,15 @@ impl RealtimeError {
     #[must_use]
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::InvalidTicket(_) | Self::ExpiredTicket | Self::DuplicateTicket => {
-                StatusCode::UNAUTHORIZED
-            }
+            Self::InvalidTicket(_)
+            | Self::ExpiredTicket
+            | Self::DuplicateTicket
+            | Self::Revoked => StatusCode::UNAUTHORIZED,
             Self::WrongScope(_) | Self::UnauthorizedChannel(_) => StatusCode::FORBIDDEN,
-            Self::StoreUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::InvalidKey(_) | Self::NotImplemented(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::StoreUnavailable(_) | Self::RevocationUnavailable => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
+            Self::InvalidKey(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -53,8 +58,9 @@ impl RealtimeError {
             Self::WrongScope(_) => "realtime_ticket_wrong_scope",
             Self::UnauthorizedChannel(_) => "realtime_channel_unauthorized",
             Self::StoreUnavailable(_) => "realtime_store_unavailable",
+            Self::Revoked => "realtime_session_revoked",
+            Self::RevocationUnavailable => "realtime_revocation_unavailable",
             Self::InvalidKey(_) => "realtime_invalid_key",
-            Self::NotImplemented(_) => "realtime_not_implemented",
         }
     }
 }
@@ -70,8 +76,9 @@ impl fmt::Display for RealtimeError {
                 write!(f, "unauthorized channel: {channel}")
             }
             Self::StoreUnavailable(detail) => write!(f, "ticket store unavailable: {detail}"),
+            Self::Revoked => f.write_str("session revoked"),
+            Self::RevocationUnavailable => f.write_str("revocation feed unavailable"),
             Self::InvalidKey(detail) => write!(f, "invalid ticket key: {detail}"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }

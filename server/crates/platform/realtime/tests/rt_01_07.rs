@@ -21,10 +21,10 @@ use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 use ums_cache::ValkeyCache;
 use ums_config::{assert_zeroize_on_drop, OpenBaoSource, Secret};
 use ums_realtime::{
-    Gateway, GatewayConfig, RealtimeClock, RealtimeError, SessionRevocations, TicketClaims,
-    TicketKey, TicketRequest, TicketSigner, TicketUseStore, TicketVerifier, ValkeyTicketUseStore,
-    CLOSE_CODE_LIFETIME, CLOSE_CODE_UNAUTHORIZED, MAX_CONNECTION_SECS, PING_INTERVAL_SECS,
-    TICKET_TTL_SECS,
+    Gateway, GatewayConfig, RealtimeClock, RealtimeError, RevocationWatch, SessionRevocations,
+    TicketClaims, TicketKey, TicketRequest, TicketSigner, TicketUseStore, TicketVerifier,
+    ValkeyTicketUseStore, CLOSE_CODE_LIFETIME, CLOSE_CODE_UNAUTHORIZED, MAX_CONNECTION_SECS,
+    PING_INTERVAL_SECS, TICKET_TTL_SECS,
 };
 use ums_test_kit::valkey::ValkeyServer;
 use uuid::Uuid;
@@ -122,16 +122,51 @@ fn exam_channel(exam: &str) -> String {
     format!("exam:{exam}")
 }
 
+/// Revocation watch for the no-Valkey operational test (`RT-06`).
+#[derive(Debug)]
+struct AlwaysHealthyRevocations;
+
+impl RevocationWatch for AlwaysHealthyRevocations {
+    fn is_revoked(&self, _session: &str) -> bool {
+        false
+    }
+
+    fn is_healthy(&self) -> bool {
+        true
+    }
+}
+
+/// Restores DB environment variables when the test ends (including on panic).
+struct EnvRestore(Vec<(&'static str, Option<String>)>);
+
+impl Drop for EnvRestore {
+    fn drop(&mut self) {
+        for (name, value) in self.0.drain(..) {
+            match value {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+}
+
 fn gateway_config(
     verifier: TicketVerifier,
     store: Arc<dyn TicketUseStore>,
-    revocations: Arc<SessionRevocations>,
+    revocations: Arc<dyn RevocationWatch>,
     clock: Arc<dyn RealtimeClock>,
 ) -> GatewayConfig {
     let mut config = GatewayConfig::new(verifier, store, revocations, clock);
     config.ping_interval = Duration::from_millis(25);
     config.poll_interval = Duration::from_millis(20);
     config
+}
+
+async fn start_revocations(revocations: &Arc<SessionRevocations>, server: &ValkeyServer) {
+    revocations
+        .start(server.url())
+        .await
+        .expect("subscribe to identity.tokens_revoked");
 }
 
 async fn serve(gateway: &Gateway) -> String {
@@ -151,6 +186,15 @@ async fn open(base: &str, ticket: &str) -> Result<Ws, String> {
     match connect_async(url).await {
         Ok((ws, _response)) => Ok(ws),
         Err(error) => Err(error.to_string()),
+    }
+}
+
+async fn rejected_status(base: &str, ticket: &str) -> u16 {
+    let url = format!("{base}?ticket={ticket}");
+    match connect_async(url).await {
+        Ok(_) => panic!("connection must be rejected"),
+        Err(tokio_tungstenite::tungstenite::Error::Http(response)) => response.status().as_u16(),
+        Err(other) => panic!("expected an HTTP rejection, got {other}"),
     }
 }
 
@@ -242,6 +286,7 @@ fn rt_01_valid_ticket_opens_connection_and_subscribes_to_authorized_channels() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -305,6 +350,7 @@ fn rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let mut config = gateway_config(verifier, store, revocations, clock.clone());
         config.tenant = Some(Uuid::parse_str(TENANT_A).expect("tenant"));
         config.exam = Some(Uuid::parse_str(EXAM_A).expect("exam"));
@@ -325,8 +371,9 @@ fn rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected() {
             exp: (clock.now() - ChronoDuration::seconds(30)).timestamp(),
         };
         let expired_ticket = signer.sign(&expired).expect("sign expired ticket");
-        assert!(
-            open(&base, &expired_ticket).await.is_err(),
+        assert_eq!(
+            rejected_status(&base, &expired_ticket).await,
+            401,
             "an expired ticket must be rejected"
         );
 
@@ -338,8 +385,9 @@ fn rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected() {
             )
             .expect("issue ticket");
         let _first = open(&base, &ticket).await.expect("first use opens");
-        assert!(
-            open(&base, &ticket).await.is_err(),
+        assert_eq!(
+            rejected_status(&base, &ticket).await,
+            401,
             "a duplicated ticket must be rejected"
         );
 
@@ -350,8 +398,9 @@ fn rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected() {
                 clock.now(),
             )
             .expect("issue exam B ticket");
-        assert!(
-            open(&base, &other_exam).await.is_err(),
+        assert_eq!(
+            rejected_status(&base, &other_exam).await,
+            403,
             "a ticket for another exam must be rejected"
         );
 
@@ -362,8 +411,9 @@ fn rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected() {
                 clock.now(),
             )
             .expect("issue tenant B ticket");
-        assert!(
-            open(&base, &other_tenant).await.is_err(),
+        assert_eq!(
+            rejected_status(&base, &other_tenant).await,
+            403,
             "a ticket for another tenant must be rejected"
         );
     });
@@ -381,6 +431,7 @@ fn rt_03_unauthorized_channel_closes_with_4003() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -429,6 +480,7 @@ fn rt_04_connection_closes_with_4001_after_15_minutes_injected_clock() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -472,10 +524,7 @@ fn rt_05_session_revocation_closes_connection_within_5s() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
-        revocations
-            .start(server.url())
-            .await
-            .expect("subscribe to identity.tokens_revoked");
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -521,12 +570,25 @@ fn rt_05_session_revocation_closes_connection_within_5s() {
             .expect("revocation must close the connection within 5 s");
         assert!(started.elapsed() < Duration::from_secs(5));
         assert_eq!(code, CLOSE_CODE_LIFETIME);
+
+        let (new_ticket, _) = signer
+            .issue(
+                &request("jti-rt05-2", TENANT_A, Some(EXAM_A), &[&channel_a]),
+                clock.now(),
+            )
+            .expect("issue a new ticket for the revoked session");
+        assert_eq!(
+            rejected_status(&base, &new_ticket).await,
+            401,
+            "a revoked session cannot open a new connection"
+        );
     });
 }
 
 // trace: PF-T18, RT-06, SAD-15.3, DEC-17
 #[test]
 fn rt_06_operational_run_without_database_variables() {
+    let _guard = container_guard();
     // Static half available in this crate: no database dependency at all.
     let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
         .expect("read realtime Cargo.toml");
@@ -548,10 +610,11 @@ fn rt_06_operational_run_without_database_variables() {
         "UCS_DB_PASSWORD",
         "DATABASE_URL",
     ];
-    let saved: Vec<(&str, Option<String>)> = db_vars
+    let saved: Vec<(&'static str, Option<String>)> = db_vars
         .iter()
         .map(|name| (*name, std::env::var(name).ok()))
         .collect();
+    let _restore = EnvRestore(saved);
     for name in db_vars {
         std::env::remove_var(name);
     }
@@ -568,7 +631,7 @@ fn rt_06_operational_run_without_database_variables() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let store: Arc<dyn TicketUseStore> = Arc::new(MemoryTicketUseStore::default());
-        let revocations = Arc::new(SessionRevocations::new());
+        let revocations: Arc<dyn RevocationWatch> = Arc::new(AlwaysHealthyRevocations);
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -591,11 +654,6 @@ fn rt_06_operational_run_without_database_variables() {
         .await;
         wait_for_ack(&mut ws, Duration::from_secs(3)).await;
     });
-    for (name, value) in saved {
-        if let Some(value) = value {
-            std::env::set_var(name, value);
-        }
-    }
 }
 
 // trace: PF-T18, RT-07, SAD-15.3, SAD-14.4
@@ -610,6 +668,7 @@ fn rt_07_valkey_stopped_rejects_new_connections_without_panic() {
         let signer = TicketSigner::new(ticket_key("k1"));
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;
@@ -622,13 +681,15 @@ fn rt_07_valkey_stopped_rejects_new_connections_without_panic() {
                 clock.now(),
             )
             .expect("issue ticket");
-        assert!(
-            open(&base, &ticket).await.is_err(),
-            "Valkey stopped: no SET NX, the connection must be rejected"
+        assert_eq!(
+            rejected_status(&base, &ticket).await,
+            503,
+            "Valkey stopped: no SET NX, the connection must be rejected with 503"
         );
-        assert!(
-            open(&base, &ticket).await.is_err(),
-            "a second attempt must also fail without panicking"
+        assert_eq!(
+            rejected_status(&base, &ticket).await,
+            503,
+            "a second attempt must also fail with 503 without panicking"
         );
     });
 }
@@ -661,6 +722,7 @@ fn ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced() {
         let verifier = TicketVerifier::new(&ticket_key("k1"));
         let clock: Arc<dyn RealtimeClock> = Arc::new(ums_realtime::SystemClock);
         let revocations = Arc::new(SessionRevocations::new());
+        start_revocations(&revocations, &server).await;
         let config = gateway_config(verifier, store, revocations, clock.clone());
         let gateway = Gateway::new(config);
         let base = serve(&gateway).await;

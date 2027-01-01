@@ -14,11 +14,14 @@ mod gateway;
 mod ticket;
 
 pub use error::RealtimeError;
-pub use gateway::{Gateway, GatewayConfig, RealtimeClock, SessionRevocations, SystemClock};
+pub use gateway::{
+    Gateway, GatewayConfig, RealtimeClock, RevocationWatch, SessionRevocations, SystemClock,
+};
 pub use ticket::{
     authorize_channels, remaining_ticket_ttl, TicketClaims, TicketKey, TicketRequest, TicketSigner,
     TicketUseStore, TicketVerifier, ValkeyTicketUseStore, CLOSE_CODE_LIFETIME,
-    CLOSE_CODE_UNAUTHORIZED, MAX_CONNECTION_SECS, PING_INTERVAL_SECS, TICKET_TTL_SECS,
+    CLOSE_CODE_UNAUTHORIZED, MAX_CHANNELS, MAX_CONNECTION_SECS, PING_INTERVAL_SECS,
+    TICKET_TTL_SECS,
 };
 
 /// Structural marker for a capability owned by `ums-realtime`.

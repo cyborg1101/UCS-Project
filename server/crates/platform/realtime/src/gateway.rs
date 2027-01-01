@@ -5,8 +5,18 @@
 //! authorized channels (`RT-01`, `RT-03`), pings every 25 s, closes with `4001`
 //! after 15 min on the injected clock (`RT-04`) and closes when the session is
 //! revoked through `identity.tokens_revoked` within 5 s (`RT-05`).
+//!
+//! The gateway has no database, so revocation is delivered by the Valkey
+//! Pub/Sub pulse from `ums-authn`. To keep the 5 s bound when the pulse feed is
+//! lost, the gateway **fails closed**: while the revocation subscription is
+//! unhealthy, new connections are rejected (503) and existing connections are
+//! closed (`4001`). `contracts/realtime/ws-messages.schema.json` names only
+//! `4001` and `4003`, so revocation uses `4001` (no other application code is
+//! invented, CON-03) with a "session revoked" reason; the client's next ticket
+//! request fails because the session is revoked.
 
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -17,6 +27,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
 use chrono::{DateTime, Utc};
+use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio::task::JoinHandle;
@@ -28,15 +39,22 @@ use uuid::Uuid;
 use crate::error::RealtimeError;
 use crate::ticket::{
     authorize_channels, remaining_ticket_ttl, TicketClaims, TicketUseStore, TicketVerifier,
-    CLOSE_CODE_LIFETIME, CLOSE_CODE_UNAUTHORIZED, MAX_CONNECTION_SECS, PING_INTERVAL_SECS,
+    CLOSE_CODE_LIFETIME, CLOSE_CODE_UNAUTHORIZED, MAX_CHANNELS, MAX_CONNECTION_SECS,
+    PING_INTERVAL_SECS,
 };
 
 /// Retention of one revoked session id in memory (24 h; SAD §12.5).
 const REVOCATION_RETENTION: Duration = Duration::from_secs(24 * 60 * 60);
-const PUBSUB_OPERATION_TIMEOUT: Duration = Duration::from_secs(5);
+const PUBSUB_OPERATION_TIMEOUT: Duration = Duration::from_secs(2);
 const PUBSUB_RECONNECT_BACKOFF: Duration = Duration::from_millis(500);
-const PUBSUB_MAX_BACKOFF: Duration = Duration::from_secs(5);
+const PUBSUB_MAX_BACKOFF: Duration = Duration::from_secs(2);
 const CLOSE_CODE_PROTOCOL_ERROR: u16 = 1002;
+/// Upper bound on one WS send; a stalled client cannot park the connection
+/// loop past its lifetime/revocation deadline.
+const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+/// Client frame limits (well above the schema's 32 channels of <= 256 bytes).
+const MAX_MESSAGE_SIZE: usize = 64 * 1024;
+const MAX_FRAME_SIZE: usize = 16 * 1024;
 
 /// Clock port so lifetime and ticket expiry tests never sleep (`RT-04`).
 pub trait RealtimeClock: Send + Sync + fmt::Debug {
@@ -52,6 +70,15 @@ impl RealtimeClock for SystemClock {
     fn now(&self) -> DateTime<Utc> {
         Utc::now()
     }
+}
+
+/// Session revocation port (`RT-05`).
+pub trait RevocationWatch: Send + Sync {
+    /// Whether session id `session` is revoked.
+    fn is_revoked(&self, session: &str) -> bool;
+    /// Whether the revocation feed is healthy; when false the gateway fails
+    /// closed (rejects new connections and closes existing ones).
+    fn is_healthy(&self) -> bool;
 }
 
 /// Token ids carried by an `identity.tokens_revoked` pulse payload.
@@ -83,28 +110,33 @@ fn pulse_ids(payload: &str) -> Vec<String> {
 }
 
 async fn subscribe_channel(pubsub_url: &str) -> Result<redis::aio::PubSub, RealtimeError> {
+    // Do not echo the URL in errors: it may carry credentials.
     let client = redis::Client::open(pubsub_url)
-        .map_err(|error| RealtimeError::StoreUnavailable(format!("invalid Valkey URL: {error}")))?;
+        .map_err(|_| RealtimeError::StoreUnavailable("invalid Valkey URL".to_string()))?;
     let mut pubsub = tokio::time::timeout(PUBSUB_OPERATION_TIMEOUT, client.get_async_pubsub())
         .await
         .map_err(|_| {
             RealtimeError::StoreUnavailable("Valkey Pub/Sub connect timed out".to_string())
         })?
-        .map_err(|error| RealtimeError::StoreUnavailable(error.to_string()))?;
+        .map_err(|_| {
+            RealtimeError::StoreUnavailable("Valkey Pub/Sub connect failed".to_string())
+        })?;
     tokio::time::timeout(
         PUBSUB_OPERATION_TIMEOUT,
         pubsub.subscribe(TOKENS_REVOKED_CHANNEL),
     )
     .await
     .map_err(|_| RealtimeError::StoreUnavailable("Valkey Pub/Sub subscribe timed out".to_string()))?
-    .map_err(|error| RealtimeError::StoreUnavailable(error.to_string()))?;
+    .map_err(|_| RealtimeError::StoreUnavailable("Valkey Pub/Sub subscribe failed".to_string()))?;
     Ok(pubsub)
 }
 
 /// In-memory session revocations fed by the `identity.tokens_revoked` Pub/Sub
-/// channel (`RT-05`, SAD §14.3).
+/// channel (`RT-05`, SAD §14.3). Unhealthy until subscribed, and unhealthy
+/// again whenever the feed drops; the gateway fails closed while unhealthy.
 pub struct SessionRevocations {
     local: Arc<LocalLru>,
+    healthy: AtomicBool,
     tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -112,6 +144,7 @@ impl fmt::Debug for SessionRevocations {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SessionRevocations")
             .field("retained", &self.local.len())
+            .field("healthy", &self.healthy.load(Ordering::SeqCst))
             .finish_non_exhaustive()
     }
 }
@@ -123,7 +156,7 @@ impl Default for SessionRevocations {
 }
 
 impl SessionRevocations {
-    /// Build an empty revocation set.
+    /// Build an empty, not-yet-subscribed revocation set.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -132,6 +165,7 @@ impl SessionRevocations {
                 4096,
                 Arc::new(ums_cache::SystemClock),
             )),
+            healthy: AtomicBool::new(false),
             tasks: Mutex::new(Vec::new()),
         }
     }
@@ -144,26 +178,24 @@ impl SessionRevocations {
         self.local.insert(id, vec![1], REVOCATION_RETENTION);
     }
 
-    /// Whether session id `id` is revoked.
-    #[must_use]
-    pub fn is_revoked(&self, id: &str) -> bool {
-        !id.is_empty() && self.local.get(id).is_some()
-    }
-
     /// Subscribe to `identity.tokens_revoked` on `pubsub_url`.
     ///
     /// The subscription is established before `start` returns when Valkey is
     /// reachable; when Valkey is down the listener retries in the background
-    /// and a failed subscription never panics.
+    /// (capped backoff) and the feed stays unhealthy, so the gateway fails
+    /// closed. A failed subscription never panics.
     pub async fn start(self: &Arc<Self>, pubsub_url: String) -> Result<(), RealtimeError> {
-        redis::Client::open(pubsub_url.as_str()).map_err(|error| {
-            RealtimeError::StoreUnavailable(format!("invalid Valkey URL: {error}"))
-        })?;
+        redis::Client::open(pubsub_url.as_str())
+            .map_err(|_| RealtimeError::StoreUnavailable("invalid Valkey URL".to_string()))?;
         self.shutdown().await;
 
         let initial = match subscribe_channel(&pubsub_url).await {
-            Ok(pubsub) => Some(pubsub),
+            Ok(pubsub) => {
+                self.healthy.store(true, Ordering::SeqCst);
+                Some(pubsub)
+            }
             Err(error) => {
+                self.healthy.store(false, Ordering::SeqCst);
                 tracing::warn!(
                     %error,
                     "realtime revocation subscription failed; retrying in background"
@@ -183,12 +215,18 @@ impl SessionRevocations {
                         Ok(pubsub) => pubsub,
                         Err(error) => {
                             tracing::warn!(%error, "realtime revocation subscribe failed; retrying");
+                            if let Some(revocations) = weak.upgrade() {
+                                revocations.healthy.store(false, Ordering::SeqCst);
+                            }
                             tokio::time::sleep(backoff).await;
                             backoff = backoff.saturating_mul(2).min(PUBSUB_MAX_BACKOFF);
                             continue;
                         }
                     },
                 };
+                if let Some(revocations) = weak.upgrade() {
+                    revocations.healthy.store(true, Ordering::SeqCst);
+                }
                 backoff = PUBSUB_RECONNECT_BACKOFF;
                 let mut messages = pubsub.on_message();
                 while let Some(message) = messages.next().await {
@@ -209,6 +247,9 @@ impl SessionRevocations {
                         }
                     }
                 }
+                if let Some(revocations) = weak.upgrade() {
+                    revocations.healthy.store(false, Ordering::SeqCst);
+                }
                 tracing::warn!("realtime revocation stream ended; reconnecting");
                 tokio::time::sleep(backoff).await;
             }
@@ -219,8 +260,9 @@ impl SessionRevocations {
         Ok(())
     }
 
-    /// Stop the background subscription.
+    /// Stop the background subscription; the feed becomes unhealthy.
     pub async fn shutdown(&self) {
+        self.healthy.store(false, Ordering::SeqCst);
         let handles: Vec<JoinHandle<()>> = match self.tasks.lock() {
             Ok(mut tasks) => tasks.drain(..).collect(),
             Err(poisoned) => poisoned.into_inner().drain(..).collect(),
@@ -234,14 +276,24 @@ impl SessionRevocations {
     }
 }
 
+impl RevocationWatch for SessionRevocations {
+    fn is_revoked(&self, session: &str) -> bool {
+        !session.is_empty() && self.local.get(session).is_some()
+    }
+
+    fn is_healthy(&self) -> bool {
+        self.healthy.load(Ordering::SeqCst)
+    }
+}
+
 /// Gateway configuration (wired by the composition root in `PF-T19`).
 pub struct GatewayConfig {
     /// Ticket verifier with the key loaded at startup.
     pub verifier: TicketVerifier,
     /// Single-use ticket store.
     pub store: Arc<dyn TicketUseStore>,
-    /// Session revocations.
-    pub revocations: Arc<SessionRevocations>,
+    /// Session revocations and their feed health.
+    pub revocations: Arc<dyn RevocationWatch>,
     /// Injected clock.
     pub clock: Arc<dyn RealtimeClock>,
     /// Optional tenant binding for the deployment/connection scope.
@@ -275,7 +327,7 @@ impl GatewayConfig {
     pub fn new(
         verifier: TicketVerifier,
         store: Arc<dyn TicketUseStore>,
-        revocations: Arc<SessionRevocations>,
+        revocations: Arc<dyn RevocationWatch>,
         clock: Arc<dyn RealtimeClock>,
     ) -> Self {
         Self {
@@ -328,6 +380,7 @@ struct WsQuery {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ClientFrame {
     #[serde(rename = "type")]
     kind: String,
@@ -367,6 +420,9 @@ fn handle_client_frame(
             let Some(channels) = frame.channels else {
                 return FrameOutcome::Malformed;
             };
+            if channels.is_empty() || channels.len() > MAX_CHANNELS {
+                return FrameOutcome::Malformed;
+            }
             if authorize_channels(claims, &channels).is_err() {
                 return FrameOutcome::Unauthorized;
             }
@@ -381,6 +437,9 @@ fn handle_client_frame(
             let Some(channels) = frame.channels else {
                 return FrameOutcome::Malformed;
             };
+            if channels.is_empty() || channels.len() > MAX_CHANNELS {
+                return FrameOutcome::Malformed;
+            }
             subscribed.retain(|channel| !channels.contains(channel));
             FrameOutcome::Ack(correlation)
         }
@@ -399,6 +458,13 @@ fn close_message(code: u16, reason: &'static str) -> Message {
 fn reject(error: &RealtimeError) -> Response {
     tracing::warn!(code = error.code(), %error, "realtime connection rejected");
     (error.status(), error.code()).into_response()
+}
+
+async fn send_with_timeout(sender: &mut SplitSink<WebSocket, Message>, message: Message) -> bool {
+    matches!(
+        tokio::time::timeout(SEND_TIMEOUT, sender.send(message)).await,
+        Ok(Ok(()))
+    )
 }
 
 async fn ws_handler(
@@ -421,6 +487,12 @@ async fn ws_handler(
             return reject(&RealtimeError::WrongScope("exam"));
         }
     }
+    if !config.revocations.is_healthy() {
+        return reject(&RealtimeError::RevocationUnavailable);
+    }
+    if config.revocations.is_revoked(&claims.session) {
+        return reject(&RealtimeError::Revoked);
+    }
     let ttl = remaining_ticket_ttl(&claims, now);
     match config.store.consume(&claims.tid, &claims.jti, ttl).await {
         Ok(true) => {}
@@ -428,7 +500,9 @@ async fn ws_handler(
         Err(error) => return reject(&error),
     }
     let started_at = config.clock.now();
-    ws.on_upgrade(move |socket| handle_socket(socket, config, claims, started_at))
+    ws.max_message_size(MAX_MESSAGE_SIZE)
+        .max_frame_size(MAX_FRAME_SIZE)
+        .on_upgrade(move |socket| handle_socket(socket, config, claims, started_at))
 }
 
 async fn handle_socket(
@@ -450,15 +524,25 @@ async fn handle_socket(
     loop {
         tokio::select! {
             _ = ping.tick() => {
-                if sender.send(Message::Ping(Bytes::new())).await.is_err() {
+                if !send_with_timeout(&mut sender, Message::Ping(Bytes::new())).await {
                     break;
                 }
             }
             _ = poll.tick() => {
+                if !config.revocations.is_healthy() {
+                    let _ = send_with_timeout(
+                        &mut sender,
+                        close_message(CLOSE_CODE_LIFETIME, "revocation feed unavailable; connection closed"),
+                    )
+                    .await;
+                    break;
+                }
                 if config.revocations.is_revoked(&claims.session) {
-                    let _ = sender
-                        .send(close_message(CLOSE_CODE_LIFETIME, "session revoked; reconnect with a new ticket"))
-                        .await;
+                    let _ = send_with_timeout(
+                        &mut sender,
+                        close_message(CLOSE_CODE_LIFETIME, "session revoked"),
+                    )
+                    .await;
                     break;
                 }
                 let elapsed_ms = config
@@ -467,9 +551,11 @@ async fn handle_socket(
                     .signed_duration_since(started_at)
                     .num_milliseconds();
                 if elapsed_ms >= max_ms {
-                    let _ = sender
-                        .send(close_message(CLOSE_CODE_LIFETIME, "connection lifetime ended; reconnect with a new ticket"))
-                        .await;
+                    let _ = send_with_timeout(
+                        &mut sender,
+                        close_message(CLOSE_CODE_LIFETIME, "connection lifetime ended; reconnect with a new ticket"),
+                    )
+                    .await;
                     break;
                 }
             }
@@ -485,7 +571,12 @@ async fn handle_socket(
                                     "type": "ack",
                                     "correlation_id": correlation,
                                 });
-                                if sender.send(Message::Text(frame.to_string().into())).await.is_err() {
+                                if !send_with_timeout(
+                                    &mut sender,
+                                    Message::Text(frame.to_string().into()),
+                                )
+                                .await
+                                {
                                     break;
                                 }
                             }
@@ -494,20 +585,29 @@ async fn handle_socket(
                                     "type": "pong",
                                     "correlation_id": correlation,
                                 });
-                                if sender.send(Message::Text(frame.to_string().into())).await.is_err() {
+                                if !send_with_timeout(
+                                    &mut sender,
+                                    Message::Text(frame.to_string().into()),
+                                )
+                                .await
+                                {
                                     break;
                                 }
                             }
                             FrameOutcome::Unauthorized => {
-                                let _ = sender
-                                    .send(close_message(CLOSE_CODE_UNAUTHORIZED, "unauthorized channel requested"))
-                                    .await;
+                                let _ = send_with_timeout(
+                                    &mut sender,
+                                    close_message(CLOSE_CODE_UNAUTHORIZED, "unauthorized channel requested"),
+                                )
+                                .await;
                                 break;
                             }
                             FrameOutcome::Malformed => {
-                                let _ = sender
-                                    .send(close_message(CLOSE_CODE_PROTOCOL_ERROR, "invalid client frame"))
-                                    .await;
+                                let _ = send_with_timeout(
+                                    &mut sender,
+                                    close_message(CLOSE_CODE_PROTOCOL_ERROR, "invalid client frame"),
+                                )
+                                .await;
                                 break;
                             }
                         }
