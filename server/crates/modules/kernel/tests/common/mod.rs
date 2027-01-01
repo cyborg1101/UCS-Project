@@ -79,11 +79,14 @@ pub fn setup() -> (TestDb, Client) {
 }
 
 /// Publish due jobs in one committed transaction on an `app_kernel` pool.
+///
+/// `publish_due_jobs` returns `integer`; the `::bigint` cast matches the
+/// bigint scalar reader (`ums_db::Tx::query_scalar_i64_with`).
 pub async fn publish(pool: &ModulePool, limit: i32, worker: &str) -> i64 {
     let limit_text = limit.to_string();
     ums_db::background_tx(pool, async |tx: &mut ums_db::Tx<'static>| {
         tx.query_scalar_i64_with(
-            "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
+            "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint",
             &[limit_text.as_str(), worker],
         )
         .await

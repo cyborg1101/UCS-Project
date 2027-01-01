@@ -143,15 +143,14 @@ fn k12_t01_2_cancel_is_scoped_to_the_owning_tenant() {
     let tenant_aa = common::tenant(common::TENANT_AA);
     let tenant_bb = common::tenant(common::TENANT_BB);
 
-    let job = rt.block_on(async {
-        let pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
+    let pool = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
+    let (job, by_other_tenant) = rt.block_on(async {
         let job = schedule(
             &pool,
             tenant_aa,
@@ -164,21 +163,24 @@ fn k12_t01_2_cancel_is_scoped_to_the_owning_tenant() {
         )
         .await;
         let by_other_tenant = cancel(&pool, tenant_bb, job).await;
-        assert!(
-            !by_other_tenant,
-            "another tenant must not cancel this tenant's job"
-        );
-        assert_eq!(
-            common::schedule_rows(&mut admin, job),
-            1,
-            "the other tenant's cancel deleted nothing"
-        );
-        let by_owner = cancel(&pool, tenant_aa, job).await;
-        assert!(by_owner, "the owning tenant cancels its pending job");
-        let again = cancel(&pool, tenant_aa, job).await;
-        assert!(!again, "a second cancel finds nothing");
-        job
+        (job, by_other_tenant)
     });
+    assert!(
+        !by_other_tenant,
+        "another tenant must not cancel this tenant's job"
+    );
+    assert_eq!(
+        common::schedule_rows(&mut admin, job),
+        1,
+        "the other tenant's cancel deleted nothing"
+    );
+    let (by_owner, again) = rt.block_on(async {
+        let by_owner = cancel(&pool, tenant_aa, job).await;
+        let again = cancel(&pool, tenant_aa, job).await;
+        (by_owner, again)
+    });
+    assert!(by_owner, "the owning tenant cancels its pending job");
+    assert!(!again, "a second cancel finds nothing");
     assert_eq!(common::schedule_rows(&mut admin, job), 0);
 }
 
@@ -310,7 +312,7 @@ fn k12_t03_1_two_workers_publish_a_due_job_once() {
 
         let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
         let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
-        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)";
+        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
         let (a, b) = tokio::join!(
             ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
                 let count = tx.query_scalar_i64_with(sql, &["10", "worker-a"]).await?;
@@ -442,56 +444,52 @@ fn k12_t06_1_overdue_recurring_job_replays_each_missed_occurrence() {
     let rt = common::runtime();
     let tenant_aa = common::tenant(common::TENANT_AA);
 
-    let job = rt.block_on(async {
-        let pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
-        let job = schedule(
-            &pool,
-            tenant_aa,
-            "kernel",
-            "probe_recurring_overdue",
-            Utc::now() - ChronoDuration::minutes(150),
-            json!({}),
-            Some("1 hour"),
-            None,
-        )
-        .await;
-        // Two hours thirty minutes overdue on a one-hour recurrence: exactly
-        // three occurrences are in the past and the fourth lands in the future.
-        assert_eq!(common::publish(&pool, 100, "k12-test").await, 1);
-        assert!(
-            common::schedule_overdue(&mut admin, job),
-            "after occurrence 1 the row is still overdue"
-        );
-        assert_eq!(common::outbox_for(&mut admin, job).len(), 1);
+    let pool = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
+    let job = rt.block_on(schedule(
+        &pool,
+        tenant_aa,
+        "kernel",
+        "probe_recurring_overdue",
+        Utc::now() - ChronoDuration::minutes(150),
+        json!({}),
+        Some("1 hour"),
+        None,
+    ));
+    // Two hours thirty minutes overdue on a one-hour recurrence: exactly three
+    // occurrences are in the past and the fourth lands in the future. The
+    // synchronous admin client stays outside the Tokio runtime.
+    assert_eq!(rt.block_on(common::publish(&pool, 100, "k12-test")), 1);
+    assert!(
+        common::schedule_overdue(&mut admin, job),
+        "after occurrence 1 the row is still overdue"
+    );
+    assert_eq!(common::outbox_for(&mut admin, job).len(), 1);
 
-        assert_eq!(common::publish(&pool, 100, "k12-test").await, 1);
-        assert!(
-            common::schedule_overdue(&mut admin, job),
-            "after occurrence 2 the row is still overdue"
-        );
-        assert_eq!(common::outbox_for(&mut admin, job).len(), 2);
+    assert_eq!(rt.block_on(common::publish(&pool, 100, "k12-test")), 1);
+    assert!(
+        common::schedule_overdue(&mut admin, job),
+        "after occurrence 2 the row is still overdue"
+    );
+    assert_eq!(common::outbox_for(&mut admin, job).len(), 2);
 
-        assert_eq!(common::publish(&pool, 100, "k12-test").await, 1);
-        assert!(
-            !common::schedule_overdue(&mut admin, job),
-            "after occurrence 3 the row is in the future"
-        );
-        assert_eq!(common::outbox_for(&mut admin, job).len(), 3);
+    assert_eq!(rt.block_on(common::publish(&pool, 100, "k12-test")), 1);
+    assert!(
+        !common::schedule_overdue(&mut admin, job),
+        "after occurrence 3 the row is in the future"
+    );
+    assert_eq!(common::outbox_for(&mut admin, job).len(), 3);
 
-        assert_eq!(
-            common::publish(&pool, 100, "k12-test").await,
-            0,
-            "the replay stops at the present"
-        );
-        job
-    });
+    assert_eq!(
+        rt.block_on(common::publish(&pool, 100, "k12-test")),
+        0,
+        "the replay stops at the present"
+    );
 
     let rows = common::outbox_for(&mut admin, job);
     let seqs: Vec<&str> = rows.iter().map(|r| r.aggregate_seq.as_str()).collect();
@@ -536,13 +534,13 @@ fn k12_t07_1_duplicate_claim_in_same_transaction_publishes_nothing_twice() {
         let (first, second) = ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
             let claimed_once = tx
                 .query_scalar_i64_with(
-                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
+                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint",
                     &["100", "claim-a"],
                 )
                 .await?;
             let claimed_twice = tx
                 .query_scalar_i64_with(
-                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)",
+                    "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint",
                     &["100", "claim-b"],
                 )
                 .await?;
@@ -603,7 +601,7 @@ fn k12_t08_1_two_concurrent_workers_publish_each_recurring_job_once() {
 
         let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
         let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
-        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)";
+        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
         let (a, b) = tokio::join!(
             ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
                 let count = tx.query_scalar_i64_with(sql, &["100", "worker-a"]).await?;
