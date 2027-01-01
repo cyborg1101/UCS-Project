@@ -674,7 +674,12 @@ fn rt_07_valkey_stopped_rejects_new_connections_without_panic() {
         let base = serve(&gateway).await;
         let channel_a = exam_channel(EXAM_A);
 
-        server.stop().expect("stop Valkey");
+        // Testcontainers' blocking stop must run outside the Tokio runtime.
+        let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            let _ = stop_tx.send(server.stop());
+        });
+        stop_rx.await.expect("stop thread").expect("stop Valkey");
         let (ticket, _) = signer
             .issue(
                 &request("jti-rt07", TENANT_A, Some(EXAM_A), &[&channel_a]),
