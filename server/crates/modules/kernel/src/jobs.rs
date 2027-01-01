@@ -44,6 +44,16 @@ pub(crate) fn validate_identifier(kind: &str, value: &str) -> Result<(), KernelE
     }
 }
 
+/// Validate a recurrence interval literal: a positive whole number, one space
+/// and a supported unit (`second(s)`, `minute(s)`, `hour(s)`, `day(s)`,
+/// `week(s)`, `month(s)`, `year(s)`).
+///
+/// Red-phase stub: accepts everything until the green implementation.
+pub(crate) fn validate_recurrence(value: &str) -> Result<(), KernelError> {
+    let _ = value;
+    Ok(())
+}
+
 /// Schedule (or idempotently re-schedule) a job for `tenant`.
 ///
 /// # Errors
@@ -127,7 +137,7 @@ pub async fn cancel_job(
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::validate_identifier;
+    use super::{validate_identifier, validate_recurrence};
 
     // trace: PF-T16, K12-T01.1, SAD-7.6
     #[test]
@@ -137,6 +147,47 @@ mod tests {
         }
         for bad in ["", "Kernel", "1x", "a-b", "a b", "a;drop"] {
             assert!(validate_identifier("module", bad).is_err(), "{bad:?}");
+        }
+    }
+
+    // trace: PF-T16, KRN-03, KRN-09, SAD-7.6
+    #[test]
+    fn recurrence_literals_must_be_positive_and_well_formed() {
+        for good in [
+            "1 second",
+            "30 seconds",
+            "1 minute",
+            "15 minutes",
+            "1 hour",
+            "6 hours",
+            "1 day",
+            "7 days",
+            "1 week",
+            "2 weeks",
+            "1 month",
+            "12 months",
+            "1 year",
+        ] {
+            assert!(validate_recurrence(good).is_ok(), "{good:?}");
+        }
+        for bad in [
+            "",
+            " ",
+            "hour",
+            "1",
+            "0 seconds",
+            "+1 hour",
+            "-1 hour",
+            "1.5 hours",
+            "1 hour ",
+            " 1 hour",
+            "1 hour ago",
+            "1h",
+            "1 Hour",
+            "1 fortnight",
+            "1 day 2 hours",
+        ] {
+            assert!(validate_recurrence(bad).is_err(), "{bad:?}");
         }
     }
 }

@@ -288,49 +288,59 @@ fn k12_t03_1_two_workers_publish_a_due_job_once() {
     let (db, mut admin) = common::setup();
     let rt = common::runtime();
     let tenant_aa = common::tenant(common::TENANT_AA);
+    let pool = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
 
-    let job = rt.block_on(async {
-        let pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
-        let job = schedule(
-            &pool,
-            tenant_aa,
-            "kernel",
-            "probe_reminder",
-            due_in(-1),
-            json!({}),
-            None,
-            None,
-        )
-        .await;
+    // Plan §7.5 (`EC-03`): the concurrency test runs N = 20 consecutive times.
+    for round in 0..20u32 {
+        let job = rt.block_on(async {
+            let job = schedule(
+                &pool,
+                tenant_aa,
+                "kernel",
+                "probe_reminder",
+                due_in(-1),
+                json!({}),
+                None,
+                None,
+            )
+            .await;
 
-        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
-        let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
-        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
-        let (a, b) = tokio::join!(
-            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
-                let count = tx.query_scalar_i64_with(sql, &["10", "worker-a"]).await?;
-                let _ = barrier_a.wait().await;
-                Ok(count)
-            }),
-            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
-                let count = tx.query_scalar_i64_with(sql, &["10", "worker-b"]).await?;
-                let _ = barrier_b.wait().await;
-                Ok(count)
-            }),
+            let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+            let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
+            let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
+            let (a, b) = tokio::join!(
+                ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                    let count = tx.query_scalar_i64_with(sql, &["10", "worker-a"]).await?;
+                    let _ = barrier_a.wait().await;
+                    Ok(count)
+                }),
+                ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                    let count = tx.query_scalar_i64_with(sql, &["10", "worker-b"]).await?;
+                    let _ = barrier_b.wait().await;
+                    Ok(count)
+                }),
+            );
+            let a = a.expect("publish a");
+            let b = b.expect("publish b");
+            assert_eq!(
+                a + b,
+                1,
+                "round {round}: only one concurrent publisher acquires the row"
+            );
+            job
+        });
+        assert_eq!(
+            common::outbox_for(&mut admin, job).len(),
+            1,
+            "round {round}: the due job is published once"
         );
-        let a = a.expect("publish a");
-        let b = b.expect("publish b");
-        assert_eq!(a + b, 1, "only one concurrent publisher acquires the row");
-        job
-    });
-    assert_eq!(common::outbox_for(&mut admin, job).len(), 1);
+    }
 }
 
 // trace: PF-T16, K12-T04.1, ADR-0001, SAD-7.6
@@ -569,65 +579,79 @@ fn k12_t08_1_two_concurrent_workers_publish_each_recurring_job_once() {
     let (db, mut admin) = common::setup();
     let rt = common::runtime();
     let tenant_aa = common::tenant(common::TENANT_AA);
+    let pool = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
 
-    let created = rt.block_on(async {
-        let pool = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
-        let mut created = Vec::new();
-        for i in 0..12 {
-            let key = format!("concurrent-{i}");
-            created.push(
-                schedule(
-                    &pool,
-                    tenant_aa,
-                    "kernel",
-                    "probe_recurring_concurrent",
-                    due_in(-1),
-                    json!({}),
-                    Some("1 hour"),
-                    Some(&key),
-                )
-                .await,
+    // Plan §7.5 (`EC-03`): the concurrency test runs N = 20 consecutive times.
+    for round in 0..20u32 {
+        let created = rt.block_on(async {
+            let mut created = Vec::new();
+            for i in 0..12 {
+                let key = format!("concurrent-{round}-{i}");
+                created.push(
+                    schedule(
+                        &pool,
+                        tenant_aa,
+                        "kernel",
+                        "probe_recurring_concurrent",
+                        due_in(-1),
+                        json!({}),
+                        Some("1 hour"),
+                        Some(&key),
+                    )
+                    .await,
+                );
+            }
+            let unique: std::collections::BTreeSet<Uuid> = created.iter().copied().collect();
+            assert_eq!(
+                unique.len(),
+                12,
+                "round {round}: twelve distinct jobs are scheduled"
+            );
+
+            let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
+            let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
+            let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
+            let (a, b) = tokio::join!(
+                ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                    let count = tx.query_scalar_i64_with(sql, &["100", "worker-a"]).await?;
+                    let _ = barrier_a.wait().await;
+                    Ok(count)
+                }),
+                ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
+                    let count = tx.query_scalar_i64_with(sql, &["100", "worker-b"]).await?;
+                    let _ = barrier_b.wait().await;
+                    Ok(count)
+                }),
+            );
+            let a = a.expect("publish a");
+            let b = b.expect("publish b");
+            assert_eq!(
+                a + b,
+                12,
+                "round {round}: the due set is split without duplication"
+            );
+            created
+        });
+
+        for job in created {
+            let rows = common::outbox_for(&mut admin, job);
+            assert_eq!(
+                rows.len(),
+                1,
+                "round {round}: each recurring job publishes one occurrence"
+            );
+            assert_eq!(rows[0].aggregate_seq, "1");
+            assert!(
+                schedule_due_future(&mut admin, job),
+                "round {round}: each row is advanced by one interval and is no longer due"
             );
         }
-        let unique: std::collections::BTreeSet<Uuid> = created.iter().copied().collect();
-        assert_eq!(unique.len(), 12, "twelve distinct jobs are scheduled");
-
-        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
-        let (barrier_a, barrier_b) = (barrier.clone(), barrier.clone());
-        let sql = "SELECT kernel.publish_due_jobs($1::text::int, $2::text)::bigint";
-        let (a, b) = tokio::join!(
-            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
-                let count = tx.query_scalar_i64_with(sql, &["100", "worker-a"]).await?;
-                let _ = barrier_a.wait().await;
-                Ok(count)
-            }),
-            ums_db::background_tx(&pool, async |tx: &mut ums_db::Tx<'static>| {
-                let count = tx.query_scalar_i64_with(sql, &["100", "worker-b"]).await?;
-                let _ = barrier_b.wait().await;
-                Ok(count)
-            }),
-        );
-        let a = a.expect("publish a");
-        let b = b.expect("publish b");
-        assert_eq!(a + b, 12, "the due set is split without duplication");
-        created
-    });
-
-    for job in created {
-        let rows = common::outbox_for(&mut admin, job);
-        assert_eq!(rows.len(), 1, "each recurring job publishes one occurrence");
-        assert_eq!(rows[0].aggregate_seq, "1");
-        assert!(
-            schedule_due_future(&mut admin, job),
-            "each row is advanced by one interval and is no longer due"
-        );
     }
 }
 

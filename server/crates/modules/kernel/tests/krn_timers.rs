@@ -15,8 +15,8 @@ use ums_db::lease::HolderId;
 use ums_db::{ModuleName, TxProfile};
 use ums_kernel::{
     ensure_maintenance_schedules, ensure_maintenance_schedules_for_directory, job_consumer,
-    schedule_job, MaintenanceJobs, MaintenancePools, PgTenantDirectory, ScheduleRequest,
-    TimerLeader, TimerOutcome,
+    schedule_job, KernelError, MaintenanceJobs, MaintenancePools, PgTenantDirectory,
+    ScheduleRequest, TimerLeader, TimerOutcome,
 };
 use ums_messaging::{PollOutcome, Relay, RelayConfig, SchemaName};
 use ums_test_kit::identity;
@@ -54,78 +54,88 @@ fn krn_01_two_timer_leaders_publish_exactly_one_job_due_per_job_tenant_due_time(
     let (db, mut admin) = common::setup();
     let rt = common::runtime();
     let tenant_aa = common::tenant(common::TENANT_AA);
+    let pool_a = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
+    let pool_b = rt.block_on(common::pool_for(
+        &db,
+        "app_kernel",
+        ModuleName::Kernel,
+        2,
+        TxProfile::Background,
+    ));
 
-    let job = rt.block_on(async {
-        let pool_a = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
-        let pool_b = common::pool_for(
-            &db,
-            "app_kernel",
-            ModuleName::Kernel,
-            2,
-            TxProfile::Background,
-        )
-        .await;
-        let job = schedule_due(&pool_a, tenant_aa, "probe_tick", "krn-01").await;
+    // Plan §7.5 (`EC-03`): the concurrency test runs N = 20 consecutive times;
+    // a single failure is a failure. The blocking admin client stays outside
+    // every `rt.block_on`.
+    for round in 0..20u32 {
+        let key = format!("krn-01-{round}");
+        let job = rt.block_on(async {
+            let job = schedule_due(&pool_a, tenant_aa, "probe_tick", &key).await;
 
-        let mut leader_a = TimerLeader::new(
-            pool_a.clone(),
-            HolderId::new("krn01-timer-a").expect("holder"),
-            Duration::from_secs(15),
-            100,
-        )
-        .expect("leader a");
-        let mut leader_b = TimerLeader::new(
-            pool_b.clone(),
-            HolderId::new("krn01-timer-b").expect("holder"),
-            Duration::from_secs(15),
-            100,
-        )
-        .expect("leader b");
+            let mut leader_a = TimerLeader::new(
+                pool_a.clone(),
+                HolderId::new("krn01-timer-a").expect("holder"),
+                Duration::from_secs(15),
+                100,
+            )
+            .expect("leader a");
+            let mut leader_b = TimerLeader::new(
+                pool_b.clone(),
+                HolderId::new("krn01-timer-b").expect("holder"),
+                Duration::from_secs(15),
+                100,
+            )
+            .expect("leader b");
 
-        let first = tick(&mut leader_a).await;
-        let epoch = match first {
-            TimerOutcome::Published { published, epoch } => {
-                assert_eq!(published, 1, "exactly the due job is published");
-                epoch
-            }
-            other => panic!("expected Published, got {other:?}"),
-        };
-        assert!(epoch > 0, "the lease carries a fencing epoch");
-        assert_eq!(leader_a.epoch(), Some(epoch));
-        assert!(leader_a.is_leader());
+            let first = tick(&mut leader_a).await;
+            let epoch = match first {
+                TimerOutcome::Published { published, epoch } => {
+                    assert_eq!(
+                        published, 1,
+                        "round {round}: exactly the due job is published"
+                    );
+                    epoch
+                }
+                other => panic!("round {round}: expected Published, got {other:?}"),
+            };
+            assert!(
+                epoch > 0,
+                "round {round}: the lease carries a fencing epoch"
+            );
+            assert_eq!(leader_a.epoch(), Some(epoch));
+            assert!(leader_a.is_leader());
 
-        let second = tick(&mut leader_b).await;
+            let second = tick(&mut leader_b).await;
+            assert_eq!(
+                second,
+                TimerOutcome::NotLeader,
+                "round {round}: the second leader is idle while the lease is live"
+            );
+            assert!(!leader_b.is_leader());
+
+            leader_a.release_lease().await.expect("release timer lease");
+            job
+        });
+
+        let rows = common::outbox_for(&mut admin, job);
         assert_eq!(
-            second,
-            TimerOutcome::NotLeader,
-            "the second leader is idle while the lease is live"
+            rows.len(),
+            1,
+            "round {round}: exactly one job_due per (job, tenant, due time)"
         );
-        assert!(!leader_b.is_leader());
-
-        leader_a.release_lease().await.expect("release timer lease");
-        job
-    });
-
-    let rows = common::outbox_for(&mut admin, job);
-    assert_eq!(
-        rows.len(),
-        1,
-        "exactly one job_due per (job, tenant, due time)"
-    );
-    assert_eq!(rows[0].event_type, "kernel.job_due");
-    assert_eq!(rows[0].tenant_id, common::TENANT_AA);
-    assert_eq!(
-        common::schedule_rows(&mut admin, job),
-        0,
-        "the one-shot schedule row is removed by the publication"
-    );
+        assert_eq!(rows[0].event_type, "kernel.job_due");
+        assert_eq!(rows[0].tenant_id, common::TENANT_AA);
+        assert_eq!(
+            common::schedule_rows(&mut admin, job),
+            0,
+            "round {round}: the one-shot schedule row is removed by the publication"
+        );
+    }
 }
 
 // trace: PF-T16, KRN-02, SAD-13.2
@@ -136,7 +146,7 @@ fn krn_02_frozen_leader_resuming_after_lease_expiry_is_rejected_by_epoch() {
     let rt = common::runtime();
     let tenant_aa = common::tenant(common::TENANT_AA);
 
-    let (first_job, second_job) = rt.block_on(async {
+    let (pool, first_job, mut frozen, first_epoch) = rt.block_on(async {
         let pool = common::pool_for(
             &db,
             "app_kernel",
@@ -162,10 +172,22 @@ fn krn_02_frozen_leader_resuming_after_lease_expiry_is_rejected_by_epoch() {
             }
             other => panic!("expected Published, got {other:?}"),
         };
+        (pool, first_job, frozen, first_epoch)
+    });
 
-        // The leader is frozen: no renewal. Its 1 s lease expires and a fresh
-        // leader takes over with a higher fencing epoch.
-        tokio::time::sleep(Duration::from_millis(1400)).await;
+    // The leader is frozen: no renewal. Simulate the 1 s lease TTL elapsing
+    // deterministically through the admin connection (the blocking client stays
+    // outside the Tokio runtime; same pattern as the messaging lease tests) so
+    // the test has no wall-clock sleep margin to flake on.
+    admin
+        .execute(
+            "UPDATE kernel.leader_lease SET expires_at = now() - interval '1 second' \
+             WHERE name = 'kernel.timers'",
+            &[],
+        )
+        .expect("expire the timer lease");
+
+    let second_job = rt.block_on(async move {
         let mut fresh = TimerLeader::new(
             pool.clone(),
             HolderId::new("krn02-fresh").expect("holder"),
@@ -202,7 +224,7 @@ fn krn_02_frozen_leader_resuming_after_lease_expiry_is_rejected_by_epoch() {
         );
 
         fresh.release_lease().await.expect("release fresh lease");
-        (first_job, second_job)
+        second_job
     });
 
     assert_eq!(
@@ -279,6 +301,72 @@ fn krn_03_two_tenants_produce_two_events_with_correct_tenant_ids() {
             Some("probe_tick")
         );
     }
+}
+
+// trace: PF-T16, KRN-03, KRN-09, SAD-7.6
+#[test]
+fn krn_03_schedule_job_rejects_an_invalid_recurrence_as_invalid_argument() {
+    let _guard = common::container_guard();
+    let (db, mut admin) = common::setup();
+    let rt = common::runtime();
+    let tenant_aa = common::tenant(common::TENANT_AA);
+
+    rt.block_on(async {
+        let pool = common::pool_for(
+            &db,
+            "app_kernel",
+            ModuleName::Kernel,
+            2,
+            TxProfile::Background,
+        )
+        .await;
+        for bad in [
+            "nonsense",
+            "0 seconds",
+            "-1 hour",
+            "1 fortnight",
+            "1 day 2 hours",
+        ] {
+            let request = ScheduleRequest {
+                module: "kernel",
+                job_type: "probe_tick",
+                due_at: Utc::now(),
+                payload: json!({}),
+                recurrence: Some(bad),
+                unique_key: Some("krn-03-bad-recurrence"),
+            };
+            let error = schedule_job(&pool, tenant_aa, &request, &common::correlation())
+                .await
+                .expect_err("an invalid recurrence must be rejected");
+            assert!(
+                matches!(error, KernelError::InvalidArgument(_)),
+                "{bad:?} must be InvalidArgument, got {error:?}"
+            );
+            assert_eq!(
+                error.status(),
+                400,
+                "{bad:?} must map to HTTP 400, not a retryable database failure"
+            );
+            assert_eq!(
+                error.retry_after_seconds(),
+                None,
+                "{bad:?} must not be retryable"
+            );
+        }
+    });
+
+    let rows: i64 = admin
+        .query_one(
+            "SELECT count(*)::bigint FROM kernel.job_schedule \
+             WHERE unique_key = 'krn-03-bad-recurrence'",
+            &[],
+        )
+        .expect("count schedule rows")
+        .get(0);
+    assert_eq!(
+        rows, 0,
+        "no schedule row is written for an invalid recurrence"
+    );
 }
 
 // trace: PF-T16, KRN-09, IDM-06, MSG-T08, ATH-13, SAD-7.6, SAD-12.5
