@@ -18,6 +18,11 @@ pub struct ErrorCode {
 #[rustfmt::skip]
 pub const CODES: &[ErrorCode] = &[
     ErrorCode { code: "EXAM-012", module: "EXAM", http_status: None, title_ar: None },
+    ErrorCode { code: "KERNEL-001", module: "KERNEL", http_status: Some(400), title_ar: Some("مفتاح Idempotency مفقود أو غير صالح") },
+    ErrorCode { code: "KERNEL-002", module: "KERNEL", http_status: Some(413), title_ar: Some("حجم الطلب يتجاوز الحد المسموح به") },
+    ErrorCode { code: "KERNEL-003", module: "KERNEL", http_status: Some(429), title_ar: Some("تم تجاوز حد الطلبات، يرجى إعادة المحاولة لاحقًا") },
+    ErrorCode { code: "KERNEL-004", module: "KERNEL", http_status: Some(503), title_ar: Some("الخدمة مشغولة حاليًا، يرجى إعادة المحاولة بعد قليل") },
+    ErrorCode { code: "KERNEL-005", module: "KERNEL", http_status: Some(504), title_ar: Some("انتهت مهلة تنفيذ الطلب") },
 ];
 
 /// The registry's own format pattern, so callers can validate an untrusted code.

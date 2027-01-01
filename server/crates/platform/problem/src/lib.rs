@@ -187,9 +187,10 @@ impl Problem {
 
     /// 500 with no internal detail (SAD §7.5, S-09).
     ///
-    /// `code` is empty until the registry carries an internal code: PF has only the
-    /// `EXAM-012` format exemplar (no code is invented — `DR-01`). Tracked in the
-    /// PF-T03 Issues record.
+    /// `code` is empty until the registry carries an internal code: the registry has
+    /// no 500 code yet (`KERNEL-001..005` cover the middleware refusals and `EXAM-012`
+    /// is a format exemplar; no code is invented — `DR-01`). Tracked in the PF-T03
+    /// Issues record.
     #[must_use]
     pub fn internal(cid: CorrelationId) -> Self {
         Self {
@@ -420,10 +421,8 @@ mod tests {
     // trace: PF-T03, PRB-05, SAD-7.5, NFR-USE-005
     #[test]
     fn prb_05_every_assigned_code_has_an_arabic_title() {
-        // Empty registry of assigned codes today: only the `format-exemplar` entry
-        // exists (no http_status, no title). The loop is vacuous until P1 assigns
-        // real codes; this test records that state instead of passing vacuously on
-        // invented data (plan §5.1 PRB-05: record as NOT RUN until codes exist).
+        // `DEC-PF-19` assigned `KERNEL-001..005`, so the Arabic check runs on real
+        // codes; `EXAM-012` stays a format exemplar with no status or title.
         let doc = registry();
         let codes = doc["codes"].as_array().expect("codes array");
         let assigned: Vec<&Value> = codes
@@ -431,8 +430,8 @@ mod tests {
             .filter(|entry| entry["binding"].as_str() == Some("assigned"))
             .collect();
         assert!(
-            assigned.is_empty(),
-            "PRB-05 becomes active once codes are assigned; re-enable the Arabic check in P1"
+            !assigned.is_empty(),
+            "the KERNEL-001..005 codes assigned by DEC-PF-19 are expected"
         );
         for entry in assigned {
             let title = entry["title_ar"].as_str().unwrap_or_default();

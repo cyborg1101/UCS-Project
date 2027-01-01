@@ -5,7 +5,7 @@ Two different records live here. They are **not** interchangeable and their numb
 | Path | Record | Scope | Status convention |
 |---|---|---|---|
 | `phase0-decisions-log.md` | Phase 0 **governance** decisions `DEC-01..DEC-17` | Execution protocol, authority, quarantine, gates | Each decision carries a **working value** marked `PENDING-CONFIRM` until the owner confirms in writing |
-| `pf-decisions-log.md` | PF owner decisions (entry conditions `EN-02`/`EN-03`, `DEC-11`, `ADR-0001`, `CF-PF-11`/`12`, `DEC-PF-01..16`, `CR-02`, and `EN-04`/`EN-07` signed 2026-12-19) | Platform Foundations plan and conflicts | Dated owner decision; `APPROVED`, `[O]`, or `RESOLVED` |
+| `pf-decisions-log.md` | PF owner decisions (entry conditions `EN-02`/`EN-03`, `DEC-11`, `ADR-0001`, `CF-PF-11`/`12`, `DEC-PF-01..21`, `CR-02`, and `EN-04`/`EN-07` signed 2026-12-19) | Platform Foundations plan and conflicts | Dated owner decision; `APPROVED`, `[O]`, or `RESOLVED` |
 | `phase1-scope-decision-2026-12-19.md` | Written Phase 1 scope decision required by Remediation Plan §11.4 (`EN-04`), including `AD-01` | Platform Foundations start condition | **APPROVED** 2026-12-19; signed on the owner's behalf under explicit owner instruction |
 | `component-acceptance-2026-12-20.md` | Acceptance of all `in_building` records and move to `what_is_built/`; removal of the per-component owner signature requirement (resolves Q1) | Component acceptance policy and status lanes | **APPROVED** 2026-12-20 |
 | `public-id-wire-format-2026-12-23.md` | Remaining `DEC-08` wire-format details: `hmac8` is 13 base32 chars; HMAC input is raw 16+16 UUID bytes | Public identifier (`PF-T05`, AC-039) | **APPROVED** 2026-12-23 |

@@ -36,7 +36,7 @@ generated `{MODULE}-{nnn}` error codes, without leaking SQL or internal messages
 - Internal messages, SQL text and table names never reach `detail`.
 - Every Rust `ErrorCode` matches the registry in both directions; duplicate/reused codes fail
   generation.
-- `title` is Arabic and non-empty for assigned codes (vacuous by record until P1 assigns codes).
+- `title` is Arabic and non-empty for assigned codes (active since `DEC-PF-19` assigned `KERNEL-001..005`; `EXAM-012` stays a format exemplar only).
 
 ## Acceptance criteria
 
@@ -48,7 +48,7 @@ From the plan §5.1 (quoted):
 | AC-2 | `PRB-02` A wrapped `sqlx` error never exposes its text or a table name in `detail` | `prb_02_internal_text_never_reaches_the_problem_body` PASS (deterministic pseudo-random sweep; `proptest` not added) |
 | AC-3 | `PRB-03` Every Rust `ErrorCode` has an entry in `error-codes.json` and vice versa | `prb_03_rust_codes_and_the_registry_agree_in_both_directions` PASS |
 | AC-4 | `PRB-04` A duplicated, or deleted-and-reused, code in `error-codes.json` fails generation (negative proof) | `prb_04_the_registry_has_no_duplicate_codes_today` PASS + xtask `generate` tests |
-| AC-5 | `PRB-05` `title` is Arabic and non-empty for every code (vacuous until P1 assigns codes; recorded `NOT RUN` rather than pass vacuously) | `prb_05_every_assigned_code_has_an_arabic_title` PASS with vacuous-by-record note; `EXAM-012` is a format exemplar only |
+| AC-5 | `PRB-05` `title` is Arabic and non-empty for every code (vacuous until P1 assigns codes; recorded `NOT RUN` rather than pass vacuously) | `prb_05_every_assigned_code_has_an_arabic_title` PASS; vacuous-by-record at acceptance (2026-12-22, `EXAM-012` format exemplar only), **activated 2027-01-01** by `DEC-PF-19` (`KERNEL-001..005` assigned) — see `edit_log.md` |
 | AC-6 | `PF-T03` done-when: "all tests green; `check-arch` confirms these three crates depend on no higher crate; the zeroization review checklist (Appendix B item 9) is signed in the PR." | CI `51149847245` at `ac8d2e3c` PASS; `cargo xtask check-arch` 0 violations |
 
 ## Acceptance record

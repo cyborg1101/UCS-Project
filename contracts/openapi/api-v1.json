@@ -145,7 +145,12 @@
         "properties": {
           "code": {
             "examples": [
-              "EXAM-012"
+              "EXAM-012",
+              "KERNEL-001",
+              "KERNEL-002",
+              "KERNEL-003",
+              "KERNEL-004",
+              "KERNEL-005"
             ],
             "type": "string"
           },

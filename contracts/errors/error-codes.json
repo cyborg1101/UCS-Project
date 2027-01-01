@@ -56,6 +56,51 @@
       "binding": "format-exemplar",
       "source": "SAD v3.2 §10.6 and §7.5 both cite EXAM-012 purely as the shape of the convention ('such as EXAM-012'); neither assigns it a condition, a status, or a message.",
       "note": "Kept in the registry so the format has a live exemplar that the validator can check. It carries no semantics and MUST NOT be emitted by any handler until Phase 1 assigns it through an ADR-free change to this file. Because it has no recorded meaning, the Arabic-message rule below does not apply to it."
+    },
+    {
+      "code": "KERNEL-001",
+      "module": "KERNEL",
+      "http_status": 400,
+      "title_ar": "مفتاح Idempotency مفقود أو غير صالح",
+      "title_en": "Idempotency-Key is missing or invalid",
+      "binding": "assigned",
+      "source": "Owner decision DEC-PF-19 (2027-01-01); IDM-07 and plan §5.14 layer 8; SAD §11.1 (Idempotency-Key mandatory for every POST, PATCH and DELETE)"
+    },
+    {
+      "code": "KERNEL-002",
+      "module": "KERNEL",
+      "http_status": 413,
+      "title_ar": "حجم الطلب يتجاوز الحد المسموح به",
+      "title_en": "Request body exceeds the size limit",
+      "binding": "assigned",
+      "source": "Owner decision DEC-PF-19 (2027-01-01); KRN-08 and plan §5.14 layer 2; SAD §5.2 and §11.1 body limits"
+    },
+    {
+      "code": "KERNEL-003",
+      "module": "KERNEL",
+      "http_status": 429,
+      "title_ar": "تم تجاوز حد الطلبات، يرجى إعادة المحاولة لاحقًا",
+      "title_en": "Rate limit exceeded",
+      "binding": "assigned",
+      "source": "Owner decision DEC-PF-19 (2027-01-01); plan §5.14 layer 7; SAD §11.2 (Retry-After with 429 and 503)"
+    },
+    {
+      "code": "KERNEL-004",
+      "module": "KERNEL",
+      "http_status": 503,
+      "title_ar": "الخدمة مشغولة حاليًا، يرجى إعادة المحاولة بعد قليل",
+      "title_en": "Service busy",
+      "binding": "assigned",
+      "source": "Owner decision DEC-PF-19 (2027-01-01); KRN-04, DEC-PF-16 and plan §5.14 layer 4; SAD §7.1 (503 with Retry-After)"
+    },
+    {
+      "code": "KERNEL-005",
+      "module": "KERNEL",
+      "http_status": 504,
+      "title_ar": "انتهت مهلة تنفيذ الطلب",
+      "title_en": "Request timed out",
+      "binding": "assigned",
+      "source": "Owner decisions DEC-PF-19 and DEC-PF-21 (2027-01-01); plan §5.14 layer 9 (request timeout 45 s)"
     }
   ],
   "required_future_assignments": [

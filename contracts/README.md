@@ -14,7 +14,7 @@ The legacy JSON event schemas under `legacy/ts-kernel/db/schemas-contract/` rema
 | --- | --- | --- | --- |
 | `events/envelope.schema.json` | Events | JSON Schema 2020-12 | DEC-09 APPROVED 2026-12-16 |
 | `events/kernel/job_due.v1.schema.json` | Events | JSON Schema 2020-12 | migrated from the oracle |
-| `errors/error-codes.json` | Errors | JSON | registry, format-only |
+| `errors/error-codes.json` | Errors | JSON | registry: `EXAM-012` format exemplar + assigned `KERNEL-001..005` (`DEC-PF-19`) |
 | `sync/sync-item.cddl` | Sync | CDDL | COSE_Sign1 per §6.5 |
 | `sync/receipt.cddl` | Sync | CDDL | ACCEPTED / DUPLICATE |
 | `realtime/ws-messages.schema.json` | WS | JSON Schema 2020-12 | server frame root |
