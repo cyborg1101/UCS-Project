@@ -4,10 +4,12 @@
 #![allow(unused_crate_dependencies)]
 
 pub mod openbao;
+pub mod routes;
 pub mod secret;
 pub mod settings;
 
 pub use openbao::OpenBaoSource;
+pub use routes::RouteGroups;
 pub use secret::Secret;
 pub use settings::{
     assert_zeroize_on_drop, load, load_with, ConfigError, DbSettings, Role, SecretSource, Settings,

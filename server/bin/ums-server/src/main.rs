@@ -4,20 +4,14 @@
 //! reject anything else with a non-zero exit code. Every accepted role reports
 //! "NOT IMPLEMENTED" with a non-zero exit code: no role starts a server, opens a
 //! database connection, or executes domain logic (plan NI-01, NI-05).
+//!
+//! The library half (`ums_server`) carries the §5.14 middleware stack built by
+//! `PF-T17`; the composition root wires it in `PF-T19`.
 #![forbid(unsafe_code)]
-
-mod compose;
-mod roles;
 
 use std::process::ExitCode;
 
-/// The six roles of the single binary (SAD v3.2 §7 / ADR-20).
-pub const ROLES: [&str; 6] = ["api", "jobs", "scheduler", "relay", "realtime", "migrate"];
-
-/// Exit code used when a role is accepted but has no Phase 0 implementation.
-const EXIT_NOT_IMPLEMENTED: u8 = 78;
-/// Exit code used for an unusable invocation (unknown or missing role).
-const EXIT_USAGE: u8 = 64;
+use ums_server::{compose, roles, EXIT_NOT_IMPLEMENTED, EXIT_USAGE, ROLES};
 
 fn main() -> ExitCode {
     let role = match std::env::var("UMS_ROLE") {
@@ -49,7 +43,7 @@ fn main() -> ExitCode {
         "relay" => roles::relay::run(),
         "realtime" => roles::realtime::run(),
         "migrate" => roles::migrate::run(),
-        _ => unreachable!("role membership is validated above"),
+        _ => return ExitCode::from(EXIT_USAGE),
     };
 
     match outcome {
