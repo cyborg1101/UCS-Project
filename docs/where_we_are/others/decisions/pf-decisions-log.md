@@ -31,7 +31,7 @@
 | `CF-PF-12` | ADR number allocation | Sequential allocation after `ADR-38`; update `docs/how_to_build/policies/adr-process.md` and its index. Exclude the consumed numbers (`ADR-13`, `ADR-14`, `ADR-18`, `ADR-19`, `ADR-26`, `ADR-27`) and the reserved `ADR-35`. New PF ADR files stay `Proposed` until the owner approves them. | `RESOLVED` (process defined) | 2026-12-18 | Product Owner |
 | `CR-02` | SAD change request: withdrawing MinIO and KES and selecting the alternative (`SAD-OI-23`) | Signed by the Product Owner on 2026-12-19 (Path A): MinIO and KES withdrawn; SeaweedFS adopted for PF development/test and as the primary `SAD-OI-23` candidate; Ceph RGW is the production WORM fallback; Garage is not chosen. `SAD-OI-23` remains open for production/WORM validation. | `RESOLVED` (CR-02 signed) | 2026-12-19 | Product Owner |
 
-## 3. PF decision register (`DEC-PF-01..16`)
+## 3. PF decision register (`DEC-PF-01..16`; `DEC-PF-17` 2026-12-24; `DEC-PF-22` 2027-01-01; `DEC-PF-18..21` allocated on the parallel `pf-t17` line)
 
 | ID | Decision | Accepted value | Status | Date | Owner |
 |---|---|---|---|---|---|
@@ -52,6 +52,7 @@
 | `DEC-PF-15` | Object operations needing OpenBao Transit during an outage | Fail fast with a classified error mapped to 503 and `Retry-After`; no partial write; no effect on authentication or session paths. | `APPROVED` | 2026-12-18 | Product Owner |
 | `DEC-PF-16` | Middleware order: concurrency quota vs authentication | Quota before authentication (load shedding before crypto cost); 512 in-flight, 256 reserved for the exam group per §5.14. | `APPROVED` | 2026-12-18 | Product Owner |
 | `DEC-PF-17` | Presigned URLs vs DEK encryption (`PF-T15`) | SAD §18.7 presigned uploads and SAD §15.4 DEK encryption conflict because a presigned URL bypasses the DEK envelope. Owner chose (2026-12-24): `presign_get`/`presign_put` are allowed **only** for buckets explicitly marked as not DEK-encrypted; encrypted buckets reject presign with a classified error. `OBJ-04` tests TTL expiry on an unencrypted bucket. | `APPROVED` | 2026-12-24 | Product Owner (answer to orchestrator question) |
+| `DEC-PF-22` | Ownership of `kernel.ensure_job_schedule` (`PF-T16`) | `PF-T16` owns the new expand migration `kernel/V202701011020__expand_kernel_ensure_job_schedule.sql` (insert-if-absent maintenance schedule registration, `KRN-09`) and the corrective expand migrations for the migrated Kernel objects it consumes (§6.1.1 rule); plan §6.1.2 amended (`docs/where_we_are/others/decisions/pf-t16-ensure-job-schedule-ownership-2027-01-01.md`). | `APPROVED` | 2027-01-01 | Product Owner (answer to orchestrator question) |
 
 ## 4. Entry conditions resolved 2026-12-19
 

@@ -6,8 +6,9 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
-| 2027-01-01 | `PF-T16` `ums-kernel` **accepted** (`what_is_built`): `KRN-01/02/03/09/10` green, K-12 parity closed (11 `EQ`, 5 `N/A`, 0 `GAP`), `DBM-06` documented redefinition, ISSUE-KRN-04/05 and ISSUE-AUDIT-03/12 closed | CI run `53138254986` at `c83bc478` **success** (all stages incl. Stage 3); `cargo test -p ums-migrate` PASS; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PostgreSQL 17.12 SQL checks | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel`; next PF-M5 task `PF-T17` (middleware and concurrency quota) |
-| 2027-01-01 | `PF-T16` GREEN phase: `TimerLeader` (epoch-fenced renew + publish in one background transaction), `schedule_job`/`cancel_job`, `PgTenantDirectory`, maintenance schedules (`kernel.ensure_job_schedule`) and `kernel_job_due` dispatcher, three forward migrations, `ums-db` `background_tx`/`query_scalar_text`, `ums-migrate` DBM-06 tuple | `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0; `cargo test -p ums-migrate` passed; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PG 17.12 SQL checks pass; `cargo test -p ums-kernel` BLOCKED locally (no Docker; local zig/`ring` linker `LNK1143` also hits unchanged `ums-object-store`) | push green, verify CI Stage 3, close K-12 parity rows, independent review |
+| 2027-01-01 | `PF-T16` `ums-kernel` **re-opened** (`in_building`, `active`) after independent review `CHANGES REQUESTED`; `DEC-PF-22` records `PF-T16` ownership of `kernel.ensure_job_schedule`; review findings being resolved | owner decision `pf-t16-ensure-job-schedule-ownership-2027-01-01.md`; plan §6.1.2 amendment; review findings triaged in the entry below | red/green fix round: KRN-01/K12-T03.1/K12-T08.1 20 runs, recurrence validation, doc corrections; re-verify in CI; re-review; re-accept |
+| 2027-01-01 | `PF-T16` `ums-kernel` **accepted** (`what_is_built`): `KRN-01/02/03/09/10` green, K-12 parity closed (11 `EQ`, 5 `N/A`, 0 `GAP`), `DBM-06` documented redefinition, ISSUE-KRN-04/05 and ISSUE-AUDIT-03/12 closed | CI run `53138254986` at `c83bc478` **success** (all stages incl. Stage 3); `cargo test -p ums-migrate` PASS; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PostgreSQL 17.12 SQL checks | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel`; next PF-M5 task `PF-T17` (middleware and concurrency quota) — superseded by the re-open |
+| 2027-01-01 | `PF-T16` GREEN phase: `TimerLeader` (epoch-fenced renew + publish in one background transaction), `schedule_job`/`cancel_job`, `PgTenantDirectory`, maintenance schedules (`kernel.ensure_job_schedule`) and `kernel.job_due` dispatcher, three forward migrations, `ums-db` `background_tx`/`query_scalar_text`, `ums-migrate` DBM-06 tuple | `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0; `cargo test -p ums-migrate` passed; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PG 17.12 SQL checks pass; `cargo test -p ums-kernel` BLOCKED locally (no Docker; local zig/`ring` linker `LNK1143` also hits unchanged `ums-object-store`) | push green, verify CI Stage 3, close K-12 parity rows, independent review |
 | 2027-01-01 | `PF-T16` RED phase: `KRN-01/02/03/09/10` + `K-12` container tests and compiling stubs committed; embedded-PG probe confirmed a cross-tenant `kernel.cancel_job` defect (tenant B cancelled tenant A's job) and the missing `app_kernel` EXECUTE grants for the maintenance functions | commit `aeeb3393`; `cargo clippy -p ums-kernel -p ums-tenancy-api --all-targets -- -D warnings` exit 0; `cargo xtask check-arch --root ..` PASS; container tests BLOCKED locally (no Docker) | green: implement `TimerLeader`, `schedule_job`/`cancel_job`, `PgTenantDirectory`, maintenance schedules + dispatcher, cancels/job grants migrations, `ums-migrate` DBM-06 tuple |
 | 2027-01-01 | Component claimed for `PF-M5` (`PF-T16`): Technical Kernel timers and maintenance scheduling | starting commit `a0f2bf12` (branch `main`, clean except pre-existing untracked graphify files) | red phase: `KRN-01/02/03/09/10` + `K-12` container tests and stubs |
 
@@ -195,3 +196,61 @@
 - **Not proven by this round:** the remaining PF-M5 tasks (`PF-T17`, `PF-T18`, `PF-T19`); production `migrator`-owned
   migration path beyond CI fresh databases; the PF-T19 role wiring of the timer and the `kernel_jobs` consumer.
 - **Next action:** `PF-T17` (middleware and concurrency quota) per plan order.
+
+---
+
+## 2027-01-01 — Independent review `CHANGES REQUESTED`: triage, owner decision and re-open
+
+- **Commit at start:** `3a7518bc` (branch `main`, tree clean except pre-existing untracked graphify files).
+- **Independent review:** `ucs-code-reviewer` on `a0f2bf12..3a7518bc` (code `a0f2bf12..c83bc478`, docs
+  `3a7518bc`) returned **CHANGES REQUESTED** — 2 major, 4 minor, 7 nits; product code, tenant isolation,
+  grants, lease fence, red-before-green order and the folder move were confirmed sound. The reviewer could
+  not verify CI run `53138254986`, the local gates or embedded-PG probes from its read-only position; those
+  are re-run in this round.
+- **Findings and resolution:**
+  1. (Major) `kernel.ensure_job_schedule` ownership not in plan §6.1.2, records wrongly cited §6.1.2 →
+     owner decision 2027-01-01 (`DEC-PF-22`,
+     `docs/where_we_are/others/decisions/pf-t16-ensure-job-schedule-ownership-2027-01-01.md`): `PF-T16` owns
+     the expand migration and the corrective expand migrations for migrated Kernel objects it consumes;
+     plan §6.1.2 amended (ownership row + paragraph + §0.6 revision row); `ISSUE-KRN-01` closed.
+  2. (Major) `KRN-01` (plan §7.5 concurrency N = 20) ran once, and `K12-T03.1`/`K12-T08.1` are also
+     concurrency tests → fix: 20 consecutive runs in `krn_timers.rs` / `k12_timers.rs`.
+  3. (Minor) invalid `recurrence` reached the SQL `interval` cast / positivity check and surfaced as
+     retryable `KernelError::Db` (503) → fix: validate in `ums-kernel::schedule_job` and return
+     `KernelError::InvalidArgument` (400, no retry).
+  4. (Minor) `properties.md` cited plan §9.4 for the task cards → corrected to §9.5 (task cards heading).
+  5. (Minor) `ums-db` `background_tx` doc claimed the tenant-directory read uses it → doc corrected; the
+     directory reads through `ModulePool::query_scalar_text` outside any transaction (`DR-A6`), recorded in
+     `ums-db/edit_log.md`.
+  6. (Minor) grants migration comment said "exactly the seven maintenance functions" while the assertion
+     checks all seven listed grants and PUBLIC revocation → comment reworded to match the assertion
+     (comment-only change to the unreleased migration; checksum change disclosed).
+  7. (Nit) `pf-test-manifest.json` (`XC-PF-03`) does not exist → owned by `PF-T21` (plan §7.6); no `PF-T16`
+     record cites it; nothing to change here.
+  8. (Nit) `MaintenanceJobs` uses `Utc::now()` → already `ISSUE-KRN-07` (open, Info).
+  9. (Nit) `PgTenantDirectory` returns all tenant statuses → deliberate: retention and security purges
+     remain due for `SUSPENDED`/`ARCHIVED` tenants; documented in `tenants.rs` and `properties.md`.
+  10. (Nit) `krn_02` 1 s lease TTL + 1400 ms sleep margin → replace the sleep with deterministic lease
+      expiry through the admin client (`UPDATE kernel.leader_lease SET expires_at = now() - interval '1
+      second' WHERE name = 'kernel.timers'`), the same pattern as the messaging `expire_lease` helper.
+  11. (Nit) `kernel_job_due` dispatcher typo in the status summary → corrected in the summary row; the
+      chronology entries above are not rewritten.
+  12. (Nit) AC-6 quote reconciliation → AC-6 evidence now explains "no Kernel object redefined" under the
+      DBM-06 rule (documented expand change by the owning task: `kernel.cancel_job` pair in `ums-migrate`;
+      `DEC-PF-22` records `PF-T16` as the owning task).
+  13. (Nit) in-place amendment of the unreleased `_platform/V202701011000` in `fe611474` → disclosed: the
+      migration is unreleased (fresh CI databases only, no shared environment); the comment-only change of
+      this round changes its checksum again and is disclosed in `EV-PF-T16-003`.
+- **Decision ID:** recorded as `DEC-PF-22`; the parallel `pf-t17` worktree had already allocated
+  `DEC-PF-18..21` (`9a8ef8c8`) before this decision was committed, so the next free ID was used to avoid
+  a collision when `pf-t17` merges.
+- **Re-open:** `git mv docs/where_we_are/what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel
+  docs/where_we_are/in_building/ums-kernel`; `properties.md` lane `in_building`, state `active`; the earlier
+  acceptance is recorded as superseded by the re-open.
+- **Commands run:** `git mv` (renamed four record files, `git status` shows `R` entries); no build command yet.
+- **Outcome:** `PASS` — findings triaged; owner decision recorded; component re-opened.
+- **Not proven by this round:** fixes 2, 3, 5, 6, 9, 10 and their verification.
+- **Files touched:** `docs/where_we_are/others/decisions/{pf-t16-ensure-job-schedule-ownership-2027-01-01.md,README.md,pf-decisions-log.md}`,
+  `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md`,
+  `docs/where_we_are/in_building/ums-kernel/{properties,Issues,execution_log}.md` (renamed).
+- **Next action:** red phase — failing recurrence-validation test, 20-run loops, deterministic `krn_02`.

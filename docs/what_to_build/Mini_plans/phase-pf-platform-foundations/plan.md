@@ -144,6 +144,7 @@ PF; the alignment is tracked as `CF-PF-07`.
 | Version | Change |
 |---|---|
 | 1.0 | Initial plan (Arabic). Stored in this repository. |
+| 1.5 (amendment 2027-01-01) | **Owner decision 2027-01-01 applied** (`DEC-PF-22`, `docs/where_we_are/others/decisions/pf-t16-ensure-job-schedule-ownership-2027-01-01.md`): §6.1.2 records `kernel.ensure_job_schedule` (insert-if-absent maintenance schedule registration, `KRN-09`, migration `kernel/V202701011020`) as owned by `PF-T16`, and the §6.1.2 paragraph repeats that `PF-T16` owns it and the corrective expand migrations for migrated Kernel objects it consumes. Ownership clarification only; no task card, criterion, decision or product scope changed. |
 | 1.5 | **Signed 2026-12-19.** `SIG-EP-PF` signed on the Product Owner's behalf under explicit owner instruction of 2026-12-19 (`EN-07` met). The written Phase 1 scope decision required by Remediation §11.4 is recorded in `docs/where_we_are/others/decisions/phase1-scope-decision-2026-12-19.md`: `AD-01` approved (PF as a standalone phase), Phase 1 scope = PF §1.2/§1.3, `SAD-OI-13`/`SAD-OI-19` confirmed closed 2026-12-18, verification environment = Linux GitHub Actions `ubuntu-latest` with real container dependencies (`DEC-17`). `EN-04`/`EN-07` met; `EN-01..EN-06` already recorded. No product scope changed. |
 | 1.1 | Translated to English. Full S-07 continuity specification (§5.16); migration ownership resolving the PF-T08/PF-T16 conflict (§6.1); deterministic zeroization verification (`CFG-06..CFG-10`); decision register with status, rationale and impact (§2.3); workstreams and per-task dependency table (§9); evidence record format (§13.1); corrected dependencies; retention and partition tests; conflicts `CF-PF-07..CF-PF-10`. Reviewed outside the repository. |
 | 1.4 | **Owner decisions of 2026-12-19 applied.** Recorded in `docs/where_we_are/others/decisions/pf-decisions-log.md`: `DEC-PF-02` approved (`redis` crate 1.8.x with `tokio-comp`, `aio`, `sentinel`, `connection-manager`); `CR-02` signed and `DEC-PF-09` resolved (SeaweedFS as the PF development/test S3 container and primary `SAD-OI-23` candidate; Ceph RGW as production WORM fallback; Garage not chosen; MinIO remains withdrawn). `SAD-OI-23` remains open for production/WORM validation. No product scope changed. |
@@ -1143,11 +1144,14 @@ the fix is a **new** expand migration owned by the task named in the last column
 | `kernel/` | `inbox`, `consumer_offset`, `dead_letter` + `dlq_*()` functions (+ `ops_operator` grants) | `PF-T13` | `PF-T16` | Generated from the consumer template. **Not present today** |
 | `_platform/` | Retention/purge SQL needed by `purge_retention` (only if the existing functions cannot express it) | `PF-T12` | `PF-T16` | Check first against §6.1.1; create only what is missing |
 | `_platform/` or `kernel/` | Any missing partition pre-creation wrapper | `PF-T11` (audit), `PF-T12` (event_log) | `PF-T16` | `ensure_month_partition` already exists for both; create nothing if it is sufficient |
+| `kernel/` | `kernel.ensure_job_schedule` (insert-if-absent maintenance schedule registration) | `PF-T16` | `PF-T19` | Added by owner decision 2027-01-01 (`DEC-PF-22`, `docs/where_we_are/others/decisions/pf-t16-ensure-job-schedule-ownership-2027-01-01.md`); created in `PF-T16` (`KRN-09`) |
 | `identity/` | `token_revocation`, `dpop_jti_used`, `signing_key_ref` | `PF-T14` | `PF-T17`, `PF-T19`, `PF-T20` | Per `DEC-PF-03` working value (a); requires `AD-01`. Under (b) these become fixtures and no migration is created. **No `identity/` folder exists today** |
 | Test fixtures | `fx_m01..fx_m16` for `E-06`; refresh fixture store for `ATH-12.3` | `PF-T13` / `PF-T14` | — | Created inside `ums-test-kit` only; never in `db/migrations` |
 
 `kernel.job_schedule` is **no longer** created by `PF-T16` (v1.1 said it was): it is already migrated
-(§6.1.1). `PF-T16` owns only the scheduling code and the lease consumer. If `ADR-0001` (timer recurrence)
+(§6.1.1). `PF-T16` owns the scheduling code, the lease consumer, the `kernel.ensure_job_schedule`
+helper (owner decision 2027-01-01, `DEC-PF-22`) and the corrective expand migrations for the migrated
+objects it consumes, following the §6.1.1 defect-fix rule. If `ADR-0001` (timer recurrence)
 changes behaviour, the change is a new expand migration owned by `PF-T16`.
 
 **Ordering.** Owner tasks merge in dependency order (§9.3): `T08 → T10 → T12 → T13 → T14 → T16`.
