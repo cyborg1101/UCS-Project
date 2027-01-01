@@ -1,5 +1,6 @@
-//! DPoP `jti` single-use store: Valkey first, then `identity.dpop_jti_used`
-//! (plan §5.12; SAD §15.1, §14.4; `ATH-03`, `ATH-08`).
+//! DPoP `jti` single-use store: `identity.dpop_jti_used` is authoritative and
+//! Valkey only accelerates the check (plan §5.12; SAD §15.1, §14.4, §14.1
+//! `P-03`; `ATH-03`, `ATH-08`).
 
 use std::fmt;
 use std::sync::Arc;
@@ -52,9 +53,11 @@ fn cache_key(tenant: &Uuid, jti: &str) -> Result<CacheKey, JtiError> {
     .map_err(|error| JtiError::Unavailable(error.to_string()))
 }
 
-/// Two-level `jti` store: Valkey (`SET NX EX`) as the first layer and the
-/// `identity.dpop_jti_used` table (through `tenant_tx`) as the authoritative
-/// layer when Valkey is unavailable.
+/// Two-level `jti` store: the `identity.dpop_jti_used` table (through
+/// `tenant_tx`) is the authoritative layer and is written on every use; Valkey
+/// (`SET NX EX`) only accelerates the check. PostgreSQL is the sole source of
+/// truth, including for security (`P-03`), so a Valkey flush or restart must
+/// never make a reused `jti` acceptable.
 pub struct DpopJtiStore {
     cache: Option<Arc<ValkeyCache>>,
     pool: Arc<ModulePool>,
@@ -94,19 +97,27 @@ impl JtiStore for DpopJtiStore {
         }
         let ttl = Ttl::new(ttl).map_err(|error| JtiError::Unavailable(error.to_string()))?;
 
+        // Valkey is an acceleration layer only: a key already present means the
+        // `jti` was used within the retention window, so the answer is "not a
+        // first use" without a PostgreSQL round trip. A successful `SET NX` is
+        // never an accept: PostgreSQL decides (`P-03`).
         if let Some(cache) = self.cache.as_ref() {
             let key = cache_key(tenant, jti)?;
             match cache.set_nx_ex(&key, b"1", ttl).await {
-                Ok(first) => return Ok(first),
+                Ok(true) => {}
+                Ok(false) => return Ok(false),
                 Err(error) => {
                     tracing::warn!(
                         %error,
-                        "Valkey jti store unavailable; falling back to PostgreSQL"
+                        "Valkey jti store unavailable; using PostgreSQL"
                     );
                 }
             }
         }
 
+        // PostgreSQL is the sole source of truth: record the use even when
+        // Valkey answered (`SAD` §15.1 "stored in Valkey and in
+        // identity.dpop_jti_used").
         let ctx = TxContext {
             tenant_id: *tenant,
             user_id: None,

@@ -278,7 +278,7 @@ impl TestBed {
     pub fn valid_request(&self, token_jti: &str, proof_jti: &str) -> RequestParts {
         let claims = self.claims(token_jti);
         let token = self.token(&claims);
-        let nonce = self.nonces.current_nonce();
+        let nonce = self.nonces.current_nonce().expect("current nonce");
         let proof = self.proof(&token, Some(&nonce), proof_jti);
         self.request_parts(METHOD, URI, &token, &proof)
     }

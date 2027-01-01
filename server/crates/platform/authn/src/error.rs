@@ -30,8 +30,6 @@ pub enum AuthnError {
     Scope(ScopeError),
     /// Signing/verification key material failed.
     Key(KeyError),
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl AuthnError {
@@ -50,7 +48,7 @@ impl AuthnError {
             | Self::JtiReused
             | Self::Revoked => StatusCode::UNAUTHORIZED,
             Self::Jti(_) | Self::Scope(_) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Key(_) | Self::NotImplemented(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Key(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -83,7 +81,6 @@ impl fmt::Display for AuthnError {
             Self::Jti(err) => write!(f, "{err}"),
             Self::Scope(err) => write!(f, "{err}"),
             Self::Key(err) => write!(f, "{err}"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }
@@ -117,8 +114,6 @@ pub enum KeyError {
     Rejected { status: u16, detail: String },
     /// The key material is malformed.
     InvalidKey(String),
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl fmt::Display for KeyError {
@@ -129,7 +124,6 @@ impl fmt::Display for KeyError {
                 write!(f, "key source rejected (HTTP {status}): {detail}")
             }
             Self::InvalidKey(detail) => write!(f, "invalid key material: {detail}"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }
@@ -143,8 +137,6 @@ pub enum SignError {
     InvalidClaims(String),
     /// The signing key is malformed.
     InvalidKey,
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl fmt::Display for SignError {
@@ -152,7 +144,6 @@ impl fmt::Display for SignError {
         match self {
             Self::InvalidClaims(detail) => write!(f, "invalid access claims: {detail}"),
             Self::InvalidKey => f.write_str("invalid signing key"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }
@@ -168,8 +159,6 @@ pub enum JtiError {
     Db(String),
     /// The `jti` value is invalid (empty).
     InvalidJti,
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl fmt::Display for JtiError {
@@ -178,7 +167,6 @@ impl fmt::Display for JtiError {
             Self::Unavailable(detail) => write!(f, "jti store unavailable: {detail}"),
             Self::Db(detail) => write!(f, "jti database error: {detail}"),
             Self::InvalidJti => f.write_str("jti must not be empty"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }
@@ -192,8 +180,6 @@ pub enum ScopeError {
     Unavailable(String),
     /// A cached scope payload could not be decoded.
     InvalidPayload(String),
-    /// Red-phase stub.
-    NotImplemented(&'static str),
 }
 
 impl fmt::Display for ScopeError {
@@ -201,7 +187,6 @@ impl fmt::Display for ScopeError {
         match self {
             Self::Unavailable(detail) => write!(f, "permission scope source unavailable: {detail}"),
             Self::InvalidPayload(detail) => write!(f, "invalid permission scope payload: {detail}"),
-            Self::NotImplemented(what) => write!(f, "{what} is not implemented yet"),
         }
     }
 }

@@ -262,13 +262,13 @@ fn verify_dpop_proof(
     // Nonce: only the current window is accepted; anything else (missing,
     // previous window, stale) yields a 401 with a fresh DPoP-Nonce challenge
     // (`DEC-PF-06`).
-    let nonce_ok = claims
-        .nonce
-        .as_deref()
-        .is_some_and(|nonce| deps.nonces.is_valid(nonce));
+    let nonce_ok = match claims.nonce.as_deref() {
+        Some(nonce) => deps.nonces.is_valid(nonce)?,
+        None => false,
+    };
     if !nonce_ok {
         return Err(AuthnError::NonceChallenge {
-            nonce: deps.nonces.current_nonce(),
+            nonce: deps.nonces.current_nonce()?,
         });
     }
 

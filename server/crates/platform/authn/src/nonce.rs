@@ -12,6 +12,7 @@ use ums_crypto::{hkdf_sha256, hmac_sha256};
 use zeroize::ZeroizeOnDrop;
 
 use crate::clock::AuthnClock;
+use crate::error::{AuthnError, KeyError};
 use crate::keys::b64;
 
 /// The Nonce window length (SAD §15.1: 5 minutes).
@@ -88,47 +89,49 @@ impl NonceIssuer {
             .max(1)
     }
 
-    fn nonce_for_window(&self, window_index: i64, window_secs: i64) -> String {
+    /// Derive the Nonce for one window. A derivation failure fails closed: no
+    /// Nonce is issued and no presented Nonce is accepted (never a fallback key).
+    fn nonce_for_window(&self, window_index: i64, window_secs: i64) -> Result<String, AuthnError> {
         let window_start = window_index.saturating_mul(window_secs);
         let day = window_start.div_euclid(SECONDS_PER_DAY);
         let info = format!("ucs-dpop-nonce-v1:day:{day}");
-        let daily = hkdf_sha256(&self.root, NONCE_HKDF_SALT, info.as_bytes())
-            .unwrap_or_else(|_| Secret::new([0_u8; 32]));
+        let daily = hkdf_sha256(&self.root, NONCE_HKDF_SALT, info.as_bytes()).map_err(|_| {
+            AuthnError::Key(KeyError::InvalidKey(
+                "nonce key derivation failed".to_string(),
+            ))
+        })?;
         // `hmac_sha256` takes `&Secret<Vec<u8>>`; copy the 32-byte daily key
         // into a zeroizing buffer for the call.
         let daily_bytes = Secret::new(daily.expose().to_vec());
         let mac = hmac_sha256(&daily_bytes, format!("window:{window_index}").as_bytes());
-        b64(&mac)
+        Ok(b64(&mac))
     }
 
     /// The Nonce for the current window.
-    #[must_use]
-    pub fn current_nonce(&self) -> String {
+    pub fn current_nonce(&self) -> Result<String, AuthnError> {
         let window_secs = self.window_secs();
         let window_index = self.clock.now().timestamp().div_euclid(window_secs);
         self.nonce_for_window(window_index, window_secs)
     }
 
     /// Classify `nonce` against the current and previous window.
-    #[must_use]
-    pub fn verify(&self, nonce: &str) -> NonceVerdict {
+    pub fn verify(&self, nonce: &str) -> Result<NonceVerdict, AuthnError> {
         if nonce.is_empty() {
-            return NonceVerdict::Invalid;
+            return Ok(NonceVerdict::Invalid);
         }
         let window_secs = self.window_secs();
         let window_index = self.clock.now().timestamp().div_euclid(window_secs);
-        if nonce == self.nonce_for_window(window_index, window_secs) {
-            return NonceVerdict::Valid;
+        if nonce == self.nonce_for_window(window_index, window_secs)? {
+            return Ok(NonceVerdict::Valid);
         }
-        if nonce == self.nonce_for_window(window_index - 1, window_secs) {
-            return NonceVerdict::PreviousWindow;
+        if nonce == self.nonce_for_window(window_index - 1, window_secs)? {
+            return Ok(NonceVerdict::PreviousWindow);
         }
-        NonceVerdict::Invalid
+        Ok(NonceVerdict::Invalid)
     }
 
     /// Whether `nonce` is the current window's Nonce.
-    #[must_use]
-    pub fn is_valid(&self, nonce: &str) -> bool {
-        self.verify(nonce) == NonceVerdict::Valid
+    pub fn is_valid(&self, nonce: &str) -> Result<bool, AuthnError> {
+        Ok(self.verify(nonce)? == NonceVerdict::Valid)
     }
 }

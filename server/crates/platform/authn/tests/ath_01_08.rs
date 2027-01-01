@@ -111,7 +111,7 @@ fn ath_01_integration_complete_context_with_postgres_jti_store() {
         let signer = TokenSigner::new(key_set("k1", 1));
         let claims = standard_claims(&issuer, clock.now(), "tok-int-1");
         let token = signer.sign_access(&claims).expect("sign access token");
-        let nonce = nonces.current_nonce();
+        let nonce = nonces.current_nonce().expect("current nonce");
         let proof = issuer
             .sign_dpop_proof(
                 METHOD,
@@ -190,7 +190,7 @@ fn ath_03_replayed_proof_missing_nonce_wrong_ath_rejected_and_retry_accepted() {
             .challenge_nonce()
             .expect("the 401 carries a fresh nonce")
             .to_string();
-        assert_eq!(fresh, nonces.current_nonce());
+        assert_eq!(fresh, nonces.current_nonce().expect("current nonce"));
 
         // A proof with the wrong ath is rejected even with a valid Nonce.
         let wrong_ath = proof(Some(&fresh), Some("wrong-ath"), "jti-wrong-ath");
@@ -300,7 +300,7 @@ fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
         let signer = TokenSigner::new(key_set("k1", 1));
         let claims = standard_claims(&issuer, clock.now(), "tok-ath08");
         let token = signer.sign_access(&claims).expect("sign token");
-        let nonce = nonces.current_nonce();
+        let nonce = nonces.current_nonce().expect("current nonce");
         let proof = issuer
             .sign_dpop_proof(
                 METHOD,
@@ -327,6 +327,65 @@ fn ath_08_reused_jti_with_valkey_stopped_caught_through_dpop_jti_used() {
         identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
         2
     );
+}
+
+// trace: PF-T14, ATH-08, SAD-14.4, SAD-15.1, K-03
+#[test]
+fn ath_08_jti_is_written_to_dpop_jti_used_while_valkey_answers_and_survives_a_valkey_restart() {
+    let _guard = container_guard();
+    let db = TestDb::fresh().expect("test database");
+    identity::install(&db).expect("install identity fixtures");
+    let valkey = ValkeyServer::start().expect("start Valkey");
+    let url = valkey.url();
+    let cache = ValkeyCache::connect(&url, Duration::from_millis(250)).expect("cache client");
+    let rt = runtime();
+    let clock = FixedClock::new("2026-12-27T12:00:00Z");
+    let tenant = Uuid::parse_str(TENANT_A).unwrap();
+    let pool = Arc::new(rt.block_on(identity_pool(&db)));
+
+    // Valkey healthy: the first use is accepted and the authoritative row is written.
+    rt.block_on(async {
+        let store = DpopJtiStore::new(Some(Arc::new(cache)), pool.clone(), clock.clone());
+        assert!(
+            store
+                .first_use(&tenant, "jti-dual-1", DPOP_JTI_TTL)
+                .await
+                .expect("first use"),
+            "the first use of a jti must be accepted"
+        );
+        assert!(
+            !store
+                .first_use(&tenant, "jti-dual-1", DPOP_JTI_TTL)
+                .await
+                .expect("reuse with Valkey healthy"),
+            "a reused jti must be rejected while Valkey answers"
+        );
+    });
+
+    let mut admin = db.client_as("postgres").expect("postgres client");
+    assert_eq!(
+        identity::count_used_jtis(&mut admin, TENANT_A).expect("count jti rows"),
+        1,
+        "identity.dpop_jti_used is the authoritative store and must be written even while \
+         Valkey answers (SAD 14.1, SAD 15.1, P-03)"
+    );
+
+    // Valkey restarts empty (no keys): the replay must still be rejected.
+    valkey.stop().expect("stop Valkey");
+    let restarted = ValkeyServer::start().expect("restart Valkey");
+    let fresh_cache =
+        ValkeyCache::connect(&restarted.url(), Duration::from_millis(250)).expect("cache client");
+    rt.block_on(async {
+        let store = DpopJtiStore::new(Some(Arc::new(fresh_cache)), pool.clone(), clock.clone());
+        assert!(
+            !store
+                .first_use(&tenant, "jti-dual-1", DPOP_JTI_TTL)
+                .await
+                .expect("replay after Valkey restart"),
+            "a jti used before a Valkey restart must still be rejected through \
+             identity.dpop_jti_used"
+        );
+    });
 }
 
 #[derive(Debug)]
