@@ -6,6 +6,7 @@
 
 | Date | Summary | Evidence | Next action |
 |---|---|---|---|
+| 2027-01-01 | `PF-T16` re-open round resolved: recurrence validated in Rust (`InvalidArgument`/400), `KRN-01`/`K12-T03.1`/`K12-T08.1` run N = 20 (plan §7.5), `krn_02` deterministic lease expiry, doc/comment corrections; `DEC-PF-22` records `PF-T16` ownership of `kernel.ensure_job_schedule` | red `f08191b3`, green `d0d0c43c` (rebased onto `origin/main` `593e5250`); CI run `53174708305` at `d0d0c43c` **success** (all stages); `cargo fmt --all -- --check` exit 0; `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0; `cargo test -p ums-db --lib` 8 passed; `cargo test -p ums-migrate` 11 passed; ten xtask gates exit 0; `cargo test -p ums-kernel` BLOCKED locally (no Docker; local zig/`ring` link `LNK1143` also hits unchanged `ums-object-store`) | independent re-review of `a0f2bf12..HEAD`; on APPROVE write the final acceptance record and move the folder to `what_is_built` |
 | 2027-01-01 | `PF-T16` `ums-kernel` **re-opened** (`in_building`, `active`) after independent review `CHANGES REQUESTED`; `DEC-PF-22` records `PF-T16` ownership of `kernel.ensure_job_schedule`; review findings being resolved | owner decision `pf-t16-ensure-job-schedule-ownership-2027-01-01.md`; plan §6.1.2 amendment; review findings triaged in the entry below | red/green fix round: KRN-01/K12-T03.1/K12-T08.1 20 runs, recurrence validation, doc corrections; re-verify in CI; re-review; re-accept |
 | 2027-01-01 | `PF-T16` `ums-kernel` **accepted** (`what_is_built`): `KRN-01/02/03/09/10` green, K-12 parity closed (11 `EQ`, 5 `N/A`, 0 `GAP`), `DBM-06` documented redefinition, ISSUE-KRN-04/05 and ISSUE-AUDIT-03/12 closed | CI run `53138254986` at `c83bc478` **success** (all stages incl. Stage 3); `cargo test -p ums-migrate` PASS; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PostgreSQL 17.12 SQL checks | moved to `what_is_built/rising_up/phase-pf-platform-foundations/ums-kernel`; next PF-M5 task `PF-T17` (middleware and concurrency quota) — superseded by the re-open |
 | 2027-01-01 | `PF-T16` GREEN phase: `TimerLeader` (epoch-fenced renew + publish in one background transaction), `schedule_job`/`cancel_job`, `PgTenantDirectory`, maintenance schedules (`kernel.ensure_job_schedule`) and `kernel.job_due` dispatcher, three forward migrations, `ums-db` `background_tx`/`query_scalar_text`, `ums-migrate` DBM-06 tuple | `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0; `cargo test -p ums-migrate` passed; `cargo test -p ums-db --lib` 8 passed; all ten xtask gates PASS; embedded PG 17.12 SQL checks pass; `cargo test -p ums-kernel` BLOCKED locally (no Docker; local zig/`ring` linker `LNK1143` also hits unchanged `ums-object-store`) | push green, verify CI Stage 3, close K-12 parity rows, independent review |
@@ -254,3 +255,34 @@
   `docs/what_to_build/Mini_plans/phase-pf-platform-foundations/plan.md`,
   `docs/where_we_are/in_building/ums-kernel/{properties,Issues,execution_log}.md` (renamed).
 - **Next action:** red phase — failing recurrence-validation test, 20-run loops, deterministic `krn_02`.
+
+---
+
+## 2027-01-01 — Re-open round: red/green fix and CI verification
+
+- **Commits:** docs/re-open `883255d1` (`DEC-PF-22`, plan §6.1.2 amendment, records moved to `in_building`),
+  red `f08191b3` (20-run loops in `krn_01`, `k12_t03_1`, `k12_t08_1`; deterministic `krn_02` lease expiry through the
+  admin connection; new `krn_03_schedule_job_rejects_an_invalid_recurrence_as_invalid_argument`; `validate_recurrence`
+  stub), green `d0d0c43c` (real `validate_recurrence` -> `KernelError::InvalidArgument`; `background_tx` doc fix;
+  `tenants.rs` all-status rationale; comment-only fix of the unreleased `_platform/V202701011000` grants assertion).
+  The three commits were rebased onto `origin/main` `593e5250` (parallel `PF-T18` acceptance) before the push; the
+  SHAs above are the post-rebase ones (`883255d1`, `f08191b3`, `d0d0c43c`).
+- **Commands run (local, at `d0d0c43c`):** `cargo fmt --all -- --check` exit 0;
+  `cargo clippy -p ums-kernel -p ums-tenancy-api -p ums-db -p ums-migrate --all-targets -- -D warnings` exit 0;
+  `cargo test -p ums-db --lib` 8 passed; `cargo test -p ums-migrate` 11 passed;
+  `cargo xtask check-arch|check-sql|check-pools|check-runtime|check-secrets|check-contracts|check-legacy|check-doc|check-trace|migrate --root ..`
+  all exit 0.
+- **CI:** run `53174708305` at `d0d0c43c` — **completed success** (all stages, Stage 3 container tests included).
+- **Not proven locally:** `cargo test -p ums-kernel --lib` and the container tests are BLOCKED on the Windows host
+  (no Docker; the local zig/`ring` link fails with `LNK1143`, also affecting unchanged `ums-object-store`) — covered
+  by CI run `53174708305`.
+- **Disclosure:** the comment-only amendment of the unreleased `_platform/V202701011000` in `d0d0c43c` changes the
+  migration checksum a second time (unreleased: fresh CI databases only, no shared environment); recorded in
+  `EV-PF-T16-004`. `DEC-PF-22` is the next free decision ID because `DEC-PF-18..21` were already allocated on the
+  parallel `pf-t17` line.
+- **Evidence:** `EV-PF-T16-003` (red `f08191b3`) and `EV-PF-T16-004` (green `d0d0c43c`, CI `53174708305`) appended to
+  `docs/where_we_are/others/engineering_records/phase-pf/pf-evidence.jsonl`.
+- **Outcome:** `PASS` — findings 1..13 of the review triage resolved and verified; acceptance not yet re-issued.
+- **Not proven by this round:** independent re-review of the fix range; final acceptance record; folder move.
+- **Next action:** independent `ucs-code-reviewer` re-review of `a0f2bf12..HEAD`; on APPROVE, final acceptance
+  record and `git mv` to `what_is_built`.
