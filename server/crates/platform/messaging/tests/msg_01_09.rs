@@ -394,10 +394,15 @@ fn msg_t08_purge_retention_applies_windows_with_injected_clock() {
         .batch_execute(&consumer_sql("tenancy", "app_tenancy").expect("consumer template"))
         .expect("apply consumer template");
 
-    // Ensure the partition for the 100-day-old event_log row exists.
+    // Ensure the partitions for the seeded event_log rows exist. The migration
+    // chain only pre-creates the partition of the month it was applied in, so
+    // the 100-day-old and the 10-day-old row can fall in months with no
+    // partition once the calendar month has moved on.
     admin
         .batch_execute(
-            "SELECT messaging.ensure_month_partition(now() - interval '100 days');
+            "SELECT messaging.ensure_month_partition(now());
+             SELECT messaging.ensure_month_partition(now() - interval '10 days');
+             SELECT messaging.ensure_month_partition(now() - interval '100 days');
              INSERT INTO tenancy.outbox
                (id, tenant_id, aggregate_type, event_type, payload, occurred_at, published_at)
              VALUES
