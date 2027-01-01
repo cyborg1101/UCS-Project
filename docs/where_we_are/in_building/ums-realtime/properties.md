@@ -53,9 +53,18 @@ deferred from `PF-T14` (`ISSUE-AUTHN-01`).
 - Expired, duplicated (`SET NX`), other-exam or other-tenant tickets are all rejected (`RT-02`, `S-06`).
 - A request for an unauthorized channel closes the connection with code `4003` (`RT-03`).
 - After 15 min of connection lifetime (injected clock) the connection closes with code `4001` (`RT-04`).
-- A session revocation (`identity.tokens_revoked`) closes the connection within 5 s (`RT-05`, `S-06`).
+- A session revocation (`identity.tokens_revoked`) closes the connection within 5 s (`RT-05`, `S-06`). Because the gateway has no database, it fails closed: while the Pub/Sub revocation feed is unhealthy, new connections are rejected (503) and existing connections are closed (`4001`, the only lifetime/revocation code named by `contracts/realtime/ws-messages.schema.json` besides `4003`; CON-03 forbids inventing codes), and a revoked session is rejected at connect (401).
+- Security review fixes (`f108946b`): ticket header accepts only `alg`/`typ`/`kid` (unknown members including `jku`/`x5u`, even `null`, are rejected); channels are capped at 32; WS frames are capped at 16 KiB (message 64 KiB); each send is bounded (5 s) so a stalled client cannot outlive its lifetime/revocation close; Valkey URLs are not echoed in errors/logs. A new
+  connection for an already-revoked session is rejected at connect (401). Because the gateway has no database, the
+  revocation feed **fails closed**: while the `identity.tokens_revoked` subscription is unhealthy, new connections are
+  rejected (503) and existing connections close (`4001`, the only application close code named by
+  `contracts/realtime/ws-messages.schema.json` besides `4003`; CON-03).
 - The realtime role opens no database connection: an operational run with no DB environment variables succeeds, and
   the `compose.rs` static check will prove the role composition (`RT-06`; static half is `PF-T19`).
+- WS frames are bounded (64 KiB message / 16 KiB frame) and a connection carries at most 32 channels; the ticket
+  header accepts only `alg`, `typ` and `kid` (any `jku`, `x5u`, `jwk`, `x5c`, `crit` or other member is rejected,
+  including JSON `null`). Every send has a 5 s timeout so a stalled client cannot outlive the 15-minute/revocation
+  close.
 - Valkey stopped: new connections are rejected because `SET NX` cannot be performed, with no panic (`RT-07`).
 - Tickets signed with the in-memory `TicketSigner` are accepted by the gateway during an OpenBao outage and
   single-use is still enforced (`ATH-12.8`, `ISSUE-AUTHN-01`).
@@ -67,15 +76,15 @@ From plan §5.13, §5.16 (`ATH-12.8`), §5.4 (`CFG-06`) and task card `PF-T18` (
 
 | # | Criterion (plan wording) | Evidence that settles it |
 |---|---|---|
-| AC-1 | `RT-01` A valid ticket opens the connection and subscribes to authorized channels | `tests/rt_01_07.rs::rt_01_valid_ticket_opens_connection_and_subscribes_to_authorized_channels` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-2 | `RT-02` `S-06`: expired, duplicated, other-exam, or other-tenant ticket: all rejected | `tests/rt_01_07.rs::rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-3 | `RT-03` An unauthorized channel closes with `4003` | `tests/rt_01_07.rs::rt_03_unauthorized_channel_closes_with_4003` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-4 | `RT-04` After 15 min (injected clock) the connection closes with `4001` | `tests/rt_01_07.rs::rt_04_connection_closes_with_4001_after_15_minutes_injected_clock` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-5 | `RT-05` Session revocation closes the connection within 5 s (`S-06`) | `tests/rt_01_07.rs::rt_05_session_revocation_closes_connection_within_5s` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
+| AC-1 | `RT-01` A valid ticket opens the connection and subscribes to authorized channels | `tests/rt_01_07.rs::rt_01_valid_ticket_opens_connection_and_subscribes_to_authorized_channels` — PASS locally with Docker/Valkey (9 passed in `rt_01_07`), pending Linux CI confirmation |
+| AC-2 | `RT-02` `S-06`: expired, duplicated, other-exam, or other-tenant ticket: all rejected | `tests/rt_01_07.rs::rt_02_expired_duplicated_other_exam_other_tenant_tickets_rejected` — PASS locally (exact 401/401/403/403), pending Linux CI confirmation |
+| AC-3 | `RT-03` An unauthorized channel closes with `4003` | `tests/rt_01_07.rs::rt_03_unauthorized_channel_closes_with_4003` — PASS locally, pending Linux CI confirmation |
+| AC-4 | `RT-04` After 15 min (injected clock) the connection closes with `4001` | `tests/rt_01_07.rs::rt_04_connection_closes_with_4001_after_15_minutes_injected_clock` — PASS locally, pending Linux CI confirmation |
+| AC-5 | `RT-05` Session revocation closes the connection within 5 s (`S-06`) | `tests/rt_01_07.rs::rt_05_session_revocation_closes_connection_within_5s` — PASS locally (also rejects a new ticket for the revoked session with 401), pending Linux CI confirmation |
 | AC-6 | `RT-06` The `realtime` role opens no database connection: static check in `compose.rs` plus an operational test with no DB variables | operational half `tests/rt_01_07.rs::rt_06_operational_run_without_database_variables` PASS locally (no DB env vars, no `ums-db`/`sqlx` dependency, `Role::Realtime.uses_database() == false`, gateway serves a valid ticket); static `compose.rs` half BLOCKED on `PF-T19` (`ISSUE-REALTIME-01`) |
-| AC-7 | `RT-07` Valkey stopped: new connections rejected (no `SET NX`), no panic | `tests/rt_01_07.rs::rt_07_valkey_stopped_rejects_new_connections_without_panic` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-8 | `ATH-12.8` Realtime continuity: tickets signed with the in-memory `TicketSigner` are accepted by the gateway during the outage; single-use is still enforced | `tests/rt_01_07.rs::ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced` — container test (Valkey); local BLOCKED (no Docker, `DEC-17`), pending Linux CI |
-| AC-9 | `PF-T18` Steps: `TicketSigner` / `TicketVerifier`; axum WS gateway; `SET NX`; close codes; ping every 25 s | unit tests `ticket::tests::*` (4 passed locally) + `tests/rt_01_07.rs` — pending Linux CI for container tests |
+| AC-7 | `RT-07` Valkey stopped: new connections rejected (no `SET NX`), no panic | `tests/rt_01_07.rs::rt_07_valkey_stopped_rejects_new_connections_without_panic` — PASS locally (HTTP 503 on both attempts; Valkey stopped outside the Tokio runtime), pending Linux CI confirmation |
+| AC-8 | `ATH-12.8` Realtime continuity: tickets signed with the in-memory `TicketSigner` are accepted by the gateway during the outage; single-use is still enforced | `tests/rt_01_07.rs::ath_12_8_ticket_signer_works_during_openbao_outage_single_use_enforced` — PASS locally (unreachable OpenBao, in-memory signer, single use enforced), pending Linux CI confirmation |
+| AC-9 | `PF-T18` Steps: `TicketSigner` / `TicketVerifier`; axum WS gateway; `SET NX`; close codes; ping every 25 s | unit tests `ticket::tests::*` (4 passed) + `tests/rt_01_07.rs` 9 passed locally; pending Linux CI confirmation |
 | AC-10 | `CFG-06` Compile-time assertion: every key type in `ums-realtime` satisfies `ZeroizeOnDrop` (generic bound function compiled in the test crate) | `tests/rt_01_07.rs::cfg_06_realtime_key_types_zeroize_on_drop` PASS locally (compile-time bound on `TicketKey`) |
 | AC-11 | `PF-T18` Done when: tests green; `RT-06` proves no database | targeted checks locally PASS; container tests pending Linux CI (`DEC-17`); `RT-06` static half BLOCKED on `PF-T19` (`ISSUE-REALTIME-01`) |
 
